@@ -259,7 +259,9 @@ def test_a_merged_rows_links_reach_the_row_that_stayed(campaign):
 
     kept.refresh_from_db()
     assert kept.uuid == guest.uuid
-    assert optout.read_token(token).subscription.uuid == kept.uuid
+    subscription = optout.read_token(token).subscription
+    assert subscription is not None
+    assert subscription.uuid == kept.uuid
 
 
 @pytest.mark.parametrize("status_before", [Status.PENDING, Status.ACTIVE])
@@ -363,6 +365,7 @@ def test_the_form_asks_an_unconfirmed_active_row_to_confirm():
         consented_at=timezone.now(),
     )
 
+    assert result is not None
     assert result.outcome == NewsletterFormOutcome.ARMED
 
 

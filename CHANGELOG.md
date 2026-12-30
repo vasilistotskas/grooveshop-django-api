@@ -3,6 +3,54 @@
 
 
 
+## v3.391.3 (2026-12-30)
+
+### Bug fixes
+
+* fix(loyalty): the reading streak's settings refuse a run longer than its record is kept (#1544)
+
+Closes #1541
+
+## What
+The two settings of the reading streak refuse a value outside what their record can hold: 1 to 31 days to read for the points, 0 to 7 days a reader can miss. Until now a store could allow more missed days than the 90 its record is kept, and the record would have been deleted in the middle of a run.
+
+The two checks are in production since #1540. A setting names a new check one release after the one that adds it, because the migration step of a release runs while the previous one serves. The help texts say the ranges, in Greek and English.
+
+Also here: CI splits the suite in ten shards instead of eight. GitHub stopped one of the eight at its 18 minutes with every test passed (`docs/ci.md` has the figures; #1547 is about the slow tests themselves).
+
+## Deploy
+Every store's value is inside the ranges (read in production on 30 December: 7 days, 1 missed). `check_store_settings` stops a deploy that finds another.
+
+## Checked
+Both ends saved, and one below and one above refused, through the store admin's own page; these tests fail when a setting does not name its check. The test that holds a text's range to the check's covers the two. `ruff`, `ty`, the catalogues, 323 tests of the settings and the loyalty programme.
+
+What's new: none ([`364ec6d`](https://github.com/vasilistotskas/grooveshop-django-api/commit/364ec6d9c7fdeaf91f32a68ce3b65e6f92a33d86))
+
+## v3.391.2 (2026-12-30)
+
+### Bug fixes
+
+* fix(order): the last refund is not refused over one cent (#1545)
+
+Closes #1543
+
+## Why
+When exactly one cent was captured above what an order is for, its last refund was refused: "The receipt of this order holds only … more across its VAT rates". It took a duplicate payment refunded all but a cent, or a provider that captures a cent more. An order paid once for its exact amount was never affected.
+
+## What
+The rounding tolerance of one cent is for the alert ("the customer paid too much"). The refund's arithmetic read the same figure, so it took the cent for sale money and asked the receipt for it, which does not hold it. Now `Overcharge.excess_held` counts every cent, and only `overcharge_held`, which decides the alert, keeps the tolerance. The cent goes back first and owes no credit document, as the rest of a duplicate payment does.
+
+A refund that is already allocated keeps what it owed (it is stored with the refund). For such an order a refund now also waits while an earlier one is undecided, as it does after any duplicate payment.
+
+A refund test captured 100.00 for an order with a random price, and failed about once in 4,700 runs for this reason. Its price is fixed now.
+
+## Checked
+Four cases through the real refund service: a cent over refunded in one part and in two, a duplicate refunded in two and in three. The customer gets everything back and the credit is the order's amount; each is refused without the change. 1,811 tests of refunds, credit documents, the ledger, cash, withdrawals and the turnover pass unchanged. A search over 540,000 combinations of price, quantity, VAT rate, shipping and fee found no other way to lose a cent.
+
+The independent replay of the ledger that the random sequences are checked against had the tolerance too. It follows the rule now, and ten sequences start from an order captured a cent over: 6 of the 10 fail on the old code, and 100 of 100 more passed here.
+
+What's new: none ([`2ebfb90`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2ebfb907fa19245f6b721560da697004b8fb9db5))
+
 ## v3.391.1 (2026-12-30)
 
 ### Bug fixes

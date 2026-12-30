@@ -226,6 +226,7 @@ class TestConfirmedWhenThePaymentSettles:
         class _Applied:
             applied = True
             previous_payment_status = PaymentStatus.PENDING
+            order: Order
 
         for _ in range(2):
             outcome = _Applied()
@@ -244,6 +245,7 @@ class TestConfirmedWhenThePaymentSettles:
 
         outcome = PaymentSettlementService.handle_payment_failed("pi_declined")
 
+        assert outcome is not None
         assert outcome.applied
         order.refresh_from_db()
         assert order.payment_status == PaymentStatus.FAILED
@@ -268,6 +270,7 @@ class TestConfirmedWhenThePaymentSettles:
         class _Applied:
             applied = True
             previous_payment_status = PaymentStatus.FAILED
+            order: Order
 
         outcome = _Applied()
         outcome.order = Order.objects.get(pk=order.pk)
@@ -377,6 +380,7 @@ class TestAPaidOrderLeftUnconfirmedHealsItself:
                     outcome = PaymentSettlementService.handle_payment_succeeded(
                         "pi_heal", captured=order.calculate_order_total_amount()
                     )
+                    assert outcome is not None
                     assert not outcome.applied
                     announce_stripe_payment_applied(outcome)
 

@@ -40,6 +40,7 @@ from tests.unit.google_ads_dm.conftest import (
     quota_info,
     set_switch,
 )
+from tests.utils.celery import autoretry_for
 from tests.utils.concurrency import lock_held_elsewhere
 from tests.utils.dispatch import trace_attempt
 from tests.utils.staff import store_tenant
@@ -49,7 +50,7 @@ pytestmark = pytest.mark.django_db
 
 class TestRetry:
     def test_only_an_unanswered_request_or_a_database_blip_is_retried(self):
-        assert getattr(dispatch_purchase_event, "autoretry_for", None) == (
+        assert autoretry_for(dispatch_purchase_event) == (
             GoogleAdsDmTransientError,
             *TRANSIENT_DB_ERRORS,
         )

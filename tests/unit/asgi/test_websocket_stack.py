@@ -19,6 +19,7 @@ from unittest.mock import patch
 
 from asgiref.testing import ApplicationCommunicator
 from channels.db import database_sync_to_async
+from channels.layers import get_channel_layer
 from django.contrib.sessions.models import Session
 from django.test import TransactionTestCase, override_settings
 from django_tenants.utils import tenant_context
@@ -26,6 +27,7 @@ from knox.models import AuthToken
 
 from asgi import application
 from core import tickets
+from notification.groups import send_to_user_group
 from tenant.models import TenantDomain
 from tests.utils.login import signed_in_token
 from tests.utils.staff import store_tenant
@@ -167,6 +169,30 @@ class WebsocketStackHeartbeatTestCase(TransactionTestCase):
 
         assert await self._ping(ended) == CLOSED
         assert await self._ping(other) == PONG
+        await self._hang_up(ended)
+        await self._hang_up(other)
+
+    @database_sync_to_async
+    def _notify(self) -> None:
+        with tenant_context(self.tenant):
+            send_to_user_group(
+                get_channel_layer(),
+                self.user.pk,
+                {"type": "send_notification", "message": "for the customer"},
+            )
+
+    async def test_a_silent_socket_gets_no_message_after_an_untold_ending(self):
+        ended = await self._open(await self._signed_in_ticket())
+        other = await self._open(await self._another_ticket())
+
+        await self._end_first_login(telling=False)
+        await self._notify()
+
+        assert await ended.receive_output(timeout=1) == CLOSED
+        message = await other.receive_output(timeout=1)
+        assert "for the customer" in message["text"]
+        await self._notify()
+        assert await ended.receive_nothing(timeout=0.3) is True
         await self._hang_up(ended)
         await self._hang_up(other)
 

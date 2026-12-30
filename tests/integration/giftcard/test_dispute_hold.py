@@ -33,6 +33,7 @@ from order.models.order import Order
 from tests.utils.concurrency import in_thread
 from tests.utils.gift_card_story import Story
 from tests.utils.guest_checkout import GuestCheckout
+from tests.utils.mail import multipart_email
 from tests.utils.stripe_refunds import FakeStripeRefunds
 from user.factories.account import UserAccountFactory
 
@@ -392,7 +393,7 @@ def test_staff_are_told_of_the_hold_and_what_was_spent(spent):
         story.dispute_opened()
 
     [alert] = mail.outbox
-    [(html, _type)] = alert.alternatives
+    [(html, _type)] = multipart_email(alert).alternatives
     for body in (alert.body, html):
         assert "The card is on hold: it cannot be used to pay" in body
         assert (

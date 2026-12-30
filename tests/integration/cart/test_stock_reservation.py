@@ -55,7 +55,7 @@ class CartStockReservationTest(TestURLFixerMixin, APITestCase):
 
         # Verify reservation details
         reservation1 = reservations.filter(product=self.product1).first()
-        self.assertIsNotNone(reservation1)
+        assert reservation1 is not None
         self.assertEqual(reservation1.quantity, 3)
         self.assertEqual(reservation1.reserved_by, self.user)
         self.assertFalse(reservation1.consumed)
@@ -207,7 +207,9 @@ class CartStockReservationTest(TestURLFixerMixin, APITestCase):
             session_id=str(guest_cart.uuid)
         )
         self.assertEqual(reservations.count(), 1)
-        self.assertIsNone(reservations.first().reserved_by)
+        first = reservations.first()
+        assert first is not None
+        self.assertIsNone(first.reserved_by)
 
     def test_reserve_stock_multiple_times_same_cart(self):
         """Test reserving stock multiple times for same cart."""

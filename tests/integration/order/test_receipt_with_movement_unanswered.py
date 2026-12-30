@@ -562,6 +562,7 @@ class TestWhatHappensBetweenTwoSteps:
 
             row = submit_document(stale)
 
+        assert row is not None
         assert row.invoice_mark == invoice.mydata_mark
         assert len(aade.receipts) == 1
         invoice.refresh_from_db()
@@ -609,6 +610,7 @@ class TestWhatHappensBetweenTwoSteps:
         ):
             row = submit_document(invoice)
 
+        assert row is not None
         assert row.invoice_mark == 400000000000999
         invoice.refresh_from_db()
         assert invoice.mydata_status == MyDataStatus.CONFIRMED

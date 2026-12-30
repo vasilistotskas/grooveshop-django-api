@@ -332,7 +332,7 @@ class TestTheDownload:
         response = Client().get(download(job))
 
         assert response.status_code == 302
-        assert response.url.startswith(reverse("admin:login"))
+        assert response["Location"].startswith(reverse("admin:login"))
 
     def test_who_may_not_see_products_may_not_see_their_files(
         self, as_staff, owner

@@ -84,4 +84,6 @@ def test_the_lines_are_untouched_by_the_edit():
 
     order.refresh_from_db()
     assert order.items.count() == 1
-    assert order.items.first().quantity == 2
+    first = order.items.first()
+    assert first is not None
+    assert first.quantity == 2

@@ -34,6 +34,7 @@ from emails.types import Audience, EmailType, Kind, RenderEnv
 from giftcard import receipt_documents
 from order import confirmation_documents
 from tests.utils.checkout_reminders import guest_bought
+from tests.utils.mail import multipart_email
 from tests.utils.staff import store_staff
 
 pytestmark = pytest.mark.django_db
@@ -258,7 +259,7 @@ def test_the_preview_is_the_mail_that_is_sent(email_type):
     )
 
     [message] = mail.outbox
-    [(html, _mimetype)] = message.alternatives
+    [(html, _mimetype)] = multipart_email(message).alternatives
     assert message.subject == previewed.subject
     assert message.body == previewed.text
     assert html == previewed.html

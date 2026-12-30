@@ -240,6 +240,7 @@ def test_no_store_role_works_a_third_party_admin(store, stripe_http, label):
     of its bulk actions (they run from the changelist) and, on dj-stripe's
     admins, every action of dj-stripe's own URL on this admin's model."""
     model_admin = THIRD_PARTY_ADMINS[label]
+    assert isinstance(model_admin, django_admin.ModelAdmin)
     opts = model_admin.model._meta
     changelist = reverse(f"admin:{opts.app_label}_{opts.model_name}_changelist")
     client = signed_in(store_staff(store, role=TenantMembershipRole.OWNER))

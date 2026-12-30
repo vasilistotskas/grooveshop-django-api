@@ -284,6 +284,7 @@ class TestHandlePaymentSucceeded:
             captured=captured_for(self.payment_intent_id),
         )
 
+        assert outcome is not None
         assert outcome.applied is True
         assert outcome.previous_payment_status == PaymentStatus.PENDING
         result = outcome.order
@@ -319,6 +320,7 @@ class TestHandlePaymentSucceeded:
             captured=captured_for(self.payment_intent_id),
         )
 
+        assert outcome is not None
         assert outcome.applied is True
         assert outcome.order.status == OrderStatus.PROCESSING
         assert outcome.order.payment_status == PaymentStatus.COMPLETED
@@ -337,6 +339,7 @@ class TestHandlePaymentSucceeded:
         )
 
         # Nothing left to confirm: no second history row or email.
+        assert outcome is not None
         assert outcome.applied is False
         assert outcome.previous_payment_status == PaymentStatus.COMPLETED
         assert outcome.order.id == self.order.id
@@ -370,6 +373,7 @@ class TestHandlePaymentSucceeded:
             "pi_settled", captured=captured_for("pi_settled")
         )
 
+        assert outcome is not None
         assert outcome.applied is False
         assert outcome.previous_payment_status == settled_payment_status
         assert outcome.order.id == order.id
@@ -390,6 +394,7 @@ class TestHandlePaymentFailed:
             self.payment_intent_id
         )
 
+        assert outcome is not None
         assert outcome.applied is True
         assert outcome.previous_payment_status == PaymentStatus.PENDING
         result = outcome.order
@@ -412,6 +417,7 @@ class TestHandlePaymentFailed:
             self.payment_intent_id
         )
 
+        assert outcome is not None
         assert outcome.applied is False
         assert outcome.previous_payment_status == PaymentStatus.FAILED
         assert outcome.order.id == self.order.id
@@ -444,6 +450,7 @@ class TestHandlePaymentFailed:
             "pi_settled_fail"
         )
 
+        assert outcome is not None
         assert outcome.applied is False
         assert outcome.previous_payment_status == settled_payment_status
         assert outcome.order.id == order.id

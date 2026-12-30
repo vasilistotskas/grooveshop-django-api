@@ -47,9 +47,9 @@ NOTIFICATION_TASK_TIME_LIMIT = NOTIFICATION_PUSH_TIMEOUT_SECONDS * 3
 # How often the storefront's socket sends its ping
 # (`app/plugins/websocket.client.ts`): a contract, not a choice of this side.
 NOTIFICATION_PING_SECONDS = 30
-# A ping has the socket look in the database whether its login goes on, at most
-# once in this many seconds: shorter than the time between two pings, so that
-# each of the storefront's own looks and a client that sends more does not.
+# A ping, or a message for the customer, has the socket look in the database
+# whether its login goes on, at most once in this many seconds: shorter than the
+# time between two pings, so that a ping looks where nothing else did.
 NOTIFICATION_LOGIN_LOOK_SECONDS = float(
     getenv("NOTIFICATION_LOGIN_LOOK_SECONDS", "20")
 )

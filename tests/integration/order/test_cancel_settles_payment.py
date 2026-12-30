@@ -20,7 +20,7 @@ from unittest import mock
 from unittest.mock import Mock
 
 import pytest
-from django.db import connection
+from django.db import connection, migrations
 from django.db.migrations.executor import MigrationExecutor
 
 from order.enum.status import OrderStatus, PaymentStatus
@@ -187,13 +187,11 @@ def test_settle_never_touches_a_settled_state():
 @pytest.mark.django_db
 def test_backfill_settles_only_canceled_unpaid_rows():
     executor = MigrationExecutor(connection)
-    settle = (
-        executor.loader.get_migration(
-            "order", "0057_settle_canceled_unpaid_orders"
-        )
-        .operations[0]
-        .code
-    )
+    op = executor.loader.get_migration(
+        "order", "0057_settle_canceled_unpaid_orders"
+    ).operations[0]
+    assert isinstance(op, migrations.RunPython)
+    settle = op.code
 
     stale = OrderFactory(
         status=OrderStatus.CANCELED,
@@ -231,13 +229,11 @@ def test_backfill_settles_only_canceled_unpaid_rows():
 @pytest.mark.django_db
 def test_returned_backfill_settles_only_returned_unpaid_rows():
     executor = MigrationExecutor(connection)
-    settle = (
-        executor.loader.get_migration(
-            "order", "0058_settle_returned_unpaid_orders"
-        )
-        .operations[0]
-        .code
-    )
+    op = executor.loader.get_migration(
+        "order", "0058_settle_returned_unpaid_orders"
+    ).operations[0]
+    assert isinstance(op, migrations.RunPython)
+    settle = op.code
 
     stale = OrderFactory(
         status=OrderStatus.RETURNED,

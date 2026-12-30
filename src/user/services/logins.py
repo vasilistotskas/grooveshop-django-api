@@ -8,9 +8,10 @@ its row keeps the session's key, and it is sent nothing once that session
 signs the customer in no longer (``notification.web_push``).
 
 The session is the login: the token works only while its session signs the
-customer in, which is looked up on every request, and an open socket looks at
-each heartbeat (``core.api.tokens``). So nothing here has to run for a token to
-be refused; it clears up and tells the sockets sooner (``clear_up``).
+customer in, which is looked up on every request (``core.api.tokens``), and an
+open socket looks once in a period, before it answers a ping or passes a message
+on (``NotificationConsumer``). So nothing here has to run for a token to be
+refused; it clears up and tells the sockets sooner (``clear_up``).
 
 A new email address ends every login but the one that changed it
 (``email_changed``): whoever held the account under the old address must sign in

@@ -200,8 +200,12 @@ def test_the_thresholds_are_the_countrys_own(settings_on, country):
     enable_rate(other, free_shipping_threshold=Decimal("80.00"))
     cart = _cart(("19.99", 1))
 
-    assert _progress(cart, country).remaining_amount == Decimal("30.01")
-    assert _progress(cart, other).remaining_amount == Decimal("60.01")
+    country_progress = _progress(cart, country)
+    other_progress = _progress(cart, other)
+    assert country_progress is not None
+    assert other_progress is not None
+    assert country_progress.remaining_amount == Decimal("30.01")
+    assert other_progress.remaining_amount == Decimal("60.01")
 
 
 def test_without_a_country_the_first_shipping_country_is_judged(

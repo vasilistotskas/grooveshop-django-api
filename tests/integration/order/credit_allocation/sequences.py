@@ -10,7 +10,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from unittest import mock
 
 import stripe
-from django.db.models import Q
+from django.db.models import F, Q
 from django.utils import timezone
 
 from order.accounting.chargebacks import (
@@ -76,7 +76,9 @@ from user.factories import UserAccountFactory
 
 
 class State:
-    def __init__(self, lines, points, gift, shipping, fake, staff):
+    def __init__(
+        self, lines, points, gift, shipping, fake, staff, *, over=ZERO
+    ):
         self.fake = fake
         self.staff = staff
         self.shipping = shipping
@@ -93,6 +95,10 @@ class State:
         #: is worth the remainder: what it holds is a value, not its units)
         self.requests: dict[object, tuple[dict[int, int], bool, bool]] = {}
         assert self.order.calculate_order_total_amount().amount == self.total
+        # What the provider captured above it, in the first payment.
+        PaymentTransaction.objects.filter(order=self.order).update(
+            amount=F("amount") + over
+        )
         self.oracle = Oracle(self.order, self.total, self.receipt_sale)
         self.shipped = False
         self.log: list[str] = []
@@ -167,6 +173,7 @@ class State:
                 finally:
                     self.fake.fail_with = None
                     self.fake.lose_answer = False
+                assert res.stored is not None
                 self.log.append(
                     f"{ev} {amt} -> refunded {res.refunded.amount}"
                     f" stored {res.stored.amount}"
@@ -477,6 +484,7 @@ class State:
             res = RefundService.refund_order(
                 order, lines=chosen, include_shipping=include
             )
+            assert res.stored is not None
             self.log.append(
                 f"{ev} {[(i.pk, u) for i, u in chosen]}"
                 f"{' +shipping' if include else ''} -> refunded "
@@ -756,8 +764,8 @@ class State:
             return
 
 
-def run(lines, points, gift, shipping, seq, final, fake, staff):
-    st = State(lines, points, gift, shipping, fake, staff)
+def run(lines, points, gift, shipping, seq, final, fake, staff, *, over):
+    st = State(lines, points, gift, shipping, fake, staff, over=over)
     for ev, a, b in seq:
         st.do(ev, a, b)
         st.check_always(ev)
@@ -769,7 +777,7 @@ def kinds(st) -> set[str]:
     return {k for k, _ in st.viol}
 
 
-def run_seed(seed: int):
+def run_seed(seed: int, *, over=ZERO):
     lines, points, gift, shipping, seq, final = gen(seed)
     staff = UserAccountFactory(is_staff=True, is_superuser=True)
     with (
@@ -777,7 +785,9 @@ def run_seed(seed: int):
         FakeAade(),
         FakeStripeRefunds() as fake,
     ):
-        st = run(lines, points, gift, shipping, seq, final, fake, staff)
+        st = run(
+            lines, points, gift, shipping, seq, final, fake, staff, over=over
+        )
         if not st.viol:
             return None
         target = kinds(st)
@@ -787,14 +797,24 @@ def run_seed(seed: int):
             changed = False
             for i in range(len(best_seq)):
                 cand = best_seq[:i] + best_seq[i + 1 :]
-                c = run(lines, points, gift, shipping, cand, final, fake, staff)
+                c = run(
+                    lines,
+                    points,
+                    gift,
+                    shipping,
+                    cand,
+                    final,
+                    fake,
+                    staff,
+                    over=over,
+                )
                 if kinds(c) & target:
                     best_seq, best = cand, c
                     changed = True
                     break
     return (
         f"seed {seed}: lines {lines} points {points} gift {gift} "
-        f"shipping {shipping}\n"
+        f"shipping {shipping} captured over {over}\n"
         f"violations: {st.viol}\nminimal events: {best_seq}\n"
         "log:\n  " + "\n  ".join(best.log) + f"\nviolations there: {best.viol}"
     )

@@ -14,7 +14,8 @@ package's other modules.
 
 from __future__ import annotations
 
-from typing import ClassVar
+from types import MethodType
+from typing import ClassVar, Protocol, runtime_checkable
 
 import pytest
 from django.contrib import admin as django_admin
@@ -36,6 +37,11 @@ from user.factories.account import UserAccountFactory
 pytestmark = pytest.mark.django_db
 
 
+@runtime_checkable
+class _UnfoldActionMethod(Protocol):
+    original_function_name: str
+
+
 def _url_actions() -> dict[str, tuple]:
     """Every action Unfold serves at a URL of its own, on any admin built
     on Unfold's (a third-party one re-wrapped in ``admin.system`` too)."""
@@ -50,7 +56,10 @@ def _url_actions() -> dict[str, tuple]:
         )
         for slot, actions in slots:
             for action in actions:
-                name = action.method.original_function_name
+                assert isinstance(action.method, MethodType)
+                func = action.method.__func__
+                assert isinstance(func, _UnfoldActionMethod)
+                name = func.original_function_name
                 label = f"{type(model_admin).__name__}.{name}"
                 # A row action that is also a detail action is one URL.
                 found[label] = (model_admin, slot, action)

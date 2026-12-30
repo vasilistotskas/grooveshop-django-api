@@ -24,8 +24,8 @@ from django.urls import reverse
 from django.utils import timezone
 from djmoney.money import Money
 from rest_framework import status
-from rest_framework.response import Response
 from rest_framework.test import APIClient
+lazy from rest_framework.response import _MonkeyPatchedResponse
 
 from cart.factories import CartItemFactory
 from cart.models import Cart, CartItem
@@ -113,7 +113,9 @@ def during_a_merge(monkeypatch, once_resolved, guest_line, own_cart):
     """Answer *send* sent while the merge holds both carts and has counted
     their lines, but changed none: the request must wait for it."""
 
-    def run(send: Callable[[], Response]) -> Response:
+    def run(
+        send: Callable[[], _MonkeyPatchedResponse],
+    ) -> _MonkeyPatchedResponse:
         counted, go_on = threading.Event(), threading.Event()
         merge_failures: list[BaseException] = []
         merges = []
@@ -140,7 +142,7 @@ def during_a_merge(monkeypatch, once_resolved, guest_line, own_cart):
             writing.set()
 
         once_resolved(start_the_merge)
-        answers: list[Response] = []
+        answers: list[_MonkeyPatchedResponse] = []
         failures: list[BaseException] = []
         request = in_thread(lambda: answers.append(send()), failures)
         assert writing.wait(WAIT_SECONDS), (failures, answers)
@@ -171,7 +173,7 @@ def after_the_merge(once_resolved, guest_line, own_cart):
     once_resolved(merge)
 
 
-def _assert_cart_not_found(response: Response) -> None:
+def _assert_cart_not_found(response: _MonkeyPatchedResponse) -> None:
     assert response.status_code == status.HTTP_404_NOT_FOUND
     assert response.json()["code"] == "cart_not_found"
 

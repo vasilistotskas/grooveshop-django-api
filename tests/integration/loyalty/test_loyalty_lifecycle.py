@@ -423,6 +423,7 @@ class TestOrderCompleteAndRedeemFlow:
         )
         assert redeem_txs.count() == 1
         redeem_tx = redeem_txs.first()
+        assert redeem_tx is not None
         assert redeem_tx.points == -100
         assert redeem_tx.reference_order == redeem_order
 
@@ -558,6 +559,7 @@ class TestNewCustomerBonusFlow:
         )
         assert bonus_txs.count() == 1
         bonus_tx = bonus_txs.first()
+        assert bonus_tx is not None
         assert bonus_tx.points == 150
         assert bonus_tx.reference_order == order
         assert "New customer bonus" in bonus_tx.description

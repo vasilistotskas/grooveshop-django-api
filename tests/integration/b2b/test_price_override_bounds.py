@@ -30,6 +30,7 @@ from b2b.factories import CustomerGroupFactory
 from b2b.models.price import PriceListItem
 from b2b.services import B2BPricingService
 from product.factories.product import ProductFactory
+from tests.utils.model_fields import model_field
 
 pytestmark = pytest.mark.django_db
 
@@ -46,7 +47,8 @@ def test_a_negative_override_is_refused_by_the_model():
 
 
 def test_the_currency_field_offers_only_what_the_resolver_can_honour():
-    choices = PriceListItem._meta.get_field("net_price_currency").choices
+    choices = model_field(PriceListItem, "net_price_currency").choices
+    assert choices is not None
 
     assert [code for code, _label in choices] == [settings.DEFAULT_CURRENCY], (
         "The resolver stamps DEFAULT_CURRENCY on every result, so any "

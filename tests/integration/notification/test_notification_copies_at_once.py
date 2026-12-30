@@ -34,10 +34,12 @@ WAIT = 10
 # warns ``DuplicateTaskNameWarning``.
 @celery_app.task(bind=True, name="tests.notification_copies")
 def notifying_task(self, user_id: int) -> int:
-    return create_user_notification(
+    row = create_user_notification(
         UserAccount.objects.get(pk=user_id),
         translations={"en": {"title": "Hi", "message": "Once"}},
-    ).pk
+    )
+    assert row is not None
+    return row.pk
 
 
 def test_a_copy_writing_at_the_same_moment_gets_the_first_ones_row():

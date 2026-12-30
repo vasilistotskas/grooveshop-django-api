@@ -10,6 +10,7 @@ ACS voucher's ``Delivery_Notes`` (``tests/unit/shipping_acs``).
 from __future__ import annotations
 
 import pytest
+from rest_framework import serializers
 
 from emails.recipients import Recipient
 from emails.registry import registry
@@ -21,6 +22,7 @@ from order.accounting.invoicing import (
 from order.models.order import Order
 from order.serializers.order_create import OrderCreateFromCartSerializer
 from tests.utils.checkout_quote import _checkout, _post_order
+from tests.utils.model_fields import model_field
 
 pytestmark = [
     pytest.mark.django_db,
@@ -56,10 +58,9 @@ def test_without_it_the_order_has_none():
 
 def test_it_is_capped_at_the_columns_length():
     field = OrderCreateFromCartSerializer().fields["address_line_2"]
+    assert isinstance(field, serializers.CharField)
 
-    assert (
-        field.max_length == Order._meta.get_field("address_line_2").max_length
-    )
+    assert field.max_length == model_field(Order, "address_line_2").max_length
 
 
 def test_the_receipt_prints_it_under_the_street():

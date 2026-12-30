@@ -29,6 +29,8 @@ from rest_framework import status
 from admin import staff_mfa
 from builder import staff_session
 from core import tickets
+from core.session_store import SessionStore
+from tenant import api_tokens
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tenant.enum import StaffTokenScope
 from tenant.models import PlatformStaffToken
@@ -165,6 +167,25 @@ def test_the_session_that_goes_on_under_a_new_key_keeps_its_editors(
     _sign_out(client)
     assert _editor_status(editor) == status.HTTP_401_UNAUTHORIZED
     assert _editor_status(later) == status.HTTP_401_UNAUTHORIZED
+
+
+def test_an_editor_asks_while_its_session_gets_a_new_key(
+    person, store, monkeypatch
+):
+    """After its token was read, and before its session is."""
+    client = _signed_in(person)
+    editor = _editor(client)
+    on_route = api_tokens._on_builder_route
+
+    def meanwhile(request):
+        session = SessionStore(client.session.session_key)
+        assert session.get(SESSION_KEY) == str(person.pk)
+        session.cycle_key()
+        return on_route(request)
+
+    monkeypatch.setattr(api_tokens, "_on_builder_route", meanwhile)
+
+    assert _editor_status(editor) == status.HTTP_200_OK
 
 
 def test_an_app_connected_in_the_same_session_ends_its_editors(person, store):

@@ -20,6 +20,7 @@ from contact.tasks import (
     send_contact_notification_email_task,
     send_feedback_notification_email_task,
 )
+from tests.utils.mail import multipart_email
 
 pytestmark = pytest.mark.django_db
 
@@ -113,7 +114,7 @@ class TestContactNotification:
         send_contact_notification_email_task.run(contact.pk)
 
         [sent] = mail.outbox
-        html, mimetype = sent.alternatives[0]
+        html, mimetype = multipart_email(sent).alternatives[0]
         assert mimetype == "text/html"
         assert "email-wrapper" in html
         assert "Line one<br>Line two" in html

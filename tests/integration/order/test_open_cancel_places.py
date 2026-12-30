@@ -276,6 +276,7 @@ class _World:
     def _send_return_receipt(self, opened) -> bool:
         order, invoice = self._came_back()
         receipt = create_return_receipt(order.pk, by_staff=True)
+        assert receipt is not None
         opened(invoice)
         send_return_receipt_to_mydata(receipt.pk)
         return self.aade.returns != []
@@ -283,6 +284,7 @@ class _World:
     def _close_returned_movement(self, opened) -> bool:
         order, invoice = self._came_back()
         receipt = create_return_receipt(order.pk, by_staff=True)
+        assert receipt is not None
         with patch("order.tasks.returns.tenant_celery.dispatch_on_commit"):
             assert send_return_receipt_to_mydata(receipt.pk) is True
         opened(invoice)

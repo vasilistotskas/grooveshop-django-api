@@ -165,6 +165,7 @@ def test_the_buyers_statement_is_exported_and_erased(guest):
 def test_an_order_that_waits_for_a_statement_cannot_spend_the_card():
     purchase = GiftCardPurchaseFactory(amount=Money(Decimal(50), "EUR"))
     card = GiftCardService.complete_purchase(purchase)
+    assert card is not None
     _switch_on()
 
     def spend():
@@ -184,6 +185,7 @@ def test_an_order_that_waits_for_a_statement_cannot_spend_the_card():
 
     assert waited is True
     assert [type(f) for f in failures] == [GiftCardError]
+    assert isinstance(failures[0], GiftCardError)
     assert failures[0].reason == "gift_card_not_redeemable"
 
 
@@ -191,6 +193,7 @@ def test_an_order_that_waits_for_a_statement_cannot_spend_the_card():
 def test_a_statement_that_waits_for_an_order_counts_what_it_spent():
     purchase = GiftCardPurchaseFactory(amount=Money(Decimal(50), "EUR"))
     card = GiftCardService.complete_purchase(purchase)
+    assert card is not None
     _switch_on()
 
     def withdraw():

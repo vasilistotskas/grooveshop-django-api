@@ -70,8 +70,10 @@ class CartServiceTest(TestCase):
         CartService(request=request)
 
         self.assertEqual(self.cart.items.count(), 1)
-        self.assertEqual(self.cart.items.first().quantity, 2)
-        self.assertEqual(self.cart.items.first().product, guest_product)
+        first = self.cart.items.first()
+        assert first is not None
+        self.assertEqual(first.quantity, 2)
+        self.assertEqual(first.product, guest_product)
 
         self.assertFalse(Cart.objects.filter(id=guest_cart.id).exists())
 
@@ -279,6 +281,7 @@ class GuestCartServiceTest(TestCase):
 
         guest_request = self._create_guest_request(cart_id=guest_cart.uuid)
         guest_service = CartService(request=guest_request)
+        assert guest_service.cart is not None
         self.assertEqual(guest_service.cart.items.count(), 1)
 
         user_request = self._create_request_with_headers(
@@ -287,10 +290,12 @@ class GuestCartServiceTest(TestCase):
 
         user_service = CartService(request=user_request)
 
-        self.assertIsNotNone(user_service.cart)
+        assert user_service.cart is not None
         self.assertEqual(user_service.cart.user, user)
         self.assertEqual(user_service.cart.items.count(), 1)
-        self.assertEqual(user_service.cart.items.first().quantity, 2)
+        first = user_service.cart.items.first()
+        assert first is not None
+        self.assertEqual(first.quantity, 2)
 
         self.assertFalse(Cart.objects.filter(id=guest_cart_id).exists())
 

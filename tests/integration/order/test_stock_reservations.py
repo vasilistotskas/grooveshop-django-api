@@ -84,6 +84,7 @@ class TestStockManagerReserveStock:
         assert logs.count() == initial_log_count + 1
 
         log = logs.first()
+        assert log is not None
         assert log.operation_type == StockLog.OPERATION_RESERVE
         assert log.quantity_delta == -5
         assert log.stock_before == 100
@@ -472,6 +473,7 @@ class TestStockManagerReleaseReservation:
         assert logs.count() == initial_log_count + 1
 
         log = logs.first()
+        assert log is not None
         assert log.operation_type == StockLog.OPERATION_RELEASE
         assert log.quantity_delta == 5  # Positive because stock is being freed
         assert log.stock_before == 100
@@ -569,6 +571,7 @@ class TestStockManagerReleaseReservation:
         log = StockLog.objects.filter(
             product=product, operation_type=StockLog.OPERATION_RELEASE
         ).first()
+        assert log is not None
         assert log.performed_by == user
 
     def test_release_reservation_guest_user(self):
@@ -590,6 +593,7 @@ class TestStockManagerReleaseReservation:
         log = StockLog.objects.filter(
             product=product, operation_type=StockLog.OPERATION_RELEASE
         ).first()
+        assert log is not None
         assert log.performed_by is None
 
     def test_release_reservation_multiple_times_fails(self):
@@ -638,6 +642,7 @@ class TestStockManagerReleaseReservation:
             .order_by("-created_at")
             .first()
         )
+        assert log is not None
         assert log.quantity_delta == quantity
 
     def test_release_reservation_updates_timestamp(self):

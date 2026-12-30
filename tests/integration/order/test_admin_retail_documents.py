@@ -11,7 +11,7 @@ one, and its Receipt card says where the receipt comes from.
 from __future__ import annotations
 
 from datetime import date
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import pytest
 from django.contrib.admin.sites import AdminSite
@@ -672,7 +672,7 @@ class TestCancelACreditInMyData:
         assert response.status_code == 403
         cancel.assert_not_called()
 
-    def _refusal(self, tenant, credit) -> tuple[list[str], object]:
+    def _refusal(self, tenant, credit) -> tuple[list[str], Mock]:
         """The messages a confirmed POST for *credit* leaves, and the task
         mock."""
 

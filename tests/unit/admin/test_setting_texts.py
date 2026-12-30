@@ -165,6 +165,12 @@ def test_a_setting_with_a_fixed_set_of_values_is_a_choice():
         ("RETURN_WINDOW_DAYS", 0, 365),
         ("REVIEW_REQUEST_DELAY_DAYS", 0, 365),
         ("AGENT_PROPOSAL_TTL_MINUTES", 10, 10080),
+        ("LOYALTY_STREAK_DAYS", 1, settings.LOYALTY_STREAK_MAX_DAYS),
+        (
+            "LOYALTY_STREAK_GRACE_DAYS",
+            0,
+            settings.LOYALTY_STREAK_MAX_GRACE_DAYS,
+        ),
     ],
 )
 def test_the_range_a_text_states_is_the_one_accepted(name, lowest, highest):

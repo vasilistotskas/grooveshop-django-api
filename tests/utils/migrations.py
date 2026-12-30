@@ -29,6 +29,8 @@ renders once and applies only what it runs.
 
 from __future__ import annotations
 
+from typing import Protocol, runtime_checkable
+
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.db.migrations.loader import MigrationLoader
@@ -36,6 +38,11 @@ from django.db.migrations.loader import MigrationLoader
 from core.db.migrate_command import settle_deferred_constraints
 
 type MigrationKey = tuple[str, str | None]
+
+
+@runtime_checkable
+class ContractMigration(Protocol):
+    contract_of: list[tuple[str, str]]
 
 
 def _settle(action: str, migration=None, fake: bool = False) -> None:

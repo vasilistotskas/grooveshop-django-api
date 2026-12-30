@@ -31,6 +31,7 @@ from loyalty import referrals
 from loyalty.models import Referral
 from tests.utils.concurrency import race
 from tests.utils.kept_signups import end_waits, kept
+from tests.utils.mail import multipart_email
 from tests.utils.referrals import referrals_on, shopper
 from user.factories.account import UserAccountFactory
 from user.kept_signup import KEPT_PREFIX, KEPT_SIGNUP, LONGEST_KEPT
@@ -223,7 +224,8 @@ class TestBeforeTheCode:
         _sign_up(TYPED["free"], **{"X-Language": "en"})
 
         [message] = mail.outbox
-        html = message.alternatives[0][0]
+        html = multipart_email(message).alternatives[0][0]
+        assert isinstance(html, str)
         for body in (message.body, html):
             text = " ".join(body.split())
             assert (
@@ -442,6 +444,7 @@ class TestTheAccount:
         assert body["meta"]["signed_up"] is True
         account = _account(RIGHT["free"])
         assert account.email == RIGHT["free"]
+        assert account.username is not None
         assert account.username.startswith("right")
         assert UserAccount.objects.count() == len(holders) + 1
         assert kept() == []

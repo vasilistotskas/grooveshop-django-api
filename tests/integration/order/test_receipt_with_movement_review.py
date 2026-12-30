@@ -150,10 +150,9 @@ class TestCodeRabbitReview:
             receipt_movement(refused)
         # Within the window it is redated as before.
         unanswered.issue_date = timezone.localdate() - timedelta(days=5)
-        assert (
-            receipt_movement(unanswered, nothing_registered=True).dispatch_date
-            == timezone.localdate()
-        )
+        redated = receipt_movement(unanswered, nothing_registered=True)
+        assert redated is not None
+        assert redated.dispatch_date == timezone.localdate()
 
     def test_the_sweep_stamps_a_stopped_send_whose_parcel_left(
         self, django_capture_on_commit_callbacks
@@ -381,6 +380,7 @@ class TestCodeRabbitReview:
         order.refresh_from_db()
 
         movement = receipt_movement(Invoice(order=order, movement={}))
+        assert movement is not None
 
         assert movement.delivery.street == "Ο" * 150
 
@@ -474,14 +474,18 @@ class TestCodeRabbitThirdReview:
             receipt_movement(refused)
         # Sent during a loss of connection, it declares the day it left.
         refused.transmission_failed_at = timezone.now()
-        assert receipt_movement(refused).dispatch_date == yesterday
+        failed_movement = receipt_movement(refused)
+        assert failed_movement is not None
+        assert failed_movement.dispatch_date == yesterday
         # Left today: built today, as before.
         type(order).objects.filter(pk=order.pk).update(
             shipped_at=timezone.now()
         )
         order.refresh_from_db()
         refused.transmission_failed_at = None
-        assert receipt_movement(refused).dispatch_date == timezone.localdate()
+        today_movement = receipt_movement(refused)
+        assert today_movement is not None
+        assert today_movement.dispatch_date == timezone.localdate()
 
     def test_a_destination_that_cannot_be_checked_is_flagged(
         self, django_capture_on_commit_callbacks
@@ -615,6 +619,7 @@ class TestCodeRabbitThirdReview:
         )
 
         movement = receipt_movement(Invoice(order=order, movement={}))
+        assert movement is not None
         assert movement.delivery.postal_code == "11257"
 
     def test_a_booking_without_a_branch_names_no_station_of_its_area(self):

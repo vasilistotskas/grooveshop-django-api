@@ -1439,12 +1439,13 @@ EXTRA_SETTINGS_DEFAULTS = [
         "name": "LOYALTY_STREAK_DAYS",
         "type": "int",
         "value": 7,
-        "validator": "core.setting_validators.validate_whole_from_one_setting",
+        "validator": "loyalty.setting_validators.validate_streak_days",
         "subject": "loyalty",
         "label": _("Reading days for a reward"),
         "help": _(
-            "How many days a customer must read to earn the points. "
-            "Each day counts once. Changes apply on the next reading day."
+            "How many days a customer must read to earn the points, from 1 "
+            "to 31. Each day counts once. Changes apply on the next reading "
+            "day."
         ),
         "unit": "days",
     },
@@ -1452,12 +1453,13 @@ EXTRA_SETTINGS_DEFAULTS = [
         "name": "LOYALTY_STREAK_GRACE_DAYS",
         "type": "int",
         "value": 1,
-        "validator": "core.setting_validators.validate_whole_from_zero_setting",
+        "validator": "loyalty.setting_validators.validate_streak_grace",
         "subject": "loyalty",
         "label": _("Days a reader can miss"),
         "help": _(
             "How many days a customer can miss in each streak without "
-            "starting again. Missed days do not count towards the reward."
+            "starting again, from 0 to 7. Missed days do not count towards "
+            "the reward."
         ),
         "unit": "days",
     },

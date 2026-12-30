@@ -37,6 +37,7 @@ from promotion.engine.evaluation import PromotionEngine
 from tenant.membership import tenant_plan_allows
 from tenant.models import Tenant
 from tenant.role_scopes import TENANT_SELF_EDITABLE_FIELDS
+from tests.utils.model_fields import model_field
 
 pytestmark = pytest.mark.assert_english
 
@@ -148,7 +149,7 @@ class TestMerchantCannotSetDivergentFields:
     def test_from_email_help_text_names_the_verification_gate(self):
         """A merchant who sets From Email and sees nothing change needs
         the help text to say why, or they will assume it is broken."""
-        help_text = str(Tenant._meta.get_field("from_email").help_text)
+        help_text = str(model_field(Tenant, "from_email").help_text)
         assert "verified" in help_text.lower()
 
     def test_the_from_email_verification_flag_is_platform_only(self):

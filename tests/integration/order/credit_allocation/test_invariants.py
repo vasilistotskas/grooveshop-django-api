@@ -82,11 +82,23 @@ import pytest
 
 from tests.integration.order.credit_allocation.events import invariant_seeds
 from tests.integration.order.credit_allocation.sequences import run_seed
+from tests.integration.order.credit_allocation.support import CENT
 
 pytestmark = [pytest.mark.django_db, pytest.mark.assert_english]
+
+#: Fewer than the others: the rule differs by a cent alone.
+CENT_OVER_SEEDS = range(30, 40)
 
 
 @pytest.mark.parametrize("seed", invariant_seeds())
 def test_credit_invariants(seed):
     failure = run_seed(seed)
+    assert failure is None, failure
+
+
+@pytest.mark.parametrize("seed", CENT_OVER_SEEDS)
+def test_credit_invariants_of_an_order_captured_a_cent_over(seed):
+    """The receipt holds none of that cent: it goes back first, as the rest of
+    a duplicate payment does."""
+    failure = run_seed(seed, over=CENT)
     assert failure is None, failure

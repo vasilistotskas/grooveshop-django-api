@@ -23,7 +23,9 @@ def test_the_catalogue_is_parsed_and_asked_for_the_stores_schema(stub):
     assert greeting.placeholders["en"].params == ("named:name",)
     assert greeting.placeholders["en"].plural_cases == 1
     assert greeting.locked is False
-    assert catalogue.get("components/Cookie/Control", "banner").locked is True
+    banner = catalogue.get("components/Cookie/Control", "banner")
+    assert banner is not None
+    assert banner.locked is True
     assert catalogue.get("nope", "nope") is None
     assert stub.gets[0]["params"] == {"schema": "webside"}
     assert stub.gets[0]["url"] == ("http://storefront.test/api/texts/catalogue")

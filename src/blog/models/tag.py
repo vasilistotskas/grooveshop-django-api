@@ -28,6 +28,7 @@ class BlogTag(TranslatableModel, TimeStampMixinModel, SortableModel, UUIDModel):
     )
 
     objects: BlogTagManager = BlogTagManager()
+    name: str | None
 
     #: The default manager of ``BlogPost``, narrowed to this row's posts.
     blog_posts: BlogPostManager

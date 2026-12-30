@@ -15,7 +15,7 @@ from decimal import Decimal
 import pytest
 from django.contrib.auth.models import Permission
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.http import HttpResponse
+from django.http import HttpResponse, StreamingHttpResponse
 from django.test import Client
 from django.urls import reverse
 from djmoney.money import Money
@@ -155,6 +155,7 @@ class TestExpenseAdmin:
         assert created.amount_net == Money(D("50.00"), "EUR")
         assert created.created_by_id is not None
         assert download.status_code == 200
+        assert isinstance(download, StreamingHttpResponse)
         assert b"".join(download.streaming_content) == b"%PDF-1.4 invoice"
         assert download["X-Content-Type-Options"] == "nosniff"
         assert "attachment" in download["Content-Disposition"]

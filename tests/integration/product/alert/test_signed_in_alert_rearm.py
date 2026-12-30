@@ -77,4 +77,6 @@ def test_re_arming_a_price_drop_takes_the_new_target(client, product):
     )
 
     assert response.status_code == status.HTTP_201_CREATED
-    assert ProductAlert.objects.get().target_price.amount == price - 1
+    target_price = ProductAlert.objects.get().target_price
+    assert target_price is not None
+    assert target_price.amount == price - 1

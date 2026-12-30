@@ -35,6 +35,7 @@ class NotificationConsumer(AsyncWebsocketConsumer):
     # whether a look that failed was logged.
     looked_at: float = 0.0
     look_failed: bool = False
+    login_ended: bool = False
 
     def _get_schema_name(self) -> str:
         tenant = self.scope.get("tenant")
@@ -124,6 +125,8 @@ class NotificationConsumer(AsyncWebsocketConsumer):
             await self._leave_group()
 
     async def send_notification(self, event):
+        if await self._closes_at_a_due_look():
+            return
         logger.debug(f"Sending notification: {event}")
         await self.send(text_data=json.dumps(event, cls=DjangoJSONEncoder))
 
@@ -139,7 +142,9 @@ class NotificationConsumer(AsyncWebsocketConsumer):
         """Close the socket with code 4003 when its login no longer exists,
         so the client knows it must sign in again, and say whether it did. A
         look that fails (the database is away) says nothing of the login: the
-        socket stays, and a later ping looks again."""
+        socket stays, and the next one due looks again."""
+        if self.login_ended:
+            return True
         self.looked_at = time.monotonic()
         if self.login is not None:
             try:
@@ -156,17 +161,25 @@ class NotificationConsumer(AsyncWebsocketConsumer):
         logger.info(
             f"Login ended for user {getattr(self.user, 'pk', 'unknown')}"
         )
+        self.login_ended = True
+        await self._leave_group()
         await self.close(code=4003)
         return True
+
+    async def _closes_at_a_due_look(self) -> bool:
+        """Whether the socket's login has ended, for all that it is used for:
+        many endings (a session that ran out, a deactivated customer) tell
+        nobody. It looks at most once in ``NOTIFICATION_LOGIN_LOOK_SECONDS``."""
+        due = self.looked_at + settings.NOTIFICATION_LOGIN_LOOK_SECONDS
+        if not self.login_ended and time.monotonic() < due:
+            return False
+        return await self._close_if_login_ended()
 
     async def receive(self, text_data=None, bytes_data=None):
         # Server-push only: the heartbeat is the one client message that is
         # answered, so the socket stays open; anything else is discarded.
-        # It is also when the socket looks whether its login goes on: many
-        # endings (an expired session, a deactivated customer) tell nobody.
         if text_data == HEARTBEAT_PING:
-            due = self.looked_at + settings.NOTIFICATION_LOGIN_LOOK_SECONDS
-            if time.monotonic() < due or not await self._close_if_login_ended():
+            if not await self._closes_at_a_due_look():
                 await self.send(text_data=HEARTBEAT_PONG)
             return
         logger.debug("Client message received and discarded (server-push only)")

@@ -8,10 +8,9 @@ unfiltered list.
 
 from datetime import timedelta
 
-from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
-from rest_framework.test import APIClient
+from rest_framework.test import APITestCase
 
 from blog.factories.post import BlogPostFactory
 from blog.models.category import BlogCategory
@@ -20,9 +19,7 @@ URL = reverse("blog-category-list")
 SLUG_MARK = "flt"
 
 
-class BlogCategoryFilterTest(TestCase):
-    client_class = APIClient
-
+class BlogCategoryFilterTest(APITestCase):
     @classmethod
     def _category(
         cls, name, description, *, parent=None, sort_order, days_old, image=""

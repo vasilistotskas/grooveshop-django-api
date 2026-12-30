@@ -48,7 +48,7 @@ class AbandonmentEmailUnsubscribeTestCase(TestCase):
         # uidb64/reset-token format.
         header = mail.outbox[0].extra_headers["List-Unsubscribe"]
         match = re.search(r"<(https://[^>]+)>", header)
-        self.assertIsNotNone(match)
+        assert match is not None
         url = match.group(1)
         self.assertIn("/api/v1/emails/unsubscribe/", url)
         claims = optout.read_token(url.rstrip("/").rsplit("/", 1)[1])

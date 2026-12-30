@@ -48,6 +48,7 @@ class ProductCategoryImage(
     )
 
     objects: CategoryImageManager = CategoryImageManager()
+    alt_text: str | None
 
     class Meta(TypedModelMeta):
         verbose_name = _("Product Category Image")

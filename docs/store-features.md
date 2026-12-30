@@ -338,11 +338,11 @@ count towards `LOYALTY_STREAK_DAYS` (7). The allowance
 applies on the next qualifying read. Raising it leaves a completed run paid.
 The completion day still shows the result. The following day starts fresh.
 
-`loyalty.setting_validators.validate_streak_days` and
-`validate_streak_grace` are not yet named by their settings: by the rule on
-`"validator"` paths above, the release after the one that adds them attaches
-them to `LOYALTY_STREAK_DAYS` and `LOYALTY_STREAK_GRACE_DAYS` and writes
-their ranges in the two help texts and here.
+`LOYALTY_STREAK_DAYS` accepts 1 to 31 (`LOYALTY_STREAK_MAX_DAYS`, validated
+by `loyalty.setting_validators.validate_streak_days`) and
+`LOYALTY_STREAK_GRACE_DAYS` accepts 0 to 7 (`LOYALTY_STREAK_MAX_GRACE_DAYS`,
+validated by `loyalty.setting_validators.validate_streak_grace`), so no run
+can outlast `LOYALTY_STREAK_RETENTION_DAYS`.
 
 The account lock serializes updates. The bonus and the run commit together.
 The ledger UUID is unique for the account and completion date. Like quiz

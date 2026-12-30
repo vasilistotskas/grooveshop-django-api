@@ -158,7 +158,7 @@ class PlatformStaffTokenAuthentication(BoundedTokenAuthentication):
         """A builder session ends at its expiry; only an API token is
         pushed forward by use."""
         if auth_token.scope == StaffTokenScope.API:
-            super().renew_token(auth_token)
+            self.renew_in_knox(auth_token)
 
     def authenticate_header(self, request):
         # Doubles as the Authorization keyword knox matches on AND the

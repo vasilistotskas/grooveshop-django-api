@@ -12,6 +12,7 @@ import pytest
 import requests
 from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import models
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework import status
@@ -26,6 +27,7 @@ from tests.integration.builder.test_media import (
     upload_file,
 )
 from tests.utils.builder import document, hero, reviewed_now
+from tests.utils.model_fields import model_field
 
 pytestmark = pytest.mark.django_db
 
@@ -184,7 +186,9 @@ class TestImportingAnUpload:
     @pytest.fixture
     def stored(self, tenant):
         """A file already in the store's uploads, not an asset."""
-        storage = MediaAsset._meta.get_field("file").storage
+        file_field = model_field(MediaAsset, "file")
+        assert isinstance(file_field, models.FileField)
+        storage = file_field.storage
         name = storage.save(
             "uploads/products/p.png", ContentFile(image_bytes(size=(12, 6)))
         )
@@ -206,7 +210,9 @@ class TestImportingAnUpload:
     def test_deleting_the_asset_leaves_the_original(
         self, client, tenant, stored
     ):
-        storage = MediaAsset._meta.get_field("file").storage
+        file_field = model_field(MediaAsset, "file")
+        assert isinstance(file_field, models.FileField)
+        storage = file_field.storage
         body = import_url(
             client, f"/media/{tenant.schema_name}/{stored}"
         ).json()

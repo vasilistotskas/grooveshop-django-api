@@ -20,9 +20,6 @@ from order.models.refund_attempt import (
     RefundAttemptKind,
     RefundAttemptStatus,
 )
-from order.payments.payment_ledger import (
-    PAYMENT_AMOUNT_TOLERANCE,
-)
 from tests.integration.order.credit_allocation.support import ZERO
 
 
@@ -101,10 +98,7 @@ class Oracle:
         self.sale = sale
 
     def _excess(self, held: Decimal, goods: Decimal, pending: Decimal):
-        stands = held - (self.total - goods)
-        if stands <= PAYMENT_AMOUNT_TOLERANCE:
-            return ZERO
-        return max(stands - pending, ZERO)
+        return max(held - (self.total - goods) - pending, ZERO)
 
     def replay(
         self,
@@ -231,6 +225,7 @@ class Oracle:
                         src.when = "post"
                         allocate(src)
             elif kind == "claim":
+                assert isinstance(obj, RefundAttempt)
                 # Judged now, against what other claims hold in flight.
                 excess = self._excess(
                     held,
@@ -244,10 +239,13 @@ class Oracle:
                 src = new_source(amount - excess, when, claim=True)
                 pending[obj.pk] = (src, excess)
             elif kind == "gift":
+                assert isinstance(obj, GiftCardTransaction)
                 new_source(Decimal(obj.amount), when)
             elif kind == "decision":
+                assert isinstance(obj, ChargebackDecision)
                 new_source(Decimal(obj.chargeback.amount.amount), when)
             else:
+                assert isinstance(obj, PaymentTransaction)
                 row = obj
                 amount = Decimal(row.amount.amount)
                 if row.kind == PaymentTransactionKind.CHARGE:

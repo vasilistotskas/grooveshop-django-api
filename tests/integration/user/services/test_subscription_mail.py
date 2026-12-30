@@ -5,6 +5,7 @@ from django.core import mail
 from django.test import override_settings
 
 from tests.utils.emails import open_email_gates  # noqa: F401
+from tests.utils.mail import multipart_email
 from user.factories.account import UserAccountFactory
 from user.models.subscription import SubscriptionTopic, UserSubscription
 from user.services.subscription_mail import (
@@ -52,7 +53,7 @@ class TestSubscriptionUtils:
         [sent] = mail.outbox
         assert sent.to == [self.user.email]
         # The .txt body and the .html alternative both carry the link.
-        [(html, _mimetype)] = sent.alternatives
+        [(html, _mimetype)] = multipart_email(sent).alternatives
         assert "/newsletter/confirm/test-token-123" in sent.body
         assert "/newsletter/confirm/test-token-123" in html
 
@@ -97,7 +98,7 @@ class TestSubscriptionUtils:
         assert "/newsletter/confirm/guest-token" in message.body
         assert "Hello," in message.body
         assert "Hi " not in message.body
-        html = message.alternatives[0][0]
+        html = multipart_email(message).alternatives[0][0]
         assert "Hello," in html
 
     def test_send_subscription_confirmation_not_pending(self):

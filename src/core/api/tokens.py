@@ -2,6 +2,7 @@ from collections.abc import Iterable
 from datetime import timedelta
 from typing import Any
 
+from allauth.core.internal.sessionkit import get_session_user
 from allauth.headless.tokens.strategies.sessions import (
     SessionTokenStrategy as BaseSessionTokenStrategy,
 )
@@ -16,7 +17,7 @@ from django.contrib.auth import (
 from django.contrib.sessions.models import Session
 from django.core.exceptions import ObjectNotUpdated
 from django.db import transaction
-from django.db.models import QuerySet
+from django.db.models import Q, QuerySet
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare
 from django.utils.translation import gettext_lazy as _
@@ -27,6 +28,7 @@ from knox.models import get_token_model
 from knox.settings import knox_settings
 from rest_framework import exceptions
 from rest_framework.authentication import get_authorization_header
+lazy from allauth.usersessions.models import UserSession
 
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tenant.customer_accounts import customer_accounts_on
@@ -170,15 +172,23 @@ class BoundedTokenAuthentication(KnoxTokenAuthentication):
             ) from None
 
     def renew_token(self, auth_token) -> None:
+        """Nothing yet: knox calls this before anything else is known of the
+        token. ``_renew_login`` does it for one that is accepted."""
+
+    def renew_in_knox(self, auth_token) -> None:
+        super().renew_token(auth_token)
+
+    def _renew_login(self, auth_token) -> None:
         """knox's renewal, once a day at most, and the customer's session with
         it: nothing else moves the session's end, and the token ends with it.
-        One statement, for a row that is there and has not expired."""
+        One statement, for a row that is there and has not expired; one that
+        ends later than the token stays as it is."""
         before = auth_token.expiry
-        super().renew_token(auth_token)
+        self.renew_in_knox(auth_token)
         renewed = (
             auth_token.expiry - before
         ).total_seconds() > knox_settings.MIN_REFRESH_INTERVAL
-        if self.customer_tokens and renewed:
+        if renewed:
             live_sessions().filter(
                 session_key__in=_sessions_given(auth_token),
                 expire_date__lt=auth_token.expiry,
@@ -222,6 +232,8 @@ class BoundedTokenAuthentication(KnoxTokenAuthentication):
             raise exceptions.AuthenticationFailed(
                 _("Invalid token."), code="invalid_token"
             )
+        if knox_settings.AUTO_REFRESH and auth_token.expiry:
+            self._renew_login(auth_token)
 
         # 2. Tenant binding needs no check here: knox is in TENANT_APPS
         # only, so ``knox_authtoken`` is a per-schema table and a token
@@ -291,34 +303,88 @@ def _is_live(tokens: QuerySet) -> bool:
 
 class SessionTokenStrategy(BaseSessionTokenStrategy):
     def lookup_session(self, session_token):
-        """The headless API takes only a store customer's session."""
+        """The headless API takes only a store customer's session.
+
+        While a former secret key is still accepted, Django gives a session
+        that was checked against it a new key when it restores its customer,
+        and a new hash that is saved with the answer. It is done and saved
+        here, first: a request that reads the customer's sessions would find
+        this one with the former hash and give it another key."""
         session = super().lookup_session(session_token)
         if (
             session is None
             or session.get(BACKEND_SESSION_KEY) == PLATFORM_STAFF_BACKEND_PATH
         ):
             return None
+        if (
+            settings.SECRET_KEY_FALLBACKS
+            and get_session_user(session) is not None
+            and session.session_key != session_token
+        ):
+            session.save()
         return session
 
     def token_it_lacks(self, request) -> str | None:
-        """A token for *request*'s signed-in session if it was given none,
-        however it was made. allauth gives one when the request changed who is
-        signed in, not when it signed the same customer in anew.
+        """A token for *request*'s signed-in session if it has none that is
+        there: it was given none, however it was made (allauth gives one when
+        the request changed who is signed in, not when it signed the same
+        customer in anew), or its own is gone (the customer's limit took the
+        oldest) or ran out. Of two answers at once one brings it, and the
+        other says nothing.
 
         The account is read again: a request that set its password still has
         the customer it began with, and its session signs nobody in."""
         session = request.session
-        if (
-            session.session_key is None
-            or _login_tokens().filter(session_key=session.session_key).exists()
-        ):
+        if session.session_key is None:
+            return None
+        former = (
+            _login_tokens()
+            .filter(session_key=session.session_key)
+            .values_list("digest", flat=True)
+            .first()
+        )
+        there = AuthToken.objects.filter(
+            Q(expiry=None) | Q(expiry__gt=timezone.now()), digest=former
+        )
+        if former is not None and there.exists():
             return None
         account = get_user_model().objects.filter(pk=request.user.pk).first()
         if account is None or not is_auth_hash_of(
             session.get(HASH_SESSION_KEY, ""), account
         ):
             return None
-        return self.create_access_token(request)
+        return self._token_in_place_of(former, session.session_key, account)
+
+    @staticmethod
+    @transaction.atomic
+    def _token_in_place_of(
+        former: str | None, session_key: str, account: Any
+    ) -> str | None:
+        """A new token for a session whose link names *former* (``None``: it
+        has no link), unless another answer changed that meanwhile. It takes
+        no other login's place, and is as old as the sign-in: a login ends at
+        ``KNOX_ABSOLUTE_MAX_AGE`` whatever tokens it had."""
+        signed_in = (
+            UserSession.objects.filter(session_key=session_key)
+            .values_list("created_at", flat=True)
+            .first()
+        ) or timezone.now()
+        if timezone.now() - signed_in > KNOX_ABSOLUTE_MAX_AGE:
+            return None
+        instance, token = AuthToken.objects.create(account)
+        links = _login_tokens().filter(session_key=session_key)
+        if former is None:
+            links.bulk_create(
+                [links.model(session_key=session_key, digest=instance.digest)],
+                ignore_conflicts=True,
+            )
+        else:
+            links.filter(digest=former).update(digest=instance.digest)
+        if not links.filter(digest=instance.digest).exists():
+            instance.delete()
+            return None
+        AuthToken.objects.filter(pk=instance.pk).update(created=signed_in)
+        return token
 
     @transaction.atomic
     def create_access_token(self, request):

@@ -8,6 +8,7 @@ from django.db import models
 from order.enum.stock_log_reason import StockLogReason
 from order.models import StockLog
 from product.factories import ProductFactory
+from tests.utils.model_fields import model_field
 from user.factories import UserAccountFactory
 
 pytestmark = pytest.mark.assert_english
@@ -210,7 +211,8 @@ class TestStockLogModel:
 
         # Verify CASCADE is configured (even if soft delete prevents it from working)
 
-        field = StockLog._meta.get_field("product")
+        field = model_field(StockLog, "product")
+        assert isinstance(field, models.ForeignKey)
         assert field.remote_field.on_delete == models.CASCADE
 
     def test_stock_log_set_null_on_user_delete(self):

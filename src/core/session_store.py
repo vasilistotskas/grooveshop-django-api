@@ -100,7 +100,7 @@ class SessionStore(CachedDBStore):
             fault = error.__context__
             if fault is None or isinstance(fault, ObjectNotUpdated):
                 raise
-            raise fault from None
+            raise fault from fault.__cause__
         if not must_create:
             self._drop_entry_without_row()
 

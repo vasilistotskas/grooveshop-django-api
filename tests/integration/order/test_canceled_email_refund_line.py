@@ -19,6 +19,7 @@ from django.template.loader import render_to_string
 
 from order.enum.status import PaymentStatus
 from order.factories.order import OrderFactory
+from order.models import Order
 
 pytestmark = pytest.mark.django_db
 
@@ -28,7 +29,7 @@ TEMPLATES = (
 )
 
 
-def _order(payment_status, amount_due) -> object:
+def _order(payment_status, amount_due) -> Order:
     """Build the exact state under test.
 
     ``OrderFactory`` randomises ``amount_due`` and zeroes it for a

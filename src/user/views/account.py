@@ -669,10 +669,11 @@ class UserAccountViewSet(BaseModelViewSet):
         req_serializer = DeleteAccountRequestSerializer(data=request.data)
         req_serializer.is_valid(raise_exception=True)
 
-        # Revoke all Knox tokens and push devices synchronously BEFORE the
-        # task fires so they stop immediately — not after the Celery worker
-        # picks up the job (which may take seconds or longer under load).
-        logins.end_app_access(user)
+        # End every login synchronously BEFORE the task fires, so none works
+        # and no push device is written to from now on — not after the Celery
+        # worker picks up the job (which may take seconds or longer under
+        # load). The sessions too: one that goes on is given another token.
+        logins.end_other_logins(None, user)
         broadcast_force_logout(user)
 
         dispatch_on_commit(tasks.delete_user_account_task, [user.id])

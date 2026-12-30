@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import logging
 from types import SimpleNamespace
+from typing import Protocol, runtime_checkable
 from unittest.mock import call, patch
 
 import pytest
@@ -58,6 +59,7 @@ from tests.utils.checkout import quoted_body
 from tests.utils.emails import open_email_gates  # noqa: F401
 from tests.utils.legal import shown_legal_documents
 from tests.utils.login import signed_in_token
+from tests.utils.mail import multipart_email
 from tests.utils.routes import routes
 from tests.utils.shipping import enable_rate
 from tests.utils.staff import (
@@ -352,7 +354,7 @@ def test_the_already_subscribed_mail_offers_the_account_page_only_with_accounts(
 
     [message] = mail.outbox
     body = message.body + "".join(
-        content for content, _mime in message.alternatives
+        content for content, _mime in multipart_email(message).alternatives
     )
     assert ("/account/subscriptions/" in body) is on
 
@@ -618,19 +620,23 @@ def test_the_gate_takes_nothing_but_identity_routes():
     assert gated_elsewhere == []
 
 
+@runtime_checkable
+class _ClassView(Protocol):
+    view_class: type[object]
+
+
 def test_every_agent_route_for_a_linked_shopper_is_gated():
     """``/api/v1/agent/*`` minus the gateway's two internal reads and the
     store team's own surface: every view acting for a shopper is an
     ``AgentAPIView``, which refuses while accounts are off."""
 
-    customer_views = [
-        callback.view_class
-        for route, callback in routes(get_resolver().url_patterns)
-        if route.startswith("api/v1/agent/")
-        and not route.startswith(
+    customer_views = []
+    for route, callback in routes(get_resolver().url_patterns):
+        if route.startswith("api/v1/agent/") and not route.startswith(
             ("api/v1/agent/staff/", "api/v1/agent/internal/")
-        )
-    ]
+        ):
+            assert isinstance(callback, _ClassView)
+            customer_views.append(callback.view_class)
 
     assert len(customer_views) == 4
     for view_class in customer_views:

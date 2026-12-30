@@ -34,6 +34,7 @@ from tests.unit.ga4_mp.conftest import (
     set_switch,
     store_stand_in,
 )
+from tests.utils.celery import autoretry_for
 from tests.utils.concurrency import lock_held_elsewhere
 from tests.utils.dispatch import trace_attempt
 from tests.utils.orders import pay_way_for, switch_pay_way
@@ -232,7 +233,7 @@ def _our_tasks(queue):
 
 class TestRetry:
     def test_only_an_unanswered_request_or_a_database_blip_is_retried(self):
-        assert getattr(dispatch_purchase_event, "autoretry_for", None) == (
+        assert autoretry_for(dispatch_purchase_event) == (
             Ga4MpTransientError,
             *TRANSIENT_DB_ERRORS,
         )

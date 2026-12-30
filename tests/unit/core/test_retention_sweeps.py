@@ -292,6 +292,11 @@ _FANOUTS = [
         "agent.tasks.purge_expired_agent_order_events",
         "purge-expired-agent-order-events",
     ),
+    (
+        "fanout_purge_expired_reading_streaks",
+        "loyalty.tasks.purge_expired_reading_streaks",
+        "purge-expired-reading-streaks",
+    ),
 ]
 
 

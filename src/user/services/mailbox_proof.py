@@ -68,7 +68,6 @@ from django.db import transaction
 from django.db.models import Q
 from django.http import HttpRequest
 
-from core.cache import invalidation
 from core.utils.email import is_same_mailbox
 from loyalty import referrals
 from loyalty.models import ReadingStreak, Referral
@@ -264,12 +263,7 @@ def on_address_verified(
             "Auth: an address proof took over an unproven account",
             extra={"user_id": user.pk, **ended},
         )
-        showed_badge = ReadingStreak.objects.filter(
-            user=user, show_badge=True
-        ).exists()
         ReadingStreak.objects.filter(user=user).delete()
-        if showed_badge:
-            invalidation.mark_surface_stale("blog")
         # Whoever signed up with the owner's address chose who "invited"
         # them. The owner's own code, if this request carries one, is the
         # one that counts: a friend may sign up in one browser and open the

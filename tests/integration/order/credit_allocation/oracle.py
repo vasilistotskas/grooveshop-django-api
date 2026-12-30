@@ -20,9 +20,6 @@ from order.models.refund_attempt import (
     RefundAttemptKind,
     RefundAttemptStatus,
 )
-from order.payments.payment_ledger import (
-    PAYMENT_AMOUNT_TOLERANCE,
-)
 from tests.integration.order.credit_allocation.support import ZERO
 
 
@@ -101,10 +98,7 @@ class Oracle:
         self.sale = sale
 
     def _excess(self, held: Decimal, goods: Decimal, pending: Decimal):
-        stands = held - (self.total - goods)
-        if stands <= PAYMENT_AMOUNT_TOLERANCE:
-            return ZERO
-        return max(stands - pending, ZERO)
+        return max(held - (self.total - goods) - pending, ZERO)
 
     def replay(
         self,

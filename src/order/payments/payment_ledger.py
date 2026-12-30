@@ -51,7 +51,8 @@ from order.payments.stored_value import StoredValues
 
 #: What a provider may differ from the order's total by (rounding on its
 #: side) before a confirmed charge is treated as not matching the order, and
-#: before the money held for an order is more than it is for.
+#: before staff are told that the customer paid too much. What a refund owes
+#: is worked out to the cent (``Overcharge.excess_held``).
 PAYMENT_AMOUNT_TOLERANCE = Decimal("0.01")
 
 #: The provider code of money a staff member confirmed arrived by bank

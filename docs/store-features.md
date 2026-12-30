@@ -181,6 +181,7 @@ consumed by tasks and integrations.
 | `ACS_SINGLE_DOWNLOAD_MARKS_PRINTED` | (s) | on by default: a staff download of one ACS voucher marks it printed; off, only the bulk label printing does. A customer's download never does (`docs/order/shipping-acs.md`) |
 | `META_CAPI_ENABLED`, `GA4_MEASUREMENT_PROTOCOL_ENABLED`, `GOOGLE_ADS_SERVER_PURCHASES_ENABLED`, `MYDATA_ENABLED`, `ACS_DYNAMIC_PRICING_ENABLED`, `B2B_LOYALTY_ENABLED`, `LOYALTY_NEW_CUSTOMER_BONUS_ENABLED`, `LOYALTY_TIER_MULTIPLIER_ENABLED` | (s) | never read by a client |
 | `UNREFERENCED_FILES_DELETE_ENABLED` | (s) | off by default; whether the weekly sweep deletes the uploads nothing uses or only counts them (`docs/unreferenced-files.md`) |
+| `CHAT_BRAND_GUIDE_ENABLED` | (s) | off by default; whether the shoppers' chat reads the store's brand guide via `GET /api/v1/agent/internal/brand-guide` (`docs/builder/brand-guide.md`) |
 
 The setting names and defaults are `EXTRA_SETTINGS_DEFAULTS` (`src/settings/store_settings.py`);
 a new `*_ENABLED` setting gets its row here when it is added.
@@ -243,8 +244,8 @@ accounts: a store that sells to guests only, or sells nothing. It is a store set
   `is_open_for_signup` closes sign-up only. The agent routes acting for a
   linked shopper (`/api/v1/agent/me`, `/me/orders`, `/me/loyalty`,
   `/me/favourites`) refuse through `AgentAPIView`; the gateway's internal
-  order read and the store team's `/api/v1/agent/staff/*` are not a
-  shopper's and stay.
+  reads (`/api/v1/agent/internal/*`) and the store team's
+  `/api/v1/agent/staff/*` are not a shopper's and stay.
 - **A sign-in a shopper already holds is none.** Every authenticator that
   can return a customer answers as if no credential had been sent: the
   Knox token (`BoundedTokenAuthentication`, before the lookup, so it is not

@@ -1788,6 +1788,22 @@ EXTRA_SETTINGS_DEFAULTS = [
         ),
     },
     {
+        "name": "CHAT_BRAND_GUIDE_ENABLED",
+        "type": "bool",
+        "value": False,
+        "subject": "ai",
+        "label": _("Brand guide in the chat assistant"),
+        "help": _(
+            "The chat assistant follows your brand guide: Form of address, "
+            "Never translate, and for each language your store serves, About "
+            "the store, Tone of voice and Copy examples. What to avoid is not "
+            "sent to it, so it may still use those words; shoppers may see "
+            "the rest in answers. Needs a saved brand guide and the chat "
+            "assistant on, and uses a little more of your store's AI budget "
+            "in every answer."
+        ),
+    },
+    {
         "name": "STAFF_AI_ACCESS_ENABLED",
         "type": "bool",
         "value": False,

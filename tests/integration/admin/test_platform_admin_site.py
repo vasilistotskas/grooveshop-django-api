@@ -19,6 +19,7 @@ from importlib import import_module
 from django.apps import apps
 from django.conf import settings
 from django.contrib import admin as django_admin
+from django.contrib.admin.utils import flatten_fieldsets
 from django.contrib.auth import BACKEND_SESSION_KEY
 from django.test import (
     RequestFactory,
@@ -149,14 +150,9 @@ class TestPlatformSiteRegistry(SimpleTestCase):
         platform_admin = platform_admin_site._registry[UserAccount]
 
         assert type(platform_admin) is PlatformUserAdmin
-        fields = {
-            field
-            for _name, options in platform_admin.fieldsets
-            for field in options["fields"]
-        }
-        assert not {
-            f for f in fields if isinstance(f, str) and f.startswith("loyalty_")
-        }
+        assert platform_admin.fieldsets is not None
+        fields = set(flatten_fieldsets(platform_admin.fieldsets))
+        assert not {f for f in fields if f.startswith("loyalty_")}
         assert platform_admin.change_form_datasets == []
         assert platform_admin.actions_detail == []
 

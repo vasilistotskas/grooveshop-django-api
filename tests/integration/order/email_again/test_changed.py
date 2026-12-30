@@ -41,7 +41,7 @@ from tests.integration.order.email_again.support import (
     quiet,
     sent_to,
 )
-from tests.utils.mail import multipart_email
+from tests.utils.mail import html_alternative
 
 pytestmark = pytest.mark.django_db
 
@@ -240,7 +240,7 @@ class TestWhatTheEmailSays:
         first, again = (
             (
                 each.body,
-                unescape(str(multipart_email(each).alternatives[0][0])),
+                unescape(html_alternative(each)),
             )
             for each in mail.outbox
         )
@@ -263,7 +263,7 @@ class TestWhatTheEmailSays:
         )
         for part in (
             message.body,
-            str(multipart_email(message).alternatives[0][0]),
+            html_alternative(message),
         ):
             assert "Date" not in part
             assert day not in part

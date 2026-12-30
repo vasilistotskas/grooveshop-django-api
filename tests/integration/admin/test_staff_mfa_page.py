@@ -575,7 +575,7 @@ class TestWhatEndsWithTheOldApp:
         of the release before reads one opened after it."""
         account = get_user_model()()
         account.password = "a-hash"
-        plain = AbstractBaseUser.get_session_auth_hash(account)
+        plain = AbstractBaseUser._get_session_auth_hash(account)
 
         assert account.get_session_auth_hash() == plain
         account.security_stamp = "x"

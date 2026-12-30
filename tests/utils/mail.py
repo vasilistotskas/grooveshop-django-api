@@ -10,3 +10,10 @@ def multipart_email(message: EmailMessage) -> EmailMultiAlternatives:
     alternatives."""
     assert isinstance(message, EmailMultiAlternatives), type(message)
     return message
+
+
+def html_alternative(message: EmailMessage) -> str:
+    """The first alternative of *message*, asserted to be a string."""
+    content = multipart_email(message).alternatives[0][0]
+    assert isinstance(content, str), type(content)
+    return content

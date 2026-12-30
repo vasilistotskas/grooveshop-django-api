@@ -66,11 +66,11 @@ def test_the_mail_names_the_subscription_its_unsubscribe_ends(
 ):
     batch = _requested(campaign)
 
-    assert [
-        each.subscription.uuid
-        for each in batch.to.values()
-        if each.subscription is not None
-    ] == [reader.uuid for reader in readers]
+    subscription_uuids = []
+    for each in batch.to.values():
+        assert each.subscription is not None
+        subscription_uuids.append(each.subscription.uuid)
+    assert subscription_uuids == [reader.uuid for reader in readers]
 
 
 def test_an_unsubscribe_between_two_batches_is_honoured(campaign, readers):

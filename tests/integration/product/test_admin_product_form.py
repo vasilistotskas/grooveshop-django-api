@@ -141,11 +141,13 @@ def test_photos_are_on_the_page_s_general_tab():
     tabs is open."""
     inlines = django_admin.site._registry[Product].inlines
     assert ProductImageInline in inlines
-    assert [
-        inline
-        for inline in inlines
-        if issubclass(inline, BaseInlineMixin) and not inline.tab
-    ] == [ProductImageInline]
+    typed_inlines: list[type[BaseInlineMixin]] = []
+    for inline in inlines:
+        assert issubclass(inline, BaseInlineMixin), inline
+        typed_inlines.append(inline)
+    assert [inline for inline in typed_inlines if not inline.tab] == [
+        ProductImageInline
+    ]
 
 
 def test_the_add_form_asks_only_for_what_can_be_filled_in(client):

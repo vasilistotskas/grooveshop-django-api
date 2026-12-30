@@ -174,6 +174,16 @@ COPIES = {
             "cache: CustomCache",
         ],
     ),
+    "django-stubs/contrib/auth/base_user.pyi": (
+        "django-stubs",
+        [],
+        [
+            (
+                "AbstractBaseUser: def _get_session_auth_hash(self,"
+                " secret: str | None=None) -> str:\n    ..."
+            )
+        ],
+    ),
     "django-stubs/contrib/auth/models.pyi": (
         "django-stubs",
         ["_User: TypeAlias = AbstractBaseUser"],

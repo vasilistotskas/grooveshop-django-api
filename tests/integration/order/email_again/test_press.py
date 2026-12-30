@@ -68,7 +68,7 @@ from tests.integration.order.email_again.support import (
     suppress,
 )
 from tests.utils.concurrency import in_thread
-from tests.utils.mail import multipart_email
+from tests.utils.mail import html_alternative
 
 
 @pytest.mark.django_db
@@ -162,9 +162,7 @@ class TestOnePress:
 
         [message] = mail.outbox
         assert said[language] in message.body
-        assert said[language] in unescape(
-            str(multipart_email(message).alternatives[0][0])
-        )
+        assert said[language] in unescape(html_alternative(message))
 
     def test_a_first_send_does_not_say_so(self):
         order = a_shipped_order()
@@ -172,7 +170,7 @@ class TestOnePress:
 
         [message] = mail.outbox
         assert "We are sending you this email again" not in (
-            message.body + str(multipart_email(message).alternatives[0][0])
+            message.body + html_alternative(message)
         )
 
     def test_a_refunds_email_is_of_the_same_refund(self):

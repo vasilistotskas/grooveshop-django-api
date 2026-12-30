@@ -3,6 +3,73 @@
 
 
 
+## v3.391.4 (2026-12-30)
+
+### Bug fixes
+
+* fix(auth): a token works only while its login exists (#1539)
+
+## What
+**A token works only while its login exists.** A customer's API token is now looked up together with the session it was given to, on every request. When that session is gone, expired, or no longer signs the account in, the token is refused, whichever way it ended.
+
+- The same rule holds for the page editors opened from a store's admin, for the assistant's cart token, and for a live connection, which looks again while it is open (at most every 20 seconds, `NOTIFICATION_LOGIN_LOOK_SECONDS`).
+- **A login that goes on keeps everything it holds.** `user.LoginToken` records which session holds which token. When a session gets a new key, its token, its editors and its row in the list of sessions move with it (`session_key_changed`), and an answer that says the customer is signed in always brings a token when the session has none.
+- **A customer who comes every day stays signed in for 30 days**, as before: the session now lives as long as the token that is renewed by use.
+- A session that was ended during its own request answers 410 as JSON. A fault of the database stays a 500 and ends nobody's login.
+- The nightly clean-up removes the tokens of expired sessions with them. A store's export leaves out the keys of its customers' sessions.
+- Deleting an API token or a session in the admin ends that login; neither can be added there by hand, since a sign-in alone makes one.
+- After a change of the secret key, staff stay signed in to a store's admin.
+
+An AI app the customer connected stays: it belongs to the account, not to a browser.
+
+## Rollout
+Two additive migrations. Tokens made before this release have no recorded session, so those customers sign in once more.
+
+## Cost
+One more query per signed-in request (four instead of three), about 1 ms.
+
+## Checked
+Over real requests on the production session engine: every way a login ends, ten ways to sign in as a visitor, as the same customer and as another one, two endings at once, two stores with the same customer id, 30 days of daily use, live connections through the real ASGI stack. 839 tests of sign-in, sessions and exports, 1,196 of notifications, the page builder and staff, 124 with two stores. Each correction fails a test when it is taken out. `ruff`, `ty`, `lint-imports`, `makemigrations --check`, `migration_preflight` and both schemas are clean.
+
+What's new: none
+
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai -->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+* **New Features**
+  * API access tokens are now linked to active sign-ins and stop working when the associated login ends or expires.
+  * Page-builder access is tied to the originating staff session, including when that session changes.
+  * WebSocket connections are checked against active sign-ins and close when a login has ended.
+* **Bug Fixes**
+  * Password changes and resets, sign-outs, and session changes now invalidate affected access more consistently.
+  * Removing a login or session in the admin ends the associated login.
+* **Documentation**
+  * Updated guidance on token validity, session behavior, and page-builder access.
+
+<!-- end of auto-generated comment: release notes by coderabbit.ai --> ([`b0b5b64`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b0b5b646746bce0249332db4e71c59e932e976a6))
+
+### Testing
+
+* test(typing): the attribute rules hold for every test (#1542)
+
+## What
+The type checker's two attribute rules (`missing-attribute`, `missing-union-attribute`) now hold for every test, the order tests included. No directory is exempt any more.
+
+- A type that was missing is declared where it belongs: translated fields and reverse relations on the models, and the stubs of Celery, Django and parler. These are annotations only: nothing changes at run time.
+- A value that may be `None` is asserted before it is used, so such a test now fails with a clear message.
+- No cast, no ignore and no rule set lower.
+
+## Checked
+`ty` with 0 findings over the whole repository, `ruff`, `lint-imports` (17 kept), `makemigrations --check`, the guards of the stubs, and every changed test file.
+
+Closes #1262
+
+What's new: none ([`5bfbaca`](https://github.com/vasilistotskas/grooveshop-django-api/commit/5bfbaca5a6d6a4d67db1d717b7df757f4e45b65d))
+
 ## v3.391.3 (2026-12-30)
 
 ### Bug fixes

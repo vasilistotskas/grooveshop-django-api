@@ -24,6 +24,8 @@ from core.tasks import (
     clear_expired_sessions_task,
     purge_expired_admin_log_entries,
 )
+from loyalty.models import ReadingStreak
+from loyalty.tasks import purge_expired_reading_streaks
 from user.factories.account import UserAccountFactory
 
 pytestmark = pytest.mark.django_db
@@ -120,3 +122,19 @@ def test_the_sessions_sweep_deletes_a_stores_expired_tokens(mt_tenant):
 
         assert clear_expired_sessions_task.run()["expired_tokens"] == 1
         assert not AuthToken.objects.filter(pk=token.pk).exists()
+
+
+def test_reading_sweep_stays_in_its_store(mt_tenant, mt_tenant_b, settings):
+    old = timezone.localdate() - timedelta(
+        days=settings.LOYALTY_STREAK_RETENTION_DAYS + 1
+    )
+    for store in (mt_tenant, mt_tenant_b):
+        with tenant_context(store):
+            ReadingStreak.objects.create(
+                user=UserAccountFactory(), last_read=old
+            )
+    with tenant_context(mt_tenant):
+        assert purge_expired_reading_streaks.run() == 1
+        assert not ReadingStreak.objects.exists()
+    with tenant_context(mt_tenant_b):
+        assert ReadingStreak.objects.get().last_read == old

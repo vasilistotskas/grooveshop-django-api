@@ -3,6 +3,31 @@
 
 
 
+## v3.391.2 (2026-12-30)
+
+### Bug fixes
+
+* fix(order): the last refund is not refused over one cent (#1545)
+
+Closes #1543
+
+## Why
+When exactly one cent was captured above what an order is for, its last refund was refused: "The receipt of this order holds only … more across its VAT rates". It took a duplicate payment refunded all but a cent, or a provider that captures a cent more. An order paid once for its exact amount was never affected.
+
+## What
+The rounding tolerance of one cent is for the alert ("the customer paid too much"). The refund's arithmetic read the same figure, so it took the cent for sale money and asked the receipt for it, which does not hold it. Now `Overcharge.excess_held` counts every cent, and only `overcharge_held`, which decides the alert, keeps the tolerance. The cent goes back first and owes no credit document, as the rest of a duplicate payment does.
+
+A refund that is already allocated keeps what it owed (it is stored with the refund). For such an order a refund now also waits while an earlier one is undecided, as it does after any duplicate payment.
+
+A refund test captured 100.00 for an order with a random price, and failed about once in 4,700 runs for this reason. Its price is fixed now.
+
+## Checked
+Four cases through the real refund service: a cent over refunded in one part and in two, a duplicate refunded in two and in three. The customer gets everything back and the credit is the order's amount; each is refused without the change. 1,811 tests of refunds, credit documents, the ledger, cash, withdrawals and the turnover pass unchanged. A search over 540,000 combinations of price, quantity, VAT rate, shipping and fee found no other way to lose a cent.
+
+The independent replay of the ledger that the random sequences are checked against had the tolerance too. It follows the rule now, and ten sequences start from an order captured a cent over: 6 of the 10 fail on the old code, and 100 of 100 more passed here.
+
+What's new: none ([`2ebfb90`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2ebfb907fa19245f6b721560da697004b8fb9db5))
+
 ## v3.391.1 (2026-12-30)
 
 ### Bug fixes

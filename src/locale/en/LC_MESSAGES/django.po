@@ -10072,11 +10072,11 @@ msgstr "How long the store waits for AADE to answer, from 1 to 120."
 msgid "How many accounts have liked this post or comment"
 msgstr "How many accounts have liked this post or comment"
 
-msgid "How many days a customer can miss in each streak without starting again. Missed days do not count towards the reward."
-msgstr "How many days a customer can miss in each streak without starting again. Missed days do not count towards the reward."
+msgid "How many days a customer can miss in each streak without starting again, from 0 to 7. Missed days do not count towards the reward."
+msgstr "How many days a customer can miss in each streak without starting again, from 0 to 7. Missed days do not count towards the reward."
 
-msgid "How many days a customer must read to earn the points. Each day counts once. Changes apply on the next reading day."
-msgstr "How many days a customer must read to earn the points. Each day counts once. Changes apply on the next reading day."
+msgid "How many days a customer must read to earn the points, from 1 to 31. Each day counts once. Changes apply on the next reading day."
+msgstr "How many days a customer must read to earn the points, from 1 to 31. Each day counts once. Changes apply on the next reading day."
 
 msgid "How many days after delivery a customer can return a product, up to 365; keep it the same as the text of your returns page, since Google is told this number. More than 14 also lengthens the legal withdrawal period, only for orders placed from then on; 0 states no period, and the 14 days of the law still hold."
 msgstr "How many days after delivery a customer can return a product, up to 365; keep it the same as the text of your returns page, since Google is told this number. More than 14 also lengthens the legal withdrawal period, only for orders placed from then on; 0 states no period, and the 14 days of the law still hold."

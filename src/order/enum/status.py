@@ -69,6 +69,24 @@ before it shipped (CANCELED, whose money is refunded on ``payment_status``)
 never reaches one.
 """
 
+NOT_SHIPPED_STATUSES: frozenset[str] = frozenset(
+    {OrderStatus.PENDING, OrderStatus.PROCESSING}
+)
+"""The order statuses in which the parcel, as far as the order says, is still
+in the store."""
+
+STATUSES_NO_REPORT_MOVES: frozenset[str] = frozenset(
+    {
+        OrderStatus.DELIVERED,
+        OrderStatus.COMPLETED,
+        OrderStatus.CANCELED,
+        OrderStatus.RETURNED,
+        OrderStatus.REFUNDED,
+    }
+)
+"""The order statuses a courier's report on its parcel does not take an order
+out of: the parcel arrived, came back or was not to leave."""
+
 RETURN_HANDLING_STATUSES: frozenset[str] = frozenset(
     {OrderStatus.DELIVERED, OrderStatus.COMPLETED, OrderStatus.RETURNED}
 )
@@ -80,6 +98,13 @@ starts; staff refund its payment (``RefundService.refund_order``, the admin
 (``OrderItemViewSet.restock``) from DELIVERED, COMPLETED or RETURNED.
 Before delivery a customer cancels instead.
 """
+
+RECEIVED_STATUSES: frozenset[str] = frozenset(
+    {OrderStatus.DELIVERED, OrderStatus.COMPLETED}
+)
+"""The order statuses in which the customer has the goods, so whoever brought
+them has taken a payment on delivery. An order can be COMPLETED unpaid: staff
+complete one whatever its payment."""
 
 ORDER_STATUSES_SHIPPING_NOTHING: frozenset[str] = frozenset(
     {OrderStatus.CANCELED, OrderStatus.REFUNDED}

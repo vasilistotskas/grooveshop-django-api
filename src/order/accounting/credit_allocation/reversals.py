@@ -94,7 +94,7 @@ def free_reversed(refund: PaymentTransaction) -> None:
             },
         )
         return
-    invoice = Invoice.objects.filter(order=refund.order).first()
+    invoice = Invoice.objects.of(refund.order)
     if (
         invoice is None
         or first is None

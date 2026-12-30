@@ -30,13 +30,14 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
 from django_stubs_ext.db.models.manager import RelatedManager
-from parler.models import TranslatableModel, TranslatedFields
+from parler.models import TranslatedFields
 from simple_history.models import HistoricalRecords
 
 from core.models import (
     SoftDeleteManager,
     SoftDeleteModel,
     TimeStampMixinModel,
+    TranslatableModel,
 )
 from core.utils.files import (
     readable_file_name,
@@ -55,6 +56,10 @@ from tenant.staff_actors import (
     history_user_setter,
 )
 lazy from user.models.account import UserAccount
+
+#: Maximum length of an AI app's name stored on builder records
+#: (matches ``allauth.idp.oidc.models.Client.name`` and ``Client.id``).
+AGENT_MAX_LENGTH = 100
 
 
 class DocumentKind(models.TextChoices):
@@ -153,6 +158,17 @@ class BuilderDocument(SoftDeleteModel, TimeStampMixinModel):
         ),
     )
     updated_by_staff = StaffActor()
+    updated_by_agent = models.CharField(
+        _("Updated by (AI app)"),
+        max_length=AGENT_MAX_LENGTH,
+        blank=True,
+        default="",
+        db_default="",
+        help_text=_(
+            "The AI app that last saved the draft for the person named, as "
+            "it was called then; empty when a person saved it."
+        ),
+    )
 
     objects = SoftDeleteManager()
 
@@ -237,7 +253,7 @@ class BuilderVersion(_Immutable):
     note = models.CharField(_("Note"), max_length=255, blank=True, default="")
     agent = models.CharField(
         _("AI app"),
-        max_length=100,
+        max_length=AGENT_MAX_LENGTH,
         blank=True,
         default="",
         db_default="",
@@ -299,6 +315,16 @@ class BuilderRelease(_Immutable):
         related_name="rollbacks",
         verbose_name=_("Rolled back to"),
         help_text=_("The release whose versions this one restores."),
+    )
+    # Of the index beside the release, not of the release: the one column
+    # written again, by ``page_text.rebuild`` alone. Empty until its page
+    # texts are built by a release that knows the column.
+    page_text_catalogue_hash = models.CharField(
+        _("Catalogue hash of the page texts"),
+        max_length=128,
+        blank=True,
+        default="",
+        db_default="",
     )
 
     class Meta(TypedModelMeta):
@@ -443,7 +469,7 @@ class BuilderPreviewLink(TimeStampMixinModel):
     created_by_staff = StaffActor()
     agent = models.CharField(
         _("AI app"),
-        max_length=100,
+        max_length=AGENT_MAX_LENGTH,
         blank=True,
         default="",
         db_default="",
@@ -755,11 +781,12 @@ class FormOfAddress(models.TextChoices):
 class BrandGuide(TimeStampMixinModel):
     """The store's brand voice and wording rules, one row per store schema.
 
-    Read by the editor assistant and ``/mcp/admin`` tools so generated copy
-    matches the store's tone, form of address and protected terminology.
-    One row holds every language in ``languages`` so a single history entry
-    versions the whole guide and a restore is atomic. Written only through
-    ``builder.brand_guide``.
+    Read by the editor assistant, ``/mcp/admin`` tools and (when
+    ``CHAT_BRAND_GUIDE_ENABLED`` is on) the shoppers' chat assistant so
+    generated copy and chat replies match the store's tone, form of address
+    and protected terminology. One row holds every language in
+    ``languages`` so a single history entry versions the whole guide and a
+    restore is atomic. Written only through ``builder.brand_guide``.
     """
 
     form_of_address = models.CharField(

@@ -18,6 +18,9 @@ from tenant.auth_backends import PLATFORM_IDENTITY_ATTR
 class _Staff:
     pk = 7
 
+    def get_session_auth_hash(self) -> str:
+        return "hash"
+
 
 setattr(_Staff, PLATFORM_IDENTITY_ATTR, True)
 
@@ -31,5 +34,7 @@ def test_a_ticket_cannot_be_spent_on_another_store(mt_tenant, mt_tenant_b):
         assert tickets.spend(tickets.BUILDER_EDITOR, ticket) is None
 
     with schema_context(mt_tenant.schema_name):
-        assert tickets.spend(tickets.BUILDER_EDITOR, ticket) == _Staff.pk
+        assert tickets.spend(
+            tickets.BUILDER_EDITOR, ticket
+        ) == tickets.StaffSignIn(_Staff.pk, "hash")
         assert tickets.spend(tickets.BUILDER_EDITOR, ticket) is None

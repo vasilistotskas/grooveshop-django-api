@@ -87,10 +87,13 @@ email is sent for a share that moved no money (the email is per REFUND row);
 the order's history notes what went back and a REFUNDED order gets its
 settlement credit document as usual.
 
-**Confirming a bank transfer (`OfflineSettlementService.confirm_offline_payment`, admin
+**Confirming a payment (`OfflineSettlementService.confirm_offline_payment`, admin
 action "Confirm payment received").** `payment_status` and `payment_id` are
 read-only in the order form (a form save once marked orders paid with no charge
-behind them), so money settled off the platform needs its own door. It is
+behind them), so money settled off the platform needs its own door
+(`why_not_confirmed` says for which orders). It takes two kinds: the cash of an
+order paid on delivery that another courier company collected
+([its own file](other-couriers-cash.md)), and a bank transfer. The transfer is
 offered only for a `PaySettlement.OFFLINE_TRANSFER` order still PENDING, for
 exactly `amount_due` and with the bank's reference (required; the ledger key
 `(bank_transfer, reference, OFFLINE)`, so one transfer cannot pay two orders).
@@ -98,10 +101,11 @@ Under the order lock it writes an `OFFLINE` ledger row
 (`PaymentTransactionKind.OFFLINE_COLLECTION`, description "Confirmed by <email>: <note>"),
 `mark_as_paid`, an `OrderHistory` PAYMENT entry (previous status, reference,
 amount, `confirmed_by`, when = the row's time) and an admin log entry, and
-moves a PENDING order to PROCESSING (which fires `order_paid`). Online
-providers, courier cash and carrier-terminal orders are refused here: their
-payments are recorded only by the provider's or courier's own confirmed event
-(a rule that holds for every route). The `OFFLINE` row counts as received money like a
+moves a PENDING order to PROCESSING (which fires `order_paid`). An online
+order is refused here, and so is an order paid on delivery while it follows a
+parcel whose own courier reports the cash: these payments are recorded only by
+the provider's or courier's own confirmed event (a rule that holds for every
+route). The `OFFLINE` row counts as received money like a
 CHARGE and, like courier cash, has no provider to refund it through: a refund
 of it is paid back by hand and recorded with a repayment reference
 (`is_cash_collection`).
@@ -116,7 +120,7 @@ capture the ledger never recorded, which `refund_order` reads from the provider
 once; decided without a provider call, so drawing the button costs nothing),
 whatever the order's status: a return (DELIVERED, COMPLETED, RETURNED), a
 goodwill refund, or a CANCELED order whose automatic refund was declined or
-that was paid after the cancel (the dashboard's "Canceled orders to refund"
+that was paid after the cancel (the dashboard's "Closed orders to refund"
 list is exactly what this action serves). Staff need the order's change permission. It is the
 one **"Return and refund"** dialog (`ReturnOrderForm`, see "Refund by lines"
 below): the lines that came back with their units, whether the shipping goes

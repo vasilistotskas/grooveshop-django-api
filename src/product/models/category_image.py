@@ -4,10 +4,15 @@ from django.contrib.postgres.indexes import BTreeIndex
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
-from parler.models import TranslatableModel, TranslatedFields
+from parler.models import TranslatedFields
 
 from core.fields.image import ImageAndSvgField
-from core.models import SortableModel, TimeStampMixinModel, UUIDModel
+from core.models import (
+    SortableModel,
+    TimeStampMixinModel,
+    TranslatableModel,
+    UUIDModel,
+)
 from core.utils.files import UniqueUploadTo
 from core.utils.image_paths import image_to_media_path
 from product.enum.category import CategoryImageTypeEnum
@@ -17,6 +22,8 @@ from product.managers.category_image import CategoryImageManager
 class ProductCategoryImage(
     TranslatableModel, TimeStampMixinModel, SortableModel, UUIDModel
 ):
+    ordering_scope = ("category", "image_type")
+
     id = models.BigAutoField(primary_key=True)
     category = models.ForeignKey(
         "product.ProductCategory",
@@ -45,7 +52,7 @@ class ProductCategoryImage(
     class Meta(TypedModelMeta):
         verbose_name = _("Product Category Image")
         verbose_name_plural = _("Product Category Images")
-        ordering = ["sort_order"]
+        ordering = ["sort_order", "pk"]
         unique_together = [["category", "image_type"]]
         indexes = [
             BTreeIndex(fields=["created_at"], name="cat_img_created_ix"),
@@ -66,13 +73,7 @@ class ProductCategoryImage(
         ]
 
     def __str__(self):
-        category_name = self.category.safe_translation_getter(
-            "name", any_language=True
-        )
-        return f"{category_name} - {self.get_image_type_display()}"
-
-    def get_ordering_queryset(self):
-        return self.category.images.filter(image_type=self.image_type)
+        return f"{self.category} - {self.get_image_type_display()}"
 
     def clean(self):
         super().clean()

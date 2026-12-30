@@ -1,11 +1,11 @@
 """What may change on an order that is already placed.
 
 The one place for the rules, called by every path that writes a placed
-order's data: the API's ``OrderWriteSerializer`` and the admin's change form
-(through ``Order.clean()``). A new write path calls these functions; it does
-not copy a rule. Each takes the order as stored and the values a write
-proposes, and answers the fields it refuses with a message each, none when
-the write is allowed.
+order's data: the API's ``OrderWriteSerializer``, the admin's change form
+(through ``Order.clean()``) and ``order.lifecycle.tracking``. A new write path
+calls these functions; it does not copy a rule. Each takes the order as stored
+and the values a write proposes, and answers the fields it refuses with a
+message each, none when the write is allowed.
 
 - :func:`locked_field_errors`: the delivery address and the carrier. The
   country and region are never changed (the shipping cost and the VAT were
@@ -17,6 +17,9 @@ the write is allowed.
   shipment's own admin forms can write.
 - :func:`pickup_point_address_errors`: the delivery address of a pickup-point
   order is its point's; the API refuses a write over it.
+- :func:`tracking_refusal`: the courier and the tracking number that somebody
+  writes are of the parcel that is sent, never of a canceled voucher nor
+  another parcel's while a voucher can be canceled or is asked for.
 - :func:`document_errors`: the invoice or the receipt (the buyer's tax
   identity and billing address) stays what checkout accepts.
 
@@ -27,20 +30,26 @@ predates a rule can still be saved for an unrelated reason.
 from __future__ import annotations
 
 from collections.abc import Collection, Mapping
+from dataclasses import dataclass
 from typing import Any
 
 from django.core.exceptions import ValidationError
+from django.utils.text import format_lazy
 from django.utils.translation import gettext_lazy as _
 lazy from django_stubs_ext import StrOrPromise
 
 from order.checkout.billing import InvoiceDetailsRefused, invoice_details
 from order.enum.document_type import OrderDocumentTypeEnum
 from order.models.order import Order
-from shipping.enum import ShippingKind
-from shipping.services import ShippingService
+from shipping.enum import ShippingKind, VoucherState
+from shipping.interfaces import get_provider
+from shipping.services import LiveVoucher, ShippingService
 
 #: The error code of a refusal to change a field of a placed order.
 ORDER_FIELD_LOCKED = "order_field_locked"
+#: The codes of :func:`tracking_refusal`.
+CANCELED_VOUCHER_NUMBER = "canceled_voucher_number"
+ORDER_HAS_VOUCHER = "order_has_voucher"
 
 #: Who delivers and how: with the address, what a courier voucher locks.
 #: Changing the carrier would also hide the voucher from the paths that
@@ -55,6 +64,9 @@ DELIVERY_FIELDS = (
 )
 #: What decides whether an order is an invoice or a receipt.
 DOCUMENT_FIELDS = ("document_type", *Order.BILLING_FIELDS)
+
+#: The parcel's number and the courier it is of.
+TRACKING_FIELDS = ("tracking_number", "shipping_carrier")
 
 type Errors = dict[str, list[StrOrPromise]]
 
@@ -107,6 +119,87 @@ def shipment_destination_errors(
     if changed and ShippingService.has_live_voucher(order):
         return {field: [VOUCHER_DELIVERY_LOCKED] for field in changed}
     return {}
+
+
+@dataclass(frozen=True, slots=True)
+class TrackingRefusal:
+    code: str
+    message: StrOrPromise
+
+
+def voucher_keeping_its_number(order: Order) -> LiveVoucher | None:
+    """The live voucher that lets no other parcel's number on *order*, or
+    ``None``: a request that may have reached the courier, whose late answer
+    would write its number over another, or a voucher that can still be
+    canceled, which is how the parcel goes another way. One that cannot (its
+    parcel is on a pickup list, lost, on its way back) stays the courier's,
+    while another parcel may be sent in its place."""
+    return next(
+        (
+            live
+            for live in ShippingService.live_vouchers(order)
+            if live.voucher.state is not VoucherState.ISSUED
+            or get_provider(live.carrier).can_cancel_shipment(live.shipment)
+        ),
+        None,
+    )
+
+
+def tracking_refusal(
+    order: Order, number: str, courier: str
+) -> TrackingRefusal | None:
+    """Why *number* of *courier* is not written on *order*, or ``None``.
+
+    Not the number of a voucher that was canceled: no parcel travels under it.
+    And, while a voucher keeps others off (:func:`voucher_keeping_its_number`),
+    none but that voucher's own. A request has no number yet, so nothing may be
+    written, only cleared. A voucher past canceling lets another number take
+    its place, never none: the courier has a parcel of the order.
+
+    Judged for an order the caller holds locked: a request is claimed under
+    the same lock, so one of the two always sees the other."""
+    if ShippingService.is_canceled_number(order, number, courier):
+        return TrackingRefusal(CANCELED_VOUCHER_NUMBER, CANCELED_NUMBER)
+    keeping = voucher_keeping_its_number(order)
+    if keeping is None and not number:
+        live = next(iter(ShippingService.live_vouchers(order)), None)
+        if live is None:
+            return None
+        return TrackingRefusal(
+            ORDER_HAS_VOUCHER,
+            format_lazy(NUMBER_MISSING, number=live.voucher.number),
+        )
+    if keeping is None or (
+        number == keeping.voucher.number
+        and (
+            not number
+            or ShippingService.names_carrier(
+                courier, get_provider(keeping.carrier)
+            )
+        )
+    ):
+        return None
+    return TrackingRefusal(
+        ORDER_HAS_VOUCHER, HAS_VOUCHER[keeping.voucher.state]
+    )
+
+
+def _tracking_errors(
+    stored: Order, candidate: Order
+) -> dict[str, list[ValidationError]]:
+    changed = _changed(
+        stored,
+        {field: getattr(candidate, field) for field in TRACKING_FIELDS},
+        TRACKING_FIELDS,
+    )
+    if not changed:
+        return {}
+    refusal = tracking_refusal(
+        stored, candidate.tracking_number, candidate.shipping_carrier
+    )
+    if refusal is None:
+        return {}
+    return {changed[0]: [ValidationError(refusal.message, code=refusal.code)]}
 
 
 def pickup_point_address_errors(
@@ -206,6 +299,7 @@ def model_errors(candidate: Order) -> dict[str, list[ValidationError]]:
             for field, found in document.items()
             if field not in locked
         },
+        **_tracking_errors(stored, candidate),
     }
 
 
@@ -217,6 +311,30 @@ VOUCHER_DELIVERY_LOCKED = _(
     "The order has a courier voucher, so its delivery can't change: the "
     "address, the carrier and the delivery method. Cancel the voucher first "
     "(or contact the courier), then change it."
+)
+CANCELED_NUMBER = _(
+    "This is the number of a voucher that was canceled. Give the number of the "
+    "parcel that is sent."
+)
+HAS_VOUCHER: dict[VoucherState, StrOrPromise] = {
+    VoucherState.ISSUED: _(
+        "The order has a courier voucher, so it takes no other tracking "
+        "number. If the parcel goes another way, cancel the voucher first."
+    ),
+    VoucherState.REQUESTED: _(
+        "The courier was asked for the order's voucher and has not answered "
+        "yet, so the order takes no other tracking number. Try again in a few "
+        "minutes: the voucher's number is added when it comes."
+    ),
+    VoucherState.UNKNOWN: _(
+        "It is not known whether the courier issued a voucher for this order, "
+        "so it takes no other tracking number. Settle it first on the order's "
+        "courier shipment."
+    ),
+}
+NUMBER_MISSING = _(
+    "The courier has voucher {number} for this order. Write its number, or the "
+    "number of the parcel you send in its place."
 )
 PICKUP_POINT_ADDRESS_LOCKED = _(
     "A pickup-point order is delivered to its point's address, which can't "

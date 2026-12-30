@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+from django.utils.translation import gettext_lazy as _
+lazy from django_stubs_ext import StrOrPromise
+
 
 class ShippingError(Exception):
     """Base class for shipping-abstraction errors."""
@@ -209,3 +212,63 @@ class ShipmentNotNeededError(ShippingError):
             f"Order {order_id} ships nothing: it was canceled or refunded, "
             "or its shipment was retired, so no courier shipment is created."
         )
+
+
+class VoucherNotRequestedError(ShippingError):
+    """A courier shipment was requested for an order whose parcel goes some
+    other way (``shipping.voucher_requests``): shipped by hand with another
+    courier, say, while the request waited. Like
+    :class:`ShipmentNotNeededError`, no retry policy matches it and no
+    "creation failed" alert fires; the order gets a note with *why*
+    (``shipping.alerts.note_voucher_not_requested``).
+
+    *asked_before*: an earlier request may have reached the courier, whose
+    voucher can still come, so there is nothing to note yet.
+    """
+
+    def __init__(
+        self, order_id: int, *, why: StrOrPromise, asked_before: bool = False
+    ) -> None:
+        self.order_id = order_id
+        self.why = why
+        self.asked_before = asked_before
+        super().__init__(
+            f"No courier shipment is requested for order {order_id}: {why}"
+        )
+
+
+PICKUP_POINT_TOO_SMALL = _(
+    "This locker has no compartment for your order's size. Choose another one."
+)
+
+
+PICKUP_POINT_SIZE_UNKNOWN = _(
+    "We cannot confirm yet that this locker takes your order's size. "
+    "Choose another one."
+)
+
+
+class PickupPointUnfit(ValueError):
+    """The pickup point cannot be confirmed to take the order's parcel: no
+    order is sent there (``assert_pickup_point_fits``). ``code`` is the
+    stable code the API answers with, ``message`` what the shopper reads."""
+
+    code: str
+    message: StrOrPromise
+
+
+class PickupPointTooSmall(PickupPointUnfit):
+    """The pickup point lists the compartment sizes it has, and not the
+    order's."""
+
+    code = "pickup_point_too_small"
+    message = PICKUP_POINT_TOO_SMALL
+
+
+class PickupPointSizeUnknown(PickupPointUnfit):
+    """The pickup point's compartment sizes are not known yet (a locker the
+    carrier's size list does not hold yet): whether it takes the order
+    cannot be told."""
+
+    code = "pickup_point_size_unknown"
+    message = PICKUP_POINT_SIZE_UNKNOWN

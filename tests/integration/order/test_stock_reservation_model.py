@@ -226,7 +226,7 @@ class TestStockReservationModel:
         assert reservation.reserved_by is None
 
     def test_order_set_null_on_delete(self):
-        """Test that reservation references order correctly with soft delete."""
+        """Removing a demo order preserves its reservation."""
 
         product = ProductFactory()
         expires_at = timezone.now() + timedelta(minutes=15)
@@ -241,12 +241,10 @@ class TestStockReservationModel:
             order=order,
         )
 
-        # Order uses soft delete, so reservation should still reference it
-        order.delete()
+        type(order)._base_manager.filter(pk=order.pk).delete()
         reservation.refresh_from_db()
 
-        # Reservation should still have order reference since it's soft-deleted
-        assert reservation.order == order
+        assert reservation.order is None
 
     def test_ordering_by_created_at_desc(self):
         """Test that reservations are ordered by created_at descending."""

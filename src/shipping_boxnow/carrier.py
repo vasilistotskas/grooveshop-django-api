@@ -12,7 +12,17 @@ from collections.abc import Collection, Iterable, Mapping
 from datetime import datetime
 from typing import Any, ClassVar
 
-from django.db.models import Exists, OuterRef, Q
+from django.db.models import (
+    BooleanField,
+    Exists,
+    F,
+    Func,
+    OuterRef,
+    Q,
+    QuerySet,
+    Value,
+)
+from django.db.models.functions import JSONObject
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
 from djmoney.money import Money
@@ -23,14 +33,17 @@ from order.models.order import Order
 from pay_way.enum.settlement import PaySettlement
 from shipping.demo import ShipmentRow
 from shipping.enum import ParcelOutcome, ShippingKind, VoucherState
-from shipping.exceptions import ShippingParcelTooLargeError
+from shipping.exceptions import (
+    PickupPointSizeUnknown,
+    PickupPointTooSmall,
+    ShippingParcelTooLargeError,
+)
 from shipping.interfaces import (
     AdminPage,
     AdminPages,
+    CollectedCash,
     OrderShipmentField,
     PickupPointInAnotherCountry,
-    PickupPointSizeUnknown,
-    PickupPointTooSmall,
     PickupPointUnknown,
     PostalAddress,
     ShippingCarrierInterface,
@@ -57,32 +70,22 @@ from shipping_boxnow.services.claims import BoxNowMintClaims
 from shipping_boxnow.services.creation import BoxNowShipmentCreation
 from shipping_boxnow.services.labels import BoxNowLabels
 from shipping_boxnow.services.lockers import BoxNowLockers
+from shipping_boxnow.services.outcomes import outcome_of, outcome_q
+from shipping_boxnow.services.tracking import BoxNowTracking
 from tenant import celery as tenant_celery
 lazy from shipping_boxnow.admin.inlines import BoxNowShipmentOrderInline
 
 logger = logging.getLogger(__name__)
 
-# How each final state left the goods. EXPIRED (not collected in time) and
-# ACCEPTED_FOR_RETURN are parcels still to be brought back: BOX NOW reports
-# RETURNED once the store has them. BOX NOW cancels a parcel only while it is
-# ``new``, so a canceled one never left the store.
-PARCEL_OUTCOME: dict[str, ParcelOutcome] = {
-    BoxNowParcelState.DELIVERED: ParcelOutcome.DELIVERED,
-    BoxNowParcelState.RETURNED: ParcelOutcome.RETURNED,
-    BoxNowParcelState.EXPIRED: ParcelOutcome.NOT_BACK,
-    BoxNowParcelState.ACCEPTED_FOR_RETURN: ParcelOutcome.NOT_BACK,
-    BoxNowParcelState.MISSING: ParcelOutcome.NOT_BACK,
-    BoxNowParcelState.LOST: ParcelOutcome.NOT_BACK,
-    BoxNowParcelState.CANCELED: ParcelOutcome.NEVER_LEFT,
-}
-
-# The states that say a parcel is not with the store. Whatever scan follows one
-# of them, the parcel is still on its way back until BOX NOW says otherwise.
-NOT_BACK_STATES = [
-    state
-    for state, outcome in PARCEL_OUTCOME.items()
-    if outcome is ParcelOutcome.NOT_BACK
-]
+# The jsonpath of whether a shipment's metadata names parcel ``$number`` as
+# canceled, by the rule of ``BoxNowCarrier.canceled_numbers``.
+CANCELED_PARCEL_IN_METADATA = """$ ? (
+    exists(@.previous_parcels[*] ? (@.parcel_id == $number))
+    || exists(
+        @.minted_after_cancel[*]
+        ? (@.parcel_id == $number && exists(@.canceled_at_boxnow))
+    )
+)"""
 
 # The admin's colour of each parcel state (an Unfold label variant).
 SHIPMENT_STATE_VARIANT: dict[str, str] = {
@@ -155,7 +158,7 @@ class BoxNowCarrier(ShippingCarrierInterface):
         return Q(boxnow_shipment__parcel_state=BoxNowParcelState.CANCELED)
 
     def has_label(self, shipment: Any) -> bool:
-        return bool(shipment.parcel_id)
+        return shipment.standing_number is not None
 
     def fetch_label_bytes(
         self, shipment: Any, *, by_store_staff: bool
@@ -174,30 +177,18 @@ class BoxNowCarrier(ShippingCarrierInterface):
         return shipment.last_event_at
 
     def parcel_outcome(self, shipment: Any) -> ParcelOutcome | None:
-        outcome = PARCEL_OUTCOME.get(shipment.parcel_state)
-        if (
-            outcome is None
-            and shipment.events.filter(event_type__in=NOT_BACK_STATES).exists()
-        ):
-            return ParcelOutcome.NOT_BACK
-        return outcome
+        return outcome_of(shipment, shipment.parcel_state)
 
     def parcel_outcome_q(self, outcomes: Collection[ParcelOutcome]) -> Q:
-        states = [
-            state
-            for state, outcome in PARCEL_OUTCOME.items()
-            if outcome in outcomes
-        ]
         # Never a condition across the join: an order without a shipment of
         # ours would read NULL, and drop out of a negation.
-        shipments = BoxNowShipment.objects.filter(order=OuterRef("pk"))
-        rule = Q(Exists(shipments.filter(parcel_state__in=states)))
-        if ParcelOutcome.NOT_BACK not in outcomes:
-            return rule
-        turned_around = shipments.filter(
-            events__event_type__in=NOT_BACK_STATES
-        ).exclude(parcel_state__in=PARCEL_OUTCOME)
-        return rule | Q(Exists(turned_around))
+        return Q(
+            Exists(
+                BoxNowShipment.objects.filter(
+                    outcome_q(outcomes), order=OuterRef("pk")
+                )
+            )
+        )
 
     def parcel_returned_q(self, since: datetime) -> Q:
         return Q(
@@ -211,25 +202,29 @@ class BoxNowCarrier(ShippingCarrierInterface):
         )
 
     def parcel_coming_back_q(self, first: datetime, last: datetime) -> Q:
-        shipments = BoxNowShipment.objects.filter(
-            order=OuterRef("pk"), last_event_at__range=(first, last)
+        # One out of time that nothing more was heard of is on its way too:
+        # the locker keeps it for a day longer, no more.
+        return Q(
+            Exists(
+                BoxNowShipment.objects.filter(
+                    outcome_q(
+                        {ParcelOutcome.UNCOLLECTED, ParcelOutcome.COMING_BACK}
+                    ),
+                    order=OuterRef("pk"),
+                    last_event_at__range=(first, last),
+                )
+            )
         )
-        turned_around = shipments.filter(
-            parcel_state__in=[
-                BoxNowParcelState.EXPIRED,
-                BoxNowParcelState.ACCEPTED_FOR_RETURN,
-            ]
-        )
-        # A scan on the way back followed one of those.
-        scanned_since = shipments.filter(
-            events__event_type__in=NOT_BACK_STATES
-        ).exclude(parcel_state__in=PARCEL_OUTCOME)
-        return Q(Exists(turned_around)) | Q(Exists(scanned_since))
 
-    def holds_the_parcel(self, shipment: Any) -> bool:
-        """BOX NOW holds a parcel for the shipment (created, or taken over
-        after a P410)."""
-        return shipment.has_parcel
+    def holds_the_parcel_q(self) -> Q:
+        return Q(
+            Exists(
+                BoxNowShipment.objects.filter(
+                    Q(delivery_request_id__gt="") | Q(parcel_id__gt=""),
+                    order=OuterRef("pk"),
+                )
+            )
+        )
 
     def voucher(self, shipment: Any) -> Voucher | None:
         """The parcel BoxNow holds that nobody canceled, else what is known
@@ -269,6 +264,57 @@ class BoxNowCarrier(ShippingCarrierInterface):
             else VoucherState.REQUESTED
         )
 
+    def shipment_number(self, shipment: Any) -> str:
+        return shipment.parcel_id or ""
+
+    def under_orders_number_q(self) -> Q:
+        return Q(
+            Exists(
+                BoxNowShipment.objects.filter(
+                    order=OuterRef("pk"),
+                    parcel_id__gt="",
+                    parcel_id=OuterRef("tracking_number"),
+                )
+            )
+        )
+
+    def holds_another_parcel_q(self) -> Q:
+        return Q(
+            Exists(
+                BoxNowShipment.objects.filter(
+                    order=OuterRef("pk"), parcel_id__isnull=False
+                )
+                .exclude(parcel_state=BoxNowParcelState.CANCELED)
+                .exclude(parcel_id=OuterRef("tracking_number"))
+            )
+        )
+
+    def apply_last_report(self, shipment: Any) -> None:
+        BoxNowTracking.apply_last_report(shipment)
+
+    def unbooked_collections(self) -> QuerySet[BoxNowShipment]:
+        return BoxNowTracking.unbooked_collections()
+
+    def early_returns(self) -> QuerySet[BoxNowShipment]:
+        return BoxNowTracking.early_returns()
+
+    def collects_cash(self, shipment: Any) -> bool:
+        return (
+            shipment.payment_mode == BoxNowPaymentMode.COD
+            and shipment.amount_to_be_collected.amount > 0
+        )
+
+    def collected_cash(self, shipment: Any) -> CollectedCash:
+        return BoxNowTracking.collected_cash(
+            shipment, parcel_id=shipment.parcel_id
+        )
+
+    def awaits_voucher(self, shipment: Any) -> bool:
+        return (
+            shipment.parcel_state == BoxNowParcelState.PENDING_CREATION
+            and self.voucher(shipment) is None
+        )
+
     def canceled_numbers(self, shipment: Any) -> frozenset[str]:
         numbers = {
             parcel["parcel_id"]
@@ -288,6 +334,24 @@ class BoxNowCarrier(ShippingCarrierInterface):
         ):
             numbers.add(shipment.parcel_id)
         return frozenset(numbers)
+
+    def canceled_number_q(self) -> Q:
+        number = OuterRef("tracking_number")
+        canceled = Q(parcel_state=BoxNowParcelState.CANCELED)
+        shipments = BoxNowShipment.objects.filter(
+            (Q(parcel_id=number) & canceled)
+            | Q(
+                Func(
+                    F("metadata"),
+                    Value(CANCELED_PARCEL_IN_METADATA),
+                    JSONObject(number=number),
+                    function="jsonb_path_exists",
+                    output_field=BooleanField(),
+                )
+            ),
+            order=OuterRef("pk"),
+        )
+        return Q(Exists(shipments.exclude(Q(parcel_id=number) & ~canceled)))
 
     def pickup_point_address(self, shipment: Any) -> PostalAddress:
         """The address of the shipment's locker

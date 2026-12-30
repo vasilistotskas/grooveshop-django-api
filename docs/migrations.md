@@ -54,9 +54,11 @@ transaction:
   transaction is open (the PreSync `migrate_schemas` job) and a plain
   `CREATE INDEX` inside one (a brand-new, empty tenant schema). It also
   lifts `statement_timeout` for the build, drops an INVALID leftover first,
-  and uses `IF NOT EXISTS`, so a re-run is safe. It emits a plain column
-  list, with no `USING` method, so an index of another type (GIN, ...)
-  needs its own operation.
+  and uses `IF NOT EXISTS`, so a re-run is safe. The statement is Django's own
+  (`Index.create_sql`), so every part the index declares is built: order,
+  condition, `INCLUDE`, operator classes, method, expressions. An index that
+  exists under the name is kept as it is, so a wrong one needs a migration
+  that drops it first.
 
 Plain `AddIndex` stays fine on new or small tables.
 
@@ -152,16 +154,30 @@ the one command the hook's job runs.
 | 3 | `collectstatic --noinput` | the deploy stops |
 | 4 | `meilisearch_apply_settings --all-tenants` | said, and the deploy goes on |
 | 5 | `backfill_recommendation_slots` | said, and the deploy goes on |
-| 6 | `backfill_offered_prices --all-tenants` | the deploy stops |
-| 7 | `mark_migrations_may_serve` | the deploy stops |
+| 6 | `mark_migrations_may_serve` | the deploy stops |
 
-Each step prints `[prepare] step N/7: <command>`, and a failed one names
+Each step prints `[prepare] step N/6: <command>`, and a failed one names
 itself. A step that stops the deploy ends the run with that command's own
 error and exit status; the Job then runs the whole command again. A step that
 finds no store has nothing to do and stops nothing. Between
 steps the database sessions are closed and the connection returns to the
 `public` schema, so no step inherits another's session settings, locks or
 active schema. The system checks run once, before step 0.
+
+`manage.py after_release` (`src/core/management/commands/after_release.py`) is
+its other half: the one command of the PostSync hook's job
+(`prepare-helm/templates/record-serving-job.yaml`), which runs once every
+resource of the sync is healthy, so the new release already serves. The same
+runner (`src/core/management/release_steps.py`) and the same rules, its lines
+start with `[after]`:
+
+| Step | Command | When it fails |
+|---|---|---|
+| 0 | `record_serving_migrations` | the sync fails, though the release already serves: the next deploy is judged from this record, so make it first |
+| 1 | `rebuild_page_text --all-tenants --stale` | said, and the deploy goes on ([`docs/builder/brain.md`](builder/brain.md)) |
+
+A new step belongs here only when it needs the new release to serve, and is a
+gate only when the next deploy depends on it.
 
 The Django ORM names every column in its SELECT and INSERT, so:
 
@@ -221,7 +237,10 @@ ships in two releases:
    `RemoveField` cannot do that step: the field left the state in N.
 
 `page_config` 0025/0026 is the worked precedent (0026 predates
-`contract_of`).
+`contract_of`). For a drop with no data to move, see `order` 0154/0155.
+0154 gives `is_deleted` a database default of false and removes it and
+the nullable `deleted_at` from Django's state. 0155 drops both columns.
+Reversing 0155 restores the columns and the index on `is_deleted`.
 
 **A constraint is a contract too.** Release N writes only rows that obey it;
 release N+1 repairs the rows the pods before N wrote during N's rollout, in a
@@ -262,8 +281,8 @@ records, in tables of its own kept out of the migration state like
 `django_migrations` (`src/core/db/serving_migrations.py`):
 
 - **the record** (`serving_migrations`): `manage.py record_serving_migrations`
-  runs as the Argo CD PostSync hook, which runs only once every resource of
-  the sync is healthy, and writes what its own migration files name of what
+  is the first step of the Argo CD PostSync hook (`after_release`, above),
+  which runs only once every resource of the sync is healthy, and writes what its own migration files name of what
   the schema has applied (the rows of `django_migrations`, a squash's
   originals included). It also clears the markers below: the release that
   serves is confirmed, and no older pod is left.
@@ -456,6 +475,10 @@ the next deploy judges N+1's migrations again from N, and a contract N+2
 carries that names an expand of N+1 is refused until N+1 serves again. When
 the rollback's PostSync hook fails, the record still names N+1, but N's
 marker stays pending and refuses that contract the same way.
+
+A release that has `record_serving_migrations` and no `after_release` fails the
+PostSync job with `Unknown command` while its pods serve: the rollback's
+infrastructure commit gives the job the older command back.
 
 A release older than the first one that ships `record_serving_migrations`
 and `mark_migrations_may_serve` (v3.311.0, grooveshop-django-api #1150)

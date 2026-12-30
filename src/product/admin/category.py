@@ -37,7 +37,7 @@ class ProductCategoryAdmin(BaseTranslatableAdmin):
     # ``Count()`` annotations below strip the model's default
     # ``Meta.ordering`` (Django drops default ordering on GROUP BY
     # queries) — explicit ordering survives the annotation.
-    ordering = ("sort_order",)
+    ordering = ("sort_order", "pk")
     list_display = (
         "category_info",
         "active",

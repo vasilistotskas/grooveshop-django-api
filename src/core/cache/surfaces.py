@@ -95,6 +95,17 @@ def nuxt_routes(*paths: str) -> tuple[str, ...]:
     )
 
 
+def nuxt_page(path: str) -> tuple[str, ...]:
+    """The patterns of ONE cached page and its payload, where ``nuxt_routes``
+    takes every page under the address too: ``/blog`` without
+    ``/blog/post/42``. The pathname ends where the hash starts
+    (``blog.<hash>``), and the payload Nuxt extracts is a page of its own,
+    ``/blog/_payload.json`` (``blog_payloadjson.<hash>``)."""
+
+    prefix = f"{NUXT_ROUTE_PREFIX}_:*{_escaped_pathname(path)}"
+    return (f"{prefix}.*", f"{prefix}_payload*")
+
+
 def _escaped_pathname(path: str) -> str:
     """Nitro's own escaping of a URL path, for key matching.
 

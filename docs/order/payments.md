@@ -294,9 +294,37 @@ redelivers.
 `applied` is False for a stale event against a settled payment, a
 repeat of one already applied, and a charge on a canceled order
 (`record_payment_after_cancel` books it and has ops alerted after the commit): none of them
-gets a history row or a customer email. `handle_payment_failed` returns
+gets a PAYMENT history row or a customer email. `handle_payment_failed` returns
 the same outcome; an applied failure is recorded (`FAILED`, a history row)
 and tells no one: a card order is announced only when it is confirmed.
+
+**A refused card inside Stripe's page does not end the payment**: the session
+stays open and the next card may pay. So `payment_intent.payment_failed` and
+`payment_intent.requires_action` (a 3D Secure prompt) are read in two ways
+(`payments.py` and `payment_tries.py` in `src/order/webhooks/stripe/`):
+
+- **The intent the order holds** (`payment_id`) changes `payment_status`: a
+  refusal writes FAILED on an unsettled payment, a prompt moves PROCESSING back
+  to PENDING.
+- **An intent found by its binding alone** (`order_target_for_stripe_intent`:
+  the open session's, or an older one's) leaves a line on the order's history
+  and changes nothing else: no `payment_status`, no `updated_at`, nothing
+  published, no email. So the page after the payment keeps asking, the hold
+  ends when it would have, and an old session's late failure leaves a submitted
+  bank debit alone.
+
+The line is a NOTE of facts (payment, charge, Stripe's code for the reason;
+nothing about the card), worded for staff on the order's page
+(`payment_attempts.py`); the customer's timeline leaves it out. Each event
+leaves one trace, in whatever order it comes: the PAYMENT row of a refusal that
+failed the payment, else the line, whose `stripe_event_id` tells a redelivery.
+The lines are not limited: each is a card somebody tried, and a run of them is
+what shows staff that stolen cards are being tested.
+
+A **gift card purchase** is found by its `payment_id` in any status: a refusal
+turns PENDING to FAILED, nothing else changes it, and both events log INFO. It
+keeps no history: staff see its status. An event that names no order and no
+purchase of this store logs ERROR.
 
 The `suppress_customer_status_notifications(PROCESSING)` call is
 load-bearing: without it the customer receives both an
@@ -556,16 +584,15 @@ refunds and disputes, the return page and a lost webhook.
 ```text
 1. create_order_from_cart → status=PENDING, payment_status=PENDING
 2. ShippingService.dispatch_create_shipment_task (on_commit) → courier voucher mints
-3. AcsOrderStatus._advance_pending_order_to_processing → status=PROCESSING
+3. shipping.parcel_reports.start_processing → status=PROCESSING
 4. Carrier polls: shipment_state advances → status flips PROCESSING → SHIPPED → DELIVERED
 5. Daily ACS COD reconcile (02:30 Athens, queries yesterday's payouts):
-   AcsCod._mark_cod_order_paid_if_pending → payment_status=PENDING → COMPLETED
+   shipping.parcel_reports.record_collected_cash → payment_status=PENDING → COMPLETED
    Then maybe_advance_to_completed → status=DELIVERED → COMPLETED
-   (and the hourly complete_paid_delivered_orders sweep catches any
-   DELIVERED + COMPLETED row that step missed).
-   Always silent for customers (email + toast suppressed; the shopper
-   paid in person and already got the DELIVERED notification) — both
-   the beat task and the backfill command pass silent_for_customer.
+   (and hourly complete_paid_delivered_orders, for any it missed;
+   PARTIALLY_REFUNDED counts as paid, §2.1).
+   Always silent for customers (`silent_for_customer`): the shopper
+   paid in person and already got the DELIVERED notification.
    The collection goes on the payment ledger as a COD_COLLECTION row
    (provider `acs_cod`, reference the voucher, amount the voucher's
    `cod_amount`; BoxNow: `boxnow_cod`, the parcel id,
@@ -587,7 +614,12 @@ refunds and disputes, the return page and a lost webhook.
    failed ledger insert rolls the status back, so the next payout run still
    sees PENDING instead of skipping an order that is paid but unrecorded.
    The status is read under the lock, so two callers racing for one order
-   settle it once, and `order_paid` plus the DELIVERED -> COMPLETED
-   auto-advance run only for the call that did.
+   settle it once, and only the call that did sends `order_paid` and completes
+   a DELIVERED order. The proof counts whichever
+   parcel the order follows by then; one that comes after the order closed
+   unpaid, or after another parcel's cash, is booked for staff to decide
+   ([§5.6](replaced-parcel.md)).
+   Cash another company collected, staff record
+   ([its file](other-couriers-cash.md)).
 6. Customer email + WS toast at every meaningful transition.
 ```

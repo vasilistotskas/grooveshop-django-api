@@ -7,8 +7,8 @@ It is a separate host so the platform admin's host can stay entirely
 behind its basic-auth, which an AI app cannot answer.
 
 - **Sign in** (``StaffConnectLoginView``) with the admin's own form
-  (``PlatformAdminAuthenticationForm``), so the staff lockouts and a
-  superuser's second factor apply, never allauth's account login.
+  (``PlatformAdminAuthenticationForm``), so the staff lockouts and the
+  second factor apply, never allauth's account login.
 - **Consent** (``StaffAuthorizationView``): allauth's authorize view,
   held to one store. The request names the store in its ``resource``
   (``https://<store>/mcp/admin``); the person must be on that store's
@@ -71,14 +71,16 @@ def _store_in_next(next_url: str) -> Any | None:
 class StaffConnectAuthenticationForm(PlatformAdminAuthenticationForm):
     """The admin's sign-in, without setting up an authenticator here.
 
-    A superuser who has none yet sets it up in the admin, where the
+    Whoever has none yet sets it up in the admin, where the
     recovery codes are shown and kept; this page is reached from an AI
     app and is not the place to hand them out.
     """
 
+    STEPS = frozenset({Step.CODE})
+
     def _password_step(self) -> None:
         super()._password_step()
-        if self.step is Step.ENROL:
+        if self.pending and self.step not in self.STEPS:
             self._abandon()
             raise forms.ValidationError(
                 _(

@@ -132,14 +132,17 @@ def loading_address() -> PostalAddress | None:
     return address
 
 
-def movement_receipts_on(order: Any) -> bool:
+def movement_receipts_on(
+    order: Any, *, dispatch_point_set: bool | None = None
+) -> bool:
     """Whether *order*'s receipt carries the movement and is issued before
     the pickup: a carrier takes the parcel and the store has its dispatch
     point set."""
-    return (
-        ShippingService.moves_by_carrier(order)
-        and loading_address() is not None
-    )
+    if not ShippingService.moves_by_carrier(order):
+        return False
+    if dispatch_point_set is None:
+        return loading_address() is not None
+    return dispatch_point_set
 
 
 @dataclass(frozen=True)
@@ -276,7 +279,8 @@ def receipt_movement(
 ) -> ReceiptMovement | None:
     """The movement block of *invoice*'s receipt, or ``None`` for a plain
     receipt: the order does not move through a carrier (the merchant's own
-    delivery), or the store has not set its dispatch point.
+    delivery), the store has not set its dispatch point, or the receipt was
+    issued because the sale was put back, when the goods had arrived.
 
     A block already sent is the document as issued and is sent again as it
     is, its dispatch date included, unless AADE refused it for its content
@@ -331,6 +335,8 @@ def receipt_movement(
             )
         return issued
     order = invoice.order
+    if _goods_left_under_another(invoice):
+        return None
     loading = loading_address()
     if loading is None:
         return None
@@ -347,6 +353,28 @@ def receipt_movement(
             issuer=_issuer(loading),
             recipient=_recipient(order),
         ),
+    )
+
+
+def _goods_left_under_another(invoice: Any) -> bool:
+    """Whether the goods had moved before *invoice* took the place of the
+    receipt they left under, so that nothing moves with it: the customer had
+    them when the sale was put back (``order.lifecycle.kept_goods``), or the
+    parcel had left when staff asked for another receipt in place of one
+    canceled in myDATA (``order.tasks.receipts.issue_receipt_for_staff``). The
+    one they left under still has to say so itself, however late it is sent."""
+    order = invoice.order
+    if (
+        order.sale_restored_at is not None
+        and invoice.created_at >= order.sale_restored_at
+    ):
+        return True
+    return (
+        order.shipped_at is not None
+        and Invoice.objects.filter(
+            order=order, superseded_at__isnull=False
+        ).exists()
+        and invoice.created_at >= order.shipped_at
     )
 
 
@@ -525,7 +553,8 @@ def parcel_left_unregistered(order_id: int) -> bool:
 
     with transaction.atomic():
         receipt = (
-            Invoice.objects.select_for_update()
+            Invoice.objects.in_force()
+            .select_for_update()
             .filter(order_id=order_id)
             .first()
         )
@@ -582,7 +611,8 @@ def flag_a_movement_the_receipt_does_not_cover(order: Any) -> None:
     """
 
     invoice = (
-        Invoice.objects.filter(order_id=order.pk)
+        Invoice.objects.in_force()
+        .filter(order_id=order.pk)
         .exclude(movement={})
         .exclude(mydata_status=MyDataStatus.CANCELED)
         .first()

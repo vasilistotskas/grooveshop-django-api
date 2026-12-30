@@ -196,3 +196,46 @@ def test_a_login_ended_by_an_email_change_stays_ended():
         _call("get", "/auth/session", session=own).status_code
         == status.HTTP_200_OK
     )
+
+
+def test_a_held_row_is_read_again_past_the_cache():
+    key = _stored()
+    session = SessionStore(key)
+    assert session["who"] == "customer"
+    other = SessionStore(key)
+    other["who"] = "changed"
+    other.save()
+    cache.set(_entry(key), {"who": "customer"})
+
+    with transaction.atomic():
+        assert session.hold_row() is True
+
+    assert session["who"] == "changed"
+
+
+def test_a_held_row_that_is_gone_leaves_the_loaded_data():
+    """An emptied session would make the answer delete the cookie."""
+    key = _stored()
+    session = SessionStore(key)
+    assert session["who"] == "customer"
+    SessionStore().delete(key)
+
+    with transaction.atomic():
+        assert session.hold_row() is False
+
+    assert session["who"] == "customer"
+    assert session.modified is False
+
+
+def test_a_key_made_by_this_request_is_held_with_its_data():
+    """As when a rotated secret gives the session a new key: its row is
+    empty until the session is saved."""
+    session = SessionStore(_stored())
+    assert session["who"] == "customer"
+    session.cycle_key()
+    session["who"] = "same person"
+
+    with transaction.atomic():
+        assert session.hold_row() is True
+
+    assert session["who"] == "same person"

@@ -79,7 +79,7 @@ class OrderItemViewSet(BaseModelViewSet):
         "price",
         "sort_order",
     ]
-    ordering = ["sort_order", "-created_at"]
+    ordering = ["sort_order"]
     search_fields = [
         "product_name",
         "notes",

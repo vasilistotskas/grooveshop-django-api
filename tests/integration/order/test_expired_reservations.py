@@ -388,7 +388,7 @@ class TestExpiredReservationsAreReleased:
 
         This test verifies that after cleanup releases expired reservations,
         the stock becomes available for new reservations. Note that
-        get_available_stock already excludes expired reservations from its
+        get_available_stocks already excludes expired reservations from its
         calculation, so expired reservations don't block new reservations
         even before cleanup. However, cleanup is still important to:
         1. Mark reservations as consumed for audit purposes
@@ -422,10 +422,12 @@ class TestExpiredReservationsAreReleased:
         )
 
         # Check available stock before cleanup
-        # get_available_stock already excludes expired reservations
+        # get_available_stocks already excludes expired reservations
         # So available = 100 - 30 (active) = 70
         # The expired reservation (50) is NOT counted
-        available_before = StockReservations.get_available_stock(product.id)
+        available_before = StockReservations.get_available_stocks([product.id])[
+            product.id
+        ]
         assert available_before == 70, (
             f"Available stock should be 70 (100 total - 30 active reservation), "
             f"got {available_before}. Expired reservations are already excluded."
@@ -445,7 +447,9 @@ class TestExpiredReservationsAreReleased:
 
         # Check available stock after cleanup
         # Should still be 70 (100 - 30 active)
-        available_after = StockReservations.get_available_stock(product.id)
+        available_after = StockReservations.get_available_stocks([product.id])[
+            product.id
+        ]
         assert available_after == 70, (
             f"Available stock should still be 70 after cleanup, got {available_after}"
         )

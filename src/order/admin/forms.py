@@ -729,41 +729,6 @@ class RecordRefundOutcomeForm(BaseDialogForm):
         return cleaned
 
 
-class ConfirmPaymentForm(BaseDialogForm):
-    """The "Confirm payment received" dialog of a bank-transfer order."""
-
-    amount = TypedDecimalField(
-        label=_("Amount received"),
-        max_digits=11,
-        decimal_places=2,
-        min_value=Decimal("0.01"),
-        help_text=_("Exactly what the order costs."),
-    )
-    reference = forms.CharField(
-        label=_("Bank transaction reference"),
-        max_length=100,
-        widget=UnfoldAdminTextInputWidget,
-        help_text=_(
-            "The bank's id for the transfer. One transfer cannot pay two "
-            "orders."
-        ),
-    )
-    note = forms.CharField(
-        label=_("Note"),
-        max_length=150,
-        required=False,
-        widget=UnfoldAdminTextInputWidget,
-    )
-
-    def __init__(self, request, object_id=None, *args, **kwargs):
-        super().__init__(request, object_id, *args, **kwargs)
-        order = (
-            Order.objects.filter(pk=object_id).first() if object_id else None
-        )
-        if order is not None:
-            self.fields["amount"].initial = order.amount_due.amount
-
-
 class RestockReturnedForm(OfferedLines, StatementChoice, BaseDialogForm):
     """The "Restock returned items" dialog of an order.
 

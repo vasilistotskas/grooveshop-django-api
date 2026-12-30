@@ -16,9 +16,9 @@ its store takes them along:
 
 * the record (``serving_migrations``): what the files of the release that
   serves hold of what the schema has applied. ``record_serving_migrations``
-  writes it as the PostSync hook, which Argo CD runs only once the sync's
-  resources are healthy, so the image that runs it is the one that serves;
-  it also clears the markers below.
+  writes it in the PostSync hook (``after_release``), which Argo CD runs
+  only once the sync's resources are healthy, so the image that runs it is
+  the one that serves; it also clears the markers below.
 * the markers (``serving_migrations_unconfirmed``): one per release whose
   PreSync hook finished every migration step, with the same content for its
   files, written by ``mark_migrations_may_serve`` as the hook's last step.

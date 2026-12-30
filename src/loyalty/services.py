@@ -99,6 +99,18 @@ def reversal_due(order: Order) -> bool:
     )
 
 
+def sale_undone(order: Order) -> bool:
+    """Whether the whole sale of *order* is undone now: canceled, refunded in
+    full, or refunds and lost disputes cover all it received. What a reversal
+    needs before it takes anything. Read fresh, under the caller's lock on the
+    accounts: a refund can fail after its reversal was queued, and the award
+    that follows it may have run first."""
+    return Order.objects.filter(pk=order.pk).filter(
+        models.Q(status__in=(OrderStatus.CANCELED, OrderStatus.REFUNDED))
+        | models.Q(payment_status=PaymentStatus.REFUNDED)
+    ).exists() or PaymentLedger.fully_returned(order)
+
+
 class LoyaltyService:
     """Core business logic for the loyalty points and ranking system.
 
@@ -355,6 +367,19 @@ class LoyaltyService:
         cls.recalculate_tier(user)
 
         return total_points
+
+    @classmethod
+    @transaction.atomic
+    def reverse_undone_order(cls, order_id: int) -> int:
+        """:meth:`reverse_order_points` for a reversal that was queued: nothing
+        when the sale stands by now (:func:`sale_undone`)."""
+        order = Order.objects.get(pk=order_id)
+        if order.user_id:
+            get_user_model().objects.select_for_update().get(pk=order.user_id)
+        if not sale_undone(order):
+            logger.info("Order %s stands: no points reversed", order_id)
+            return 0
+        return cls.reverse_order_points(order_id)
 
     @classmethod
     @transaction.atomic

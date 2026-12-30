@@ -1,5 +1,5 @@
 {
-  "hash": "2db18c143b6da03c",
+  "hash": "5814fd50bbcbf82d",
   "blocks": [
     {
       "type": "accordion",
@@ -357,6 +357,45 @@
       ],
       "anchorOf": [
         "blog-post"
+      ],
+      "presets": [
+        {
+          "id": "default"
+        }
+      ]
+    },
+    {
+      "type": "auth_form",
+      "version": 1,
+      "purpose": "The working part of the pages where a customer signs in or makes an account: the form of the page they are on, with its errors, its other ways in and its consent texts. On the sign-in template that is also a code sent by email, the second step, a new password, the email to confirm and saying again that it is them. The page always draws it once and first; other sections go below it.",
+      "accepts": [
+        1
+      ],
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "translatable": [],
+      "refs": {},
+      "linkRefs": [],
+      "limits": {
+        "maxPerTemplate": 1
+      },
+      "children": {
+        "allowed": []
+      },
+      "kinds": [
+        "section"
+      ],
+      "templates": [
+        "sign-in",
+        "sign-up"
+      ],
+      "anchorOf": [
+        "sign-in",
+        "sign-up"
       ],
       "presets": [
         {
@@ -2769,6 +2808,43 @@
       ]
     },
     {
+      "type": "checkout_main",
+      "version": 1,
+      "purpose": "The working part of the checkout: its three steps (details, delivery, payment) with where the store delivers and how it is paid, the order's products, total and delivery beside the order button, the terms, the consents and the payment itself. The page always draws it once and first; other sections go below it, on every step alike, above the line with the withdrawal and the cookie settings that closes the page.",
+      "accepts": [
+        1
+      ],
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "translatable": [],
+      "refs": {},
+      "linkRefs": [],
+      "limits": {
+        "maxPerTemplate": 1
+      },
+      "children": {
+        "allowed": []
+      },
+      "kinds": [
+        "section"
+      ],
+      "templates": [
+        "checkout"
+      ],
+      "anchorOf": [
+        "checkout"
+      ],
+      "presets": [
+        {
+          "id": "default"
+        }
+      ]
+    },
+    {
       "type": "chip",
       "version": 1,
       "purpose": "A small dot or number on the corner of the one element it holds, such as an avatar or an icon. Use it to mark that element as new or available.",
@@ -4869,7 +4945,7 @@
     {
       "type": "hero_banner",
       "version": 5,
-      "purpose": "The top of a page: a large picture with an eyebrow, a heading, a subheading, up to two buttons and an optional proof row of figures, left or centre aligned on a light or dark theme; or the picture in a dashed ring beside the copy, the copy on a card over the picture's lower edge, or large type alone. Use it as the first section of a home or landing page.",
+      "purpose": "The top of a page: a large picture with an eyebrow, a heading, a subheading, up to two buttons and an optional proof row of figures, left or centre aligned on a light or dark theme; or the whole picture beside the copy, on either side; or the picture in a dashed ring beside the copy, the copy on a card over the picture's lower edge, or large type alone. Use it as the first section of a home or landing page, or, with the picture beside it, of a page that opens with a few paragraphs.",
       "accepts": [
         5
       ],
@@ -4959,7 +5035,7 @@
           },
           "subheading": {
             "type": "string",
-            "maxLength": 500
+            "maxLength": 1500
           },
           "eyebrow": {
             "type": "string",
@@ -4993,14 +5069,38 @@
           "layout": {
             "type": "string",
             "enum": [
+              "split",
               "ring",
               "card",
               "type"
             ]
           },
+          "imagePosition": {
+            "type": "string",
+            "enum": [
+              "left"
+            ]
+          },
           "backdropLetter": {
             "type": "string",
             "maxLength": 2
+          }
+        },
+        "if": {
+          "properties": {
+            "layout": {
+              "const": "split"
+            }
+          },
+          "required": [
+            "layout"
+          ]
+        },
+        "else": {
+          "properties": {
+            "subheading": {
+              "maxLength": 500
+            }
           }
         },
         "additionalProperties": false
@@ -7015,6 +7115,43 @@
       ]
     },
     {
+      "type": "order_confirmation",
+      "version": 1,
+      "purpose": "The working part of the page a customer sees once they have ordered: the order's number, its products and amounts, the state of the payment, what happens next and the offer of an account. The page always draws it once and first; other sections go below it.",
+      "accepts": [
+        1
+      ],
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "translatable": [],
+      "refs": {},
+      "linkRefs": [],
+      "limits": {
+        "maxPerTemplate": 1
+      },
+      "children": {
+        "allowed": []
+      },
+      "kinds": [
+        "section"
+      ],
+      "templates": [
+        "checkout-success"
+      ],
+      "anchorOf": [
+        "checkout-success"
+      ],
+      "presets": [
+        {
+          "id": "default"
+        }
+      ]
+    },
+    {
       "type": "page_columns",
       "version": 1,
       "purpose": "Columns that fill from top to bottom with elements of different heights, like a noticeboard. Use it for cards or pictures that need not line up.",
@@ -7500,7 +7637,7 @@
     {
       "type": "page_trail",
       "version": 1,
-      "purpose": "The trail of the page it stands in: links from the home page to where the page is, made by the store, so there is nothing to type. A page already has it at its top, so add this only to move it; a page holds one at most. Put it where it always shows: in a window, a popover, a tab, an accordion, a stepper or a carousel it draws nothing, and the trail stays at the top. It also draws nothing where a page has no trail: on the home page, a page the store made, a message, the 404, the section inside an article and, in the design of webside, the offers, the gift cards and a product category; nor in the header or the footer. To leave the trail out altogether, the merchant turns on the switch in the settings of the page in the editor; no tool does it.",
+      "purpose": "The trail of the page it stands in: links from the home page to where the page is, made by the store, so there is nothing to type. A page of the storefront already has it at its top, so there add this only to move it; a page holds one at most. Put it where it always shows: in a window, a popover, a tab, an accordion, a stepper or a carousel it draws nothing, and the trail stays at the top. A page the store made has a trail only where this stands: home, then the page. It draws nothing where a page has none: on the home page, a message, the 404, the section inside an article and, in the design of webside, the offers, the gift cards and a product category; nor in the header or the footer. To leave the trail out altogether, the merchant turns on the switch in the settings of the page in the editor; no tool does it.",
       "accepts": [
         1
       ],
@@ -8960,7 +9097,7 @@
     {
       "type": "rich_text",
       "version": 1,
-      "purpose": "Prose on a band of its own, with an optional title: headings, paragraphs, lists and links, sanitised on save. Use it for any body of text that the other sections do not cover, such as a policy or a story.",
+      "purpose": "Prose on a band of its own, with an optional title: headings, paragraphs, lists and links, sanitised on save, as wide as the page or in a narrow column in the middle of it. Use it for any body of text that the other sections do not cover, such as a policy or a story.",
       "accepts": [
         1
       ],
@@ -8976,6 +9113,12 @@
             "type": "string",
             "maxLength": 20000,
             "contentMediaType": "text/html"
+          },
+          "width": {
+            "type": "string",
+            "enum": [
+              "narrow"
+            ]
           }
         },
         "additionalProperties": false
@@ -12421,8 +12564,8 @@
             "en": "Text on the soft tint, light"
           },
           "fix": {
-            "el": "Αλλάζει το απαλό φόντο όσο χρειάζεται για να διαβάζεται το κείμενο και στην απαλή απόχρωση, που είναι το ίδιο φόντο με λίγο από το κύριο χρώμα.",
-            "en": "Changes the muted ground just enough for text to read on the soft tint too, which is that ground with some of the primary colour."
+            "el": "Αλλάζει το απαλό φόντο όσο χρειάζεται για να διαβάζεται το κείμενο και στην απαλή απόχρωση, που είναι το ίδιο φόντο με λίγο από το κύριο χρώμα. Αν το φόντο δεν έχει περιθώριο, αλλάζει το κείμενο.",
+            "en": "Changes the muted ground just enough for text to read on the soft tint too, which is that ground with some of the primary colour. If the ground has no room, it changes the text."
           }
         },
         {
@@ -12480,8 +12623,8 @@
             "en": "Text on the soft tint, dark"
           },
           "fix": {
-            "el": "Αλλάζει το απαλό φόντο όσο χρειάζεται για να διαβάζεται το κείμενο και στην απαλή απόχρωση, που είναι το ίδιο φόντο με λίγο από το κύριο χρώμα.",
-            "en": "Changes the muted ground just enough for text to read on the soft tint too, which is that ground with some of the primary colour."
+            "el": "Αλλάζει το απαλό φόντο όσο χρειάζεται για να διαβάζεται το κείμενο και στην απαλή απόχρωση, που είναι το ίδιο φόντο με λίγο από το κύριο χρώμα. Αν το φόντο δεν έχει περιθώριο, αλλάζει το κείμενο.",
+            "en": "Changes the muted ground just enough for text to read on the soft tint too, which is that ground with some of the primary colour. If the ground has no room, it changes the text."
           }
         },
         {
@@ -12701,6 +12844,8 @@
     "blog-post",
     "blog-post-middle",
     "cart",
+    "checkout",
+    "checkout-success",
     "contact",
     "content-page",
     "feedback",
@@ -12714,6 +12859,8 @@
     "products",
     "products-category",
     "search",
+    "sign-in",
+    "sign-up",
     "vision",
     "withdrawal"
   ],
@@ -12725,11 +12872,15 @@
     "blog-post",
     "blog-post-middle",
     "cart",
+    "checkout",
+    "checkout-success",
     "content-page",
     "message",
     "not-found",
     "product",
-    "products-category"
+    "products-category",
+    "sign-in",
+    "sign-up"
   ],
   "templateRoutes": {
     "about": {
@@ -12918,6 +13069,28 @@
         "product_suggestions"
       ]
     },
+    "checkout": {
+      "sections": {
+        "checkout_main": {
+          "type": "checkout_main@1",
+          "settings": {}
+        }
+      },
+      "order": [
+        "checkout_main"
+      ]
+    },
+    "checkout-success": {
+      "sections": {
+        "order_confirmation": {
+          "type": "order_confirmation@1",
+          "settings": {}
+        }
+      },
+      "order": [
+        "order_confirmation"
+      ]
+    },
     "contact": {
       "sections": {
         "contact_form": {
@@ -13069,6 +13242,28 @@
         "search_results"
       ]
     },
+    "sign-in": {
+      "sections": {
+        "auth_form": {
+          "type": "auth_form@1",
+          "settings": {}
+        }
+      },
+      "order": [
+        "auth_form"
+      ]
+    },
+    "sign-up": {
+      "sections": {
+        "auth_form": {
+          "type": "auth_form@1",
+          "settings": {}
+        }
+      },
+      "order": [
+        "auth_form"
+      ]
+    },
     "withdrawal": {
       "sections": {
         "withdrawal_form": {
@@ -13086,10 +13281,14 @@
     "account-page",
     "blog-post",
     "cart",
+    "checkout",
+    "checkout-success",
     "content-page",
     "message",
     "not-found",
-    "product"
+    "product",
+    "sign-in",
+    "sign-up"
   ],
   "templateAccepts": {
     "account": [
@@ -13123,7 +13322,47 @@
       "store_assurances",
       "trust_badges"
     ],
+    "checkout": [
+      "cta_banner",
+      "divider",
+      "faq",
+      "media_text",
+      "rich_text",
+      "spacer",
+      "store_assurances",
+      "trust_badges"
+    ],
+    "checkout-success": [
+      "cta_banner",
+      "divider",
+      "faq",
+      "media_text",
+      "rich_text",
+      "spacer",
+      "store_assurances",
+      "trust_badges"
+    ],
     "message": [
+      "cta_banner",
+      "divider",
+      "faq",
+      "media_text",
+      "rich_text",
+      "spacer",
+      "store_assurances",
+      "trust_badges"
+    ],
+    "sign-in": [
+      "cta_banner",
+      "divider",
+      "faq",
+      "media_text",
+      "rich_text",
+      "spacer",
+      "store_assurances",
+      "trust_badges"
+    ],
+    "sign-up": [
       "cta_banner",
       "divider",
       "faq",
@@ -13187,6 +13426,7 @@
     "cart",
     "chat",
     "checkout",
+    "checkout-success",
     "contact",
     "content-page",
     "cookies-policy",
@@ -13215,10 +13455,10 @@
     "return-policy",
     "screenshots",
     "search",
+    "sign-in",
+    "sign-up",
     "terms-of-use",
     "vision",
-    "what-is-microlearning",
-    "why-microlearning",
     "withdrawal"
   ],
   "pageSlugPattern": "^[a-z0-9-]+$",
@@ -16078,6 +16318,355 @@
       "zoom-in",
       "zoom-out"
     ]
+  },
+  "formerIcons": {
+    "lucide": {
+      "accessibility": null,
+      "activity-square": "square-activity",
+      "alarm-check": "alarm-clock-check",
+      "alarm-minus": "alarm-clock-minus",
+      "alarm-plus": "alarm-clock-plus",
+      "album": null,
+      "alert-circle": "circle-exclamation-point",
+      "alert-octagon": "octagon-exclamation-point",
+      "alert-triangle": "triangle-exclamation-point",
+      "align-center": null,
+      "align-horizonal-distribute-center": "align-horizontal-distribute-center",
+      "align-horizonal-distribute-end": "align-horizontal-distribute-end",
+      "align-horizonal-distribute-start": "align-horizontal-distribute-start",
+      "align-justify": null,
+      "align-left": null,
+      "align-right": null,
+      "angry": null,
+      "annoyed": null,
+      "archive-restore": "archive-arrow-up",
+      "area-chart": null,
+      "arrow-down-01": "arrow-down-0-1",
+      "arrow-down-10": "arrow-down-1-0",
+      "arrow-down-az": "arrow-down-a-z",
+      "arrow-down-circle": "circle-arrow-down",
+      "arrow-down-left-from-circle": "circle-arrow-down-left-exit",
+      "arrow-down-left-from-square": "square-arrow-down-left-exit",
+      "arrow-down-left-square": "square-arrow-down-left",
+      "arrow-down-right-from-circle": "circle-arrow-down-right-exit",
+      "arrow-down-right-from-square": "square-arrow-down-right-exit",
+      "arrow-down-right-square": "square-arrow-down-right",
+      "arrow-down-square": "square-arrow-down",
+      "arrow-down-za": "arrow-down-z-a",
+      "arrow-left-circle": "circle-arrow-left",
+      "arrow-left-square": "square-arrow-left",
+      "arrow-right-circle": "circle-arrow-right",
+      "arrow-right-square": "square-arrow-right",
+      "arrow-up-01": "arrow-up-0-1",
+      "arrow-up-10": "arrow-up-1-0",
+      "arrow-up-az": "arrow-up-a-z",
+      "arrow-up-circle": "circle-arrow-up",
+      "arrow-up-left-from-circle": "circle-arrow-up-left-exit",
+      "arrow-up-left-from-square": "square-arrow-up-left-exit",
+      "arrow-up-left-square": "square-arrow-up-left",
+      "arrow-up-right-from-circle": "circle-arrow-up-right-exit",
+      "arrow-up-right-from-square": "square-arrow-up-right-exit",
+      "arrow-up-right-square": "square-arrow-up-right",
+      "arrow-up-square": "square-arrow-up",
+      "arrow-up-za": "arrow-up-z-a",
+      "asterisk-square": "square-asterisk",
+      "axis-3-d": "axis-3d",
+      "badge-alert": "badge-exclamation-point",
+      "badge-help": "badge-question-mark",
+      "bar-chart": "chart-no-axes-column-increasing",
+      "bar-chart-2": "chart-no-axes-column",
+      "bar-chart-3": null,
+      "bar-chart-4": null,
+      "bar-chart-big": null,
+      "bar-chart-horizontal": null,
+      "bar-chart-horizontal-big": null,
+      "battery-warning": "battery-exclamation-point",
+      "between-horizonal-end": "between-horizontal-end",
+      "between-horizonal-start": "between-horizontal-start",
+      "bike": null,
+      "bold": "letter-b",
+      "book-alert": "book-exclamation-point",
+      "book-marked": null,
+      "book-template": "book-dashed",
+      "box-select": "square-dashed",
+      "building-2": "building-complex",
+      "candlestick-chart": null,
+      "check-circle": "circle-check-big",
+      "check-circle-2": "circle-check",
+      "check-square": "square-check-big",
+      "check-square-2": "square-check",
+      "chevron-down-circle": "circle-chevron-down",
+      "chevron-down-square": "square-chevron-down",
+      "chevron-left-circle": "circle-chevron-left",
+      "chevron-left-square": "square-chevron-left",
+      "chevron-right-circle": "circle-chevron-right",
+      "chevron-right-square": "square-chevron-right",
+      "chevron-up-circle": "circle-chevron-up",
+      "chevron-up-square": "square-chevron-up",
+      "chrome": null,
+      "chromium": null,
+      "circle-alert": "circle-exclamation-point",
+      "circle-arrow-out-down-left": "circle-arrow-down-left-exit",
+      "circle-arrow-out-down-right": "circle-arrow-down-right-exit",
+      "circle-arrow-out-up-left": "circle-arrow-up-left-exit",
+      "circle-arrow-out-up-right": "circle-arrow-up-right-exit",
+      "circle-help": "circle-question-mark",
+      "circle-parking": null,
+      "circle-parking-off": "circle-letter-p-off",
+      "circle-slashed": "circle-slash-2",
+      "clipboard-edit": "clipboard-pen",
+      "clipboard-signature": "clipboard-pen-line",
+      "clock-alert": "clock-exclamation-point",
+      "cloud-alert": "cloud-exclamation-point",
+      "code-2": "code-xml",
+      "code-square": "square-code",
+      "codepen": null,
+      "codesandbox": null,
+      "columns": "columns-2",
+      "columns-settings": "columns-3-cog",
+      "contact-2": "contact-round",
+      "copyright": null,
+      "curly-braces": "braces",
+      "divide-circle": "circle-divide",
+      "divide-square": "square-divide",
+      "dot-square": "square-dot",
+      "download-cloud": "cloud-download",
+      "dribbble": null,
+      "edit": "square-pen",
+      "edit-2": "pen",
+      "edit-3": "pen-line",
+      "equal-square": "square-equal",
+      "facebook": null,
+      "figma": null,
+      "file-audio": null,
+      "file-audio-2": null,
+      "file-axis-3-d": "file-axis-3d",
+      "file-badge-2": null,
+      "file-bar-chart": "file-chart-column-increasing",
+      "file-bar-chart-2": "file-chart-column",
+      "file-check-2": null,
+      "file-code-2": null,
+      "file-cog-2": "file-cog",
+      "file-edit": "file-pen",
+      "file-json": null,
+      "file-json-2": null,
+      "file-key-2": null,
+      "file-line-chart": "file-chart-line",
+      "file-lock-2": null,
+      "file-minus-2": null,
+      "file-pie-chart": null,
+      "file-plus-2": null,
+      "file-question": "file-question-mark",
+      "file-search-2": null,
+      "file-signature": "file-pen-line",
+      "file-type-2": null,
+      "file-video": "file-play",
+      "file-video-2": "file-video-camera",
+      "file-volume-2": null,
+      "file-warning": null,
+      "file-x-2": null,
+      "filter": null,
+      "filter-x": null,
+      "fingerprint": "fingerprint-pattern",
+      "flip-horizontal": null,
+      "flip-horizontal-2": null,
+      "flip-vertical": null,
+      "flip-vertical-2": null,
+      "fold-horizontal": null,
+      "fold-vertical": null,
+      "folder-cog-2": "folder-cog",
+      "folder-edit": "folder-pen",
+      "fork-knife": "utensils",
+      "fork-knife-crossed": "utensils-crossed",
+      "form-input": "rectangle-ellipsis",
+      "framer": null,
+      "frown": null,
+      "function-square": "square-function",
+      "gantt-chart": "chart-no-axes-gantt",
+      "gantt-chart-square": "square-chart-gantt",
+      "gauge-circle": "circle-gauge",
+      "git-commit": "git-commit-horizontal",
+      "github": null,
+      "gitlab": null,
+      "globe-2": "earth",
+      "grab": "hand-grab",
+      "grid": "grid-3x3",
+      "grid-2-x-2": "grid-2x2",
+      "grid-2-x-2-check": "grid-2x2-check",
+      "grid-2-x-2-plus": "grid-2x2-plus",
+      "grid-2-x-2-x": "grid-2x2-x",
+      "grid-3-x-3": "grid-3x3",
+      "heading": null,
+      "help-circle": "circle-question-mark",
+      "helping-hand": "hand-helping",
+      "history": "rotate-ccw-clock",
+      "home": "house",
+      "ice-cream": "ice-cream-cone",
+      "ice-cream-2": "ice-cream-bowl",
+      "indent": null,
+      "indent-decrease": null,
+      "indent-increase": null,
+      "inspect": "square-mouse-pointer",
+      "instagram": null,
+      "jersey-pound": "japanese-yen",
+      "kanban-square": "square-kanban",
+      "kanban-square-dashed": "square-dashed-kanban",
+      "laptop-2": "laptop-minimal",
+      "laugh": null,
+      "layers-3": null,
+      "layout": "panels-top-left",
+      "letter-text": null,
+      "library-square": "square-library",
+      "line-chart": null,
+      "link-2": "link-horizontal",
+      "link-2-off": "link-horizontal-off",
+      "linkedin": null,
+      "loader-2": "loader-circle",
+      "location-edit": "map-pin-pen",
+      "m-square": null,
+      "mail-question": "mail-question-mark",
+      "mail-warning": "mail-exclamation-point",
+      "meh": null,
+      "menu-square": "square-menu",
+      "message-circle-question": "message-circle-question-mark",
+      "message-circle-warning": "message-circle-exclamation-point",
+      "message-square-warning": "message-square-exclamation-point",
+      "mic-2": "mic-vocal",
+      "minus-circle": "circle-minus",
+      "minus-square": "square-minus",
+      "more-horizontal": "ellipsis",
+      "more-vertical": "ellipsis-vertical",
+      "mouse-pointer-square": "square-mouse-pointer",
+      "mouse-pointer-square-dashed": "square-dashed-mouse-pointer",
+      "move-3-d": "move-3d",
+      "music": null,
+      "music-2": null,
+      "music-3": "half-note",
+      "music-4": null,
+      "navigation-2": null,
+      "navigation-2-off": null,
+      "octagon-alert": "octagon-exclamation-point",
+      "outdent": null,
+      "paintbrush-2": "paintbrush-vertical",
+      "palmtree": "tree-palm",
+      "panel-bottom-inactive": "panel-bottom-dashed",
+      "panel-left-inactive": "panel-left-dashed",
+      "panel-right-inactive": "panel-right-dashed",
+      "panel-top-inactive": "panel-top-dashed",
+      "panels-left-right": "columns-3",
+      "panels-top-bottom": "rows-3",
+      "parking-circle": null,
+      "parking-circle-off": "circle-letter-p-off",
+      "parking-square": null,
+      "parking-square-off": "square-letter-p-off",
+      "pause-circle": "circle-pause",
+      "pause-octagon": "octagon-pause",
+      "pen-box": "square-pen",
+      "pen-square": "square-pen",
+      "percent-circle": "circle-percent",
+      "percent-diamond": "diamond-percent",
+      "percent-square": "square-percent",
+      "person-standing": null,
+      "pi-square": "square-pi",
+      "pie-chart": null,
+      "pilcrow-square": "square-pilcrow",
+      "play-circle": "circle-play",
+      "play-square": "square-play",
+      "plug-zap-2": "plug-zap",
+      "plus-circle": "circle-plus",
+      "plus-square": "square-plus",
+      "pocket": null,
+      "podcast": null,
+      "power-circle": "circle-power",
+      "power-square": "square-power",
+      "rail-symbol": null,
+      "rectangle-landscape-play": "rectangle-horizontal-play",
+      "rotate-3-d": "rotate-3d",
+      "rows": "rows-2",
+      "scale-3-d": "scale-3d",
+      "scatter-chart": null,
+      "school-2": "university",
+      "scissors-square": "square-scissors",
+      "scissors-square-dashed-bottom": "square-bottom-dashed-scissors",
+      "search-alert": "search-exclamation-point",
+      "search-large": null,
+      "send-horizonal": "send-horizontal",
+      "shield-alert": "shield-exclamation-point",
+      "shield-close": "shield-x",
+      "shield-question": "shield-question-mark",
+      "sidebar": "panel-left",
+      "sidebar-close": "panel-left-close",
+      "sidebar-open": "panel-left-open",
+      "sigma-square": "square-sigma",
+      "slack": null,
+      "slash-square": "square-slash",
+      "sliders": "sliders-vertical",
+      "smile": null,
+      "smile-plus": null,
+      "sort-asc": "arrow-up-narrow-wide",
+      "sort-desc": "arrow-down-wide-narrow",
+      "split-square-horizontal": null,
+      "split-square-vertical": null,
+      "square-arrow-out-down-left": "square-arrow-down-left-exit",
+      "square-arrow-out-down-right": "square-arrow-down-right-exit",
+      "square-arrow-out-up-left": "square-arrow-up-left-exit",
+      "square-arrow-out-up-right": "square-arrow-up-right-exit",
+      "square-centerline-dashed-horizontal": null,
+      "square-centerline-dashed-vertical": null,
+      "square-gantt": "square-chart-gantt",
+      "square-gantt-chart": "square-chart-gantt",
+      "square-kanban-dashed": "square-dashed-kanban",
+      "square-m": null,
+      "square-parking": null,
+      "square-parking-off": "square-letter-p-off",
+      "square-split-horizontal": null,
+      "square-split-vertical": null,
+      "stars": "sparkles",
+      "stop-circle": "circle-stop",
+      "subtitles": "captions",
+      "table-config": "columns-3-cog",
+      "terminal-square": "square-terminal",
+      "test-tube-2": "test-tube-diagonal",
+      "text": null,
+      "text-select": "square-dashed-text",
+      "text-selection": "square-dashed-text",
+      "train": "tram-front",
+      "trash-2": "trash",
+      "trello": null,
+      "triangle-alert": "triangle-exclamation-point",
+      "triangles-centerline-dashed-horizontal": "carets-to-axis-dashed-horizontal",
+      "triangles-centerline-dashed-vertical": "carets-to-axis-dashed-vertical",
+      "tv-2": "tv-minimal",
+      "twitch": null,
+      "twitter": null,
+      "unfold-horizontal": null,
+      "unfold-vertical": null,
+      "unlink": null,
+      "unlink-2": "link-horizontal-broken",
+      "unlock": "lock-open",
+      "unlock-keyhole": "lock-keyhole-open",
+      "upload-cloud": "cloud-upload",
+      "user-2": "user-round",
+      "user-check-2": "user-round-check",
+      "user-circle": "circle-user",
+      "user-circle-2": "circle-user-round",
+      "user-cog-2": "user-round-cog",
+      "user-minus-2": "user-round-minus",
+      "user-plus-2": "user-round-plus",
+      "user-square": "square-user",
+      "user-square-2": "square-user-round",
+      "user-x-2": "user-round-x",
+      "users-2": "users-round",
+      "verified": "badge-check",
+      "wallet-2": "wallet-minimal",
+      "wand-2": "wand-sparkles",
+      "waves": null,
+      "wrap-text": null,
+      "x-circle": "circle-x",
+      "x-octagon": "octagon-x",
+      "x-square": "square-x",
+      "youtube": null
+    }
   },
   "$defs": {
     "s0b3b0e50": {

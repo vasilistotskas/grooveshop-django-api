@@ -1,9 +1,13 @@
 """The order admin's payment actions."""
 
+import functools
+from collections.abc import Callable
+
 from django import urls
 from django.contrib import messages
 from django.db import transaction
 from django.http import HttpRequest, HttpResponse
+from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext_lazy as _
 from djmoney.money import Money
 from unfold.dataclasses import ActionDialog
@@ -16,42 +20,59 @@ from order.accounting.chargebacks import (
 )
 from order.accounting.credit_allocation import blockers as credit_blockers
 from order.admin import return_refund
+from order.admin.confirm_payment_form import ConfirmPaymentForm
 from order.admin.forms import (
     ChargebackDecisionForm,
-    ConfirmPaymentForm,
     RecordRefundOutcomeForm,
     ReturnOrderForm,
 )
 from order.admin.order_helpers import OrderAdminHelpers
 from order.enum.payment_transaction import PaymentTransactionKind
-from order.enum.status import PaymentStatus
 from order.exceptions import PaymentError
+from order.lifecycle.next_steps import CONFIRM_PAYMENT
 from order.models.order import Order
 from order.models.payment_transaction import PaymentTransaction
 from order.models.refund_attempt import RefundAttempt
 from order.payments.offline_settlement import OfflineSettlementService
 from order.payments.payment_ledger import PaymentLedger
 from order.refunds import refund_reconciliation
-from pay_way.enum.settlement import PaySettlement
+
+
+def or_say_why_not_confirmed(view: Callable[..., HttpResponse]):
+    """Over ``@action``: an order whose payment staff do not confirm (any
+    more: a courier reported it while they had its page open) gets why, which
+    the refused permission of a dialog would not show them."""
+
+    @functools.wraps(view)
+    def opened(self, request: HttpRequest, *args, **kwargs) -> HttpResponse:
+        if not self.has_change_permission(request):
+            return view(self, request, *args, **kwargs)
+        order = get_object_or_404(
+            Order.objects.select_related("pay_way"), pk=kwargs["object_id"]
+        )
+        why = OfflineSettlementService.why_not_confirmed(order)
+        if why is None:
+            return view(self, request, *args, **kwargs)
+        if request.method == "GET":
+            return self._say_why_not(request, why, order.pk)
+        self.message_user(request, why, messages.ERROR)
+        return hx_redirect(self._order_change_url(order.pk))
+
+    return opened
 
 
 class OrderPaymentActionsMixin(OrderAdminHelpers):
-    """The order admin's payment actions: confirming a transfer, refunds,
+    """The order admin's payment actions: confirming a payment, refunds,
     receipt differences and chargebacks, each with the permission it
     names."""
 
+    @or_say_why_not_confirmed
     @action(
-        description=_("Confirm payment received"),
+        description=CONFIRM_PAYMENT,
         icon="payments",
         permissions=["change", "confirm_payment"],
         dialog=ActionDialog(
-            title=_("Confirm the bank transfer arrived"),
-            description=_(
-                "Records the transfer on the order's payment ledger and "
-                "marks the order paid. Who confirmed it, when and how much "
-                "is kept on the order. Only for a bank-transfer order that "
-                "is still waiting for its payment."
-            ),
+            title=CONFIRM_PAYMENT,
             form_class=ConfirmPaymentForm,
         ),
     )
@@ -67,6 +88,7 @@ class OrderPaymentActionsMixin(OrderAdminHelpers):
                 order,
                 amount=amount,
                 reference=form.cleaned_data["reference"],
+                courier=form.cleaned_data.get("courier", ""),
                 confirmed_by=staff.email,
                 note=form.cleaned_data["note"],
             )
@@ -76,7 +98,7 @@ class OrderPaymentActionsMixin(OrderAdminHelpers):
             self.log_change(
                 request,
                 order,
-                f"Confirmed the bank transfer {form.cleaned_data['reference']}"
+                f"Confirmed the payment {form.cleaned_data['reference']}"
                 f" of {amount}",
             )
             self.message_user(
@@ -94,16 +116,16 @@ class OrderPaymentActionsMixin(OrderAdminHelpers):
         )
 
     def has_confirm_payment_permission(self, request, object_id=None):
-        """Offered only where it applies: a bank-transfer order still
-        waiting for its payment. Anything else is refused here too, so a
-        forged request for another order does nothing."""
+        """Offered only where it applies
+        (``OfflineSettlementService.why_not_confirmed``)."""
+        order = (
+            Order.objects.select_related("pay_way").filter(pk=object_id).first()
+            if object_id is not None
+            else None
+        )
         return (
-            object_id is not None
-            and Order.objects.filter(
-                pk=object_id,
-                payment_status=PaymentStatus.PENDING,
-                pay_way__settlement=PaySettlement.OFFLINE_TRANSFER,
-            ).exists()
+            order is not None
+            and OfflineSettlementService.why_not_confirmed(order) is None
         )
 
     @action(
@@ -144,7 +166,7 @@ class OrderPaymentActionsMixin(OrderAdminHelpers):
         """Money moves from here, so only where money can still be refunded
         (``PaymentLedger.refund_open``), whatever the order's status: a return, a
         goodwill refund, or a canceled order whose automatic refund was
-        declined (the "Canceled orders to refund" worklist)."""
+        declined (the "Closed orders to refund" worklist)."""
         order = (
             Order.objects.filter(pk=object_id).first()
             if object_id is not None

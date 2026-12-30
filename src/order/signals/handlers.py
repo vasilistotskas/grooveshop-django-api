@@ -22,6 +22,7 @@ from order.accounting.return_documents import (
     carrier_returned_parcel,
     order_marked_returned,
 )
+from order.communications.email_claim import OrderMark
 from order.communications.notifications import (
     notify_order_created_live,
     notify_order_refunded_live,
@@ -50,6 +51,7 @@ from order.signals import (
     order_paid,
     order_parcel_returned,
     order_refunded,
+    order_sale_restored,
     order_shipment_cancel_answered,
     order_shipment_dispatched,
     order_shipped,
@@ -71,6 +73,7 @@ from order.tasks.email import (
 )
 from order.tasks.mydata import send_invoice_to_mydata
 from order.tasks.receipts import (
+    INVOICE_EMAIL_SENT_FLAG,
     generate_order_invoice,
     issue_receipt_for_pickup,
     send_invoice_email,
@@ -79,6 +82,8 @@ from order.tasks.shipping_email import (
     send_shipping_notification_email,
 )
 from order.withdrawals.service import WithdrawalService
+from shipping.tasks import catch_up_order_with_its_parcel
+from shipping.voucher_requests import end_parcel_here
 from tenant.celery import dispatch_on_commit
 
 logger = logging.getLogger(__name__)
@@ -147,12 +152,28 @@ def handle_order_post_save(
 
         transaction.on_commit(send_status_changed_signal)
 
+    tracking_changed = (
+        not written.isdisjoint({"tracking_number", "shipping_carrier"})
+        and hasattr(instance, "_original_tracking_number")
+        and hasattr(instance, "_original_shipping_carrier")
+        and (
+            instance._original_tracking_number,
+            instance._original_shipping_carrier,
+        )
+        != (instance.tracking_number, instance.shipping_carrier)
+    )
+    if tracking_changed:
+        # In the save's own transaction: whoever writes the number holds the
+        # order locked, as whoever asks for its voucher does.
+        end_parcel_here(instance)
+        dispatch_on_commit(catch_up_order_with_its_parcel, [instance.pk])
+
     # Fires, both fields set, whenever the order's tracking becomes a value
-    # it did not have (set for the first time, or replaced: a carrier's
-    # voucher recorded over a number staff typed before the carrier held
-    # the parcel), and whenever ``Order.add_tracking_info`` records it,
-    # unchanged values included (the voucher number staff typed, which the
-    # carrier then records). Any other save with the same values fires
+    # it did not have (set for the first time, or replaced: another number
+    # staff wrote, a voucher made after one was canceled), and whenever
+    # ``Order.add_tracking_info`` records it, unchanged values included (the
+    # voucher number staff typed, which the carrier then records). Any other
+    # save with the same values fires
     # nothing. Every receiver is safe to run again: the tracking email is
     # sent once (``shipping_notification_email_sent``), and the receipt is
     # issued once (``issue_receipt_when_the_shipment_is_live``: an order's
@@ -161,19 +182,7 @@ def handle_order_post_save(
     tracking_dispatched = (
         bool(instance.tracking_number)
         and bool(instance.shipping_carrier)
-        and (
-            getattr(instance, "_tracking_recorded", False)
-            or (
-                not written.isdisjoint({"tracking_number", "shipping_carrier"})
-                and hasattr(instance, "_original_tracking_number")
-                and hasattr(instance, "_original_shipping_carrier")
-                and (
-                    instance._original_tracking_number,
-                    instance._original_shipping_carrier,
-                )
-                != (instance.tracking_number, instance.shipping_carrier)
-            )
-        )
+        and (getattr(instance, "_tracking_recorded", False) or tracking_changed)
     )
     if tracking_dispatched:
 
@@ -497,7 +506,8 @@ def handle_order_shipped(
     # it once, and only while it ``is_deliverable`` (one staff canceled as
     # issued in error is not).
     if (
-        Invoice.objects.filter(
+        Invoice.objects.in_force()
+        .filter(
             order_id=order.id,
             mydata_mark__isnull=False,
             mydata_status=MyDataStatus.CONFIRMED,
@@ -561,6 +571,25 @@ def settle_receipt_of_canceled_order(
         .exists()
     ):
         dispatch_on_commit(settle_canceled_receipt, [order.id])
+
+
+@receiver(order_sale_restored, dispatch_uid="order.document_a_sale_put_back")
+def document_a_sale_put_back(
+    sender: type[Order], order: Order, **kwargs: Any
+) -> None:
+    """The customer of an order that had closed unpaid kept the goods
+    (``order.lifecycle.kept_goods``): the sale gets its receipt, and what went
+    back meanwhile its credits, where the first receipt still stands."""
+    if order.invoice is None:
+        # The mark was the first receipt's: the new one is emailed as well.
+        OrderMark(INVOICE_EMAIL_SENT_FLAG, pk=order.pk).start_over(order)
+        if (
+            receipt_issuable(order)
+            and load_mydata_config().issues_automatically()
+        ):
+            dispatch_on_commit(generate_order_invoice, [order.pk])
+        return
+    request_credit_documents(order.pk)
 
 
 @receiver(

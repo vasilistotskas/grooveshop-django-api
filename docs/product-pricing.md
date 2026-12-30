@@ -73,8 +73,9 @@ page would say, so it does not lower this price. Neither does a code, which only
 who types it gets. Both can still be a price everybody was offered, which a later
 reduction counts ([`offered-prices.md`](offered-prices.md)). Conditional
 promotions, buy-X-get-Y, gifts and free shipping are deals on a basket, not a
-price a product is offered at, and record nothing. The page of a product does not
-say yet what it costs with a code everybody is shown: an open gap (#1366).
+price a product is offered at, and record nothing. The page of a product says what
+it costs with a code everybody is shown on the row of that offer, by this same rule
+([`offered-prices.md`](offered-prices.md), "The offer's row").
 
 An order-wide promotion does not put every product "on offer": the filter
 (`onOffer`), the discounted rail and the badge (`offer_kind`) stay with
@@ -378,9 +379,6 @@ mark_time_off_sale`. The history keeps a year. What is older takes the state of
 the oldest row left, as above: a product whose oldest row has no stock has its
 whole earlier record marked as not offered. A spell already marked off sale
 stays so.
-
-The lower offered prices have a command of their own
-([`offered-prices.md`](offered-prices.md), "The backfill").
 
 ## API
 

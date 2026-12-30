@@ -2,20 +2,17 @@
 
 from __future__ import annotations
 
-import logging
-
-from order.exceptions import InvalidStatusTransitionError
-from order.lifecycle.cancel import OrderCancellation
-from order.lifecycle.service import OrderLifecycleService
-from order.models.order import Order
-from shipping_acs.enum.shipment_state import AcsShipmentState
-from shipping_acs.services.common import (
-    PRE_SHIPPED_ORDER_STATUSES,
-    SHIPPED_STATES,
-    TERMINAL_ORDER_STATUSES,
+from order.enum.status import (
+    NOT_SHIPPED_STATUSES,
+    STATUSES_NO_REPORT_MOVES,
+    OrderStatus,
 )
-
-logger = logging.getLogger(__name__)
+from order.lifecycle.cancel import OrderCancellation
+from shipping.followed_parcel import order_follows
+from shipping.parcel_reports import ORDER_STATUS_OF_OUTCOME, move_order
+from shipping_acs.enum.shipment_state import AcsShipmentState
+from shipping_acs.models import AcsShipment
+from shipping_acs.services.common import PARCEL_OUTCOME, SHIPPED_STATES
 
 
 class AcsOrderStatus:
@@ -25,7 +22,7 @@ class AcsOrderStatus:
     @staticmethod
     def order_status_for_shipment_state(
         mapped_state: str, current_status: str
-    ) -> str | None:
+    ) -> OrderStatus | None:
         """The order status a shipment state implies, or ``None``.
 
         ``None`` means "leave the order alone": it is already in a
@@ -43,25 +40,20 @@ class AcsOrderStatus:
         the replay re-derive "returned means RETURNED" for itself is
         exactly how the two would drift apart.
         """
-        if current_status in TERMINAL_ORDER_STATUSES:
+        if current_status in STATUSES_NO_REPORT_MOVES:
             return None
 
-        new_status: str | None = None
+        new_status: OrderStatus | None = None
         if mapped_state in SHIPPED_STATES:
-            if current_status in PRE_SHIPPED_ORDER_STATUSES:
-                new_status = "SHIPPED"
-        elif mapped_state == AcsShipmentState.DELIVERED:
-            new_status = "DELIVERED"
-        elif mapped_state in (
-            AcsShipmentState.RETURNED,
-            AcsShipmentState.LOST,
-        ):
-            new_status = "RETURNED"
-        elif (
+            if current_status in NOT_SHIPPED_STATUSES:
+                new_status = OrderStatus.SHIPPED
+        elif outcome := PARCEL_OUTCOME.get(mapped_state):
+            new_status = ORDER_STATUS_OF_OUTCOME.get(outcome)
+        if (
             mapped_state == AcsShipmentState.CANCELED
-            and current_status in PRE_SHIPPED_ORDER_STATUSES
+            and current_status in NOT_SHIPPED_STATUSES
         ):
-            new_status = "CANCELED"
+            new_status = OrderStatus.CANCELED
 
         if new_status == current_status:
             return None
@@ -81,7 +73,7 @@ class AcsOrderStatus:
         """
         return (
             mapped_state == AcsShipmentState.CANCELED
-            and current_status not in TERMINAL_ORDER_STATUSES
+            and current_status not in STATUSES_NO_REPORT_MOVES
             and cls.order_status_for_shipment_state(
                 mapped_state, current_status
             )
@@ -91,30 +83,24 @@ class AcsOrderStatus:
     @classmethod
     def _apply_order_status_transition(
         cls,
-        order: Order,
-        mapped_state: str,
+        shipment: AcsShipment,
         *,
         silent_for_customer: bool = False,
     ) -> None:
-        """Advance the Order's status based on the ACS shipment state.
-
-        Mirrors ``BoxNowTracking._apply_order_status_transition`` —
-        same rules, different vocabulary.
+        """Do to the order of *shipment*, locked with it by the caller, what
+        the shipment's state means for it (``shipping.parcel_reports``).
 
         ``silent_for_customer`` exists for REPLAYS, where the carrier
         event is historic and the customer has long since moved on:
         emailing "your order was returned" about a July parcel in
         September is worse than saying nothing. The live poll leaves it
-        ``False`` and behaves exactly as before.
+        ``False``.
         """
-        current_status: str = order.status
+        order = shipment.order
         new_status = cls.order_status_for_shipment_state(
-            mapped_state, current_status
+            shipment.shipment_state, order.status
         )
-        if new_status is None:
-            return
-
-        if new_status == "CANCELED":
+        if new_status == OrderStatus.CANCELED and order_follows(shipment):
             # Never produced by ACS tracking: the admin retire action or
             # a voucher cancel, i.e. a parcel that never left (the
             # mapping returns it only for an order not yet shipped).
@@ -122,120 +108,6 @@ class AcsOrderStatus:
                 order, carrier="ACS", silent_for_customer=silent_for_customer
             )
             return
-
-        # ACS occasionally jumps a parcel straight to DELIVERED between
-        # two of our 15-min polls without us ever observing an
-        # intermediate IN_TRANSIT/OUT_FOR_DELIVERY state — fast COD
-        # routes especially go pickup_list → delivered same-day.
-        # The order state machine only allows PROCESSING → SHIPPED →
-        # DELIVERED, so a direct PROCESSING → DELIVERED jump is
-        # rejected and the order stays stale at PROCESSING (verified
-        # against prod order 73 on 2026-05-23: shipment_state=delivered
-        # but order.status=PROCESSING two days later). Walk the
-        # missing SHIPPED step first.
-        #
-        # RETURNED has the same gap (prod orders 179 & 189, 2026-07-20
-        # and 2026-07-24: returned_flag=1 arrived while the order still
-        # sat at PROCESSING, PROCESSING → RETURNED was rejected every
-        # poll, and the return was never recorded). A returned parcel
-        # was necessarily picked up and transported first, so bridging
-        # through SHIPPED is truthful. The SHIPPED hop is
-        # silent on this path: "your order is on the way" moments
-        # before "your order was returned" would mislead; the RETURNED
-        # transition sends its own status-update email.
-        if (
-            new_status in ("DELIVERED", "RETURNED")
-            and current_status in PRE_SHIPPED_ORDER_STATUSES
-        ):
-            try:
-                OrderLifecycleService.update_order_status(
-                    order,
-                    "SHIPPED",
-                    silent_for_customer=(
-                        silent_for_customer or new_status == "RETURNED"
-                    ),
-                )
-            except InvalidStatusTransitionError as exc:
-                logger.warning(
-                    "ACS poll: cannot bridge order=%s through SHIPPED "
-                    "before %s (%r → SHIPPED): %s",
-                    order.id,
-                    new_status,
-                    current_status,
-                    exc,
-                )
-                return
-            logger.info(
-                "ACS poll: bridged order=%s through SHIPPED "
-                "(%r → SHIPPED → %r; shipment jumped to %r without an "
-                "observed in-transit state)",
-                order.id,
-                current_status,
-                new_status,
-                str(mapped_state),
-            )
-
-        try:
-            OrderLifecycleService.update_order_status(
-                order, new_status, silent_for_customer=silent_for_customer
-            )
-        except InvalidStatusTransitionError as exc:
-            logger.warning(
-                "ACS poll: invalid order-status transition for order=%s "
-                "(%r → %r): %s",
-                order.id,
-                current_status,
-                new_status,
-                exc,
-            )
-            return
-
-        # When the carrier marks DELIVERED for an already-paid online
-        # order, COMPLETED is reachable in the same pass. COD orders
-        # stay at DELIVERED here and only advance once the daily
-        # reconcile flips payment_status (handled by
-        # AcsCod._mark_cod_order_paid_if_pending).
-        #
-        # ``silent_for_customer=True`` because the customer just got
-        # the DELIVERED email + toast in this same transition; a
-        # COMPLETED notification ~ms later would read as a duplicate.
-        # COMPLETED still fires the signal + history row + state
-        # advance — only the user-visible email/WS dispatches are
-        # skipped.
-        if new_status == "DELIVERED":
-            OrderLifecycleService.maybe_advance_to_completed(
-                order, silent_for_customer=True
-            )
-
-    @classmethod
-    def _advance_pending_order_to_processing(cls, order: Order) -> None:
-        """Bump a PENDING order to PROCESSING after voucher mint.
-
-        For COD / offline-paid orders the order sits at PENDING through
-        the entire create_order_from_cart flow because nothing
-        else advances payment_status either; without this nudge the
-        shopper sees "Εκκρεμεί" forever even after the voucher is live
-        at ACS and the courier has been engaged. Online-paid orders
-        already reach PROCESSING via PaymentSettlementService.handle_payment_
-        succeeded — the guard below makes that path a no-op rather
-        than tripping the state-machine validator.
-
-        Status is read with a fresh single-column query: the caller's
-        order may be older than the row.
-        """
-        current_status = (
-            Order.objects.filter(pk=order.pk)
-            .values_list("status", flat=True)
-            .first()
+        move_order(
+            shipment, new_status, silent_for_customer=silent_for_customer
         )
-        if current_status != "PENDING":
-            return
-        try:
-            OrderLifecycleService.update_order_status(order, "PROCESSING")
-        except InvalidStatusTransitionError as exc:
-            logger.warning(
-                "ACS voucher mint: could not advance order=%s PENDING -> "
-                "PROCESSING: %s",
-                order.id,
-                exc,
-            )

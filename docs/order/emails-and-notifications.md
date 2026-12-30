@@ -236,7 +236,7 @@ product in the worker's language. Do not prefetch `items` in the task.
 **The "your order has shipped" email is honest about timing.** It only
 goes out once the order is *genuinely in transit* — `status == SHIPPED`
 **and** a courier and a tracking number are present, the number not
-of a canceled voucher (`order.tasks.shipping_email.has_tracking_to_send`: a cancel leaves
+of a canceled voucher (`order.couriers.parcel_number`: a cancel leaves
 its number on the order) — never at voucher-mint. The
 courier voucher mints during checkout (COD) or payment-success (online),
 which sets the tracking number while the order is still PROCESSING; the
@@ -301,7 +301,7 @@ Three call paths chain `update_order_status` calls back-to-back.
 Without suppression the customer would see two near-identical
 emails / toasts within ms:
 
-1. Carrier `_apply_order_status_transition` → DELIVERED →
+1. `shipping.parcel_reports.move_order` → DELIVERED →
    `maybe_advance_to_completed(silent_for_customer=True)` → COMPLETED.
 2. `handle_payment_succeeded` → PENDING → PROCESSING (then the
    confirmation, `OrderLifecycleService.confirm`, covers the same ground).

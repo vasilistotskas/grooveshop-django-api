@@ -3,6 +3,1196 @@
 
 
 
+## v3.389.0 (2026-12-30)
+
+### Features
+
+* feat(admin): staff change their authenticator app and recovery codes themselves (#1532)
+
+Staff connect another authenticator app, and make new recovery codes, by themselves: a page "Two-step verification" in the account menu of every admin.
+
+- **Another app:** a current code or a recovery code first, then the same set-up as at the first sign-in. The old app and codes stop when the new app is proven, in one transaction; leaving half-way changes nothing.
+- **New recovery codes:** a code of the app first; shown once, the old ones end.
+- **Other sessions, staff tokens, page builder sessions and connected AI apps end** when an app is connected, replaced or reset (`UserAccount.security_stamp`, part of the session hash; the column only adds). The session in use stays. `reset_staff_mfa` ends them too. A page builder ticket names the sign-in it came from, so it ends with it, after a new password as well.
+- **While the release rolls out** the old pods do not read the new column yet, so it goes out at a quiet hour.
+- **An email** to the person at each change (`platform.staff_mfa_changed`), with what to do if it was not them. It carries no code and no address.
+- The sign-in's steps, lockout and texts are shared, not copied.
+
+The guide: the docs pull request of the same branch name.
+
+Closes #1527
+
+What's new: whats-new/connect-a-new-phone-yourself.yaml
+
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai -->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+- **New Features**
+  - Added a Two-step verification page where staff can connect or replace an authenticator app and generate or renew recovery codes.
+  - Added email notifications when an authenticator app or recovery codes change, with guidance for unexpected activity.
+  - Added a staff password-change command for administrators.
+  - Added an announcement about managing two-step verification.
+
+- **Security**
+  - Password, authenticator, and account changes can end sessions, staff access, or connected AI apps. Sign-in and account-change checks reject outdated verification.
+
+- **Documentation**
+  - Updated staff sign-in, MFA, password-reset, and email documentation to describe these changes.
+
+<!-- end of auto-generated comment: release notes by coderabbit.ai --> ([`35b7e64`](https://github.com/vasilistotskas/grooveshop-django-api/commit/35b7e64bf6e9df004bd226874ad83f3c9aa4c99c))
+
+## v3.388.0 (2026-12-30)
+
+### Features
+
+* feat(builder): presence and conflicts name the AI app that writes to a page (#1529)
+
+The page editor can learn that an AI app is writing to a page (the Django half of #1102; the storefront's notice and conflict dialog follow once this is live).
+
+- A draft that an AI app saves, restores or discards records the app beside the person's own presence, for `BUILDER_AGENT_PRESENCE_TTL_SECONDS`. Neither replaces nor ends the other, and a cache that is down never fails the save.
+- The heartbeat's answer also lists the caller's own AI app; each entry has `agent`, the app's name, null for a person.
+- A document and a revision conflict say `agent` too, so nobody is told that they saved the page themselves when their app did. New column `updated_by_agent` (it only adds).
+- Only added fields in the answers.
+
+Until the storefront half is live, the editor names the person where their own AI app writes ("Maria is editing"), because it does not read `agent` yet. While this release rolls out, a draft saved by a person on an old pod can still name the app until the next save.
+
+The English news text of the chat's brand guide (#1530) is as short as the Greek one now, so both say the same.
+
+Part of #1102
+
+What's new: none ([`440ecd7`](https://github.com/vasilistotskas/grooveshop-django-api/commit/440ecd78efd52e575ca50b8211115aa6dffb3a43))
+
+## v3.387.0 (2026-12-30)
+
+### Features
+
+* feat(agent): the shoppers' chat can read the store's brand guide (#1530)
+
+The gateway can read a store's brand guide for the shoppers' chat (the first step of vasilistotskas/grooveshop-agent-gateway#295).
+
+- A store setting, "Brand guide in the chat assistant", off by default.
+- `GET /api/v1/agent/internal/brand-guide`, for the gateway alone (its shared secret; 404 to anyone else). While the setting is off or no guide is saved it says only that; else the form of address, the words never translated and, per language the store serves, about, tone and examples. What to avoid is written for staff and is never in it.
+
+The line of `api-contract/ignore.txt` that expired with the storefront's v3.450.0 is gone.
+
+**Order:** the setting shows in the admin with this release, so it is merged only when the gateway's half (vasilistotskas/grooveshop-agent-gateway#340) is ready to follow at once.
+
+What's new: whats-new/chat-follows-brand-guide.yaml
+
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai -->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+* **New Features**
+  * Store administrators can enable the chat assistant to use selected brand-guide details, including tone, description, examples, preferred form of address, and terms to preserve. The setting is off by default and uses the AI budget.
+  * Added an internal gateway endpoint to provide this guidance to the chat assistant. It returns no guide details when the feature is disabled or no guide is available.
+* **Documentation**
+  * Updated product and brand-guide documentation to describe the chat assistant’s use of brand guidance and the new setting.
+
+<!-- end of auto-generated comment: release notes by coderabbit.ai --> ([`8c7e534`](https://github.com/vasilistotskas/grooveshop-django-api/commit/8c7e53483579627c7b3767d1881c4127e1047348))
+
+## v3.386.2 (2026-12-29)
+
+### Bug fixes
+
+* fix(user): authenticator secrets can be read encrypted, the first of three steps (#1531)
+
+The secret of an authenticator app and the seed of its recovery codes are going to be stored encrypted, with the project's own keys, like a store's other secrets. This is the first of three releases: it reads the encrypted form beside today's and writes nothing differently, so that the release that writes it can be rolled back to this one. The three steps are in `docs/secret-encryption.md`, "Authenticator secrets".
+
+What's new: none
+
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai -->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+* **Security**
+  * Sign-in now supports authenticator and recovery-code data stored in encrypted form, while continuing to read existing unencrypted data.
+* **Documentation**
+  * Added guidance outlining the staged transition for encrypting authenticator and recovery-code data across the public and store schemas.
+
+<!-- end of auto-generated comment: release notes by coderabbit.ai --> ([`8b388f5`](https://github.com/vasilistotskas/grooveshop-django-api/commit/8b388f5472dbd2f409aefa9a8924222083ffa1cb))
+
+## v3.386.1 (2026-12-29)
+
+### Bug fixes
+
+* fix(order): missing receipts and taken points are not overlooked (#1528)
+
+Three small gaps that store staff meet around receipts and refunds.
+
+- **A receipt canceled before the pickup** (closes #1522): the list of sales without a receipt now also holds an order whose receipt was canceled while its parcel still waits for the courier, exactly while the button can issue one that declares the movement. The list and the button share one condition, for ACS and BOX NOW, and the number of queries does not grow with the orders.
+- **A first receipt that failed for good** (closes #1524): the last try of `generate_order_invoice` now ends as a stored failure and marks the order, so it is on the same list until a receipt exists. A failure that is still going to be tried again puts nothing on the list.
+- **Points after a refund that failed** (closes #1523): the note on the order and the email to the staff say how many points and referral rewards the refund had taken back, read from the ledger, and when to ask the platform team to add them again. Nothing is said when nothing was taken.
+
+No migration and no change of the API.
+
+Closes #1522
+Closes #1523
+Closes #1524
+
+The points have an entry of their own, `whats-new/failed-refund-points-note.yaml`.
+
+What's new: whats-new/missing-receipts.yaml ([`ede7eef`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ede7eefb314360a51678edfdcdc70ca4bffaabb3))
+
+## v3.386.0 (2026-12-29)
+
+### Features
+
+* feat(admin): every staff sign-in asks a second factor (#1526)
+
+Every staff sign-in now asks a second factor. Until now only platform superusers were asked; a store's Owner, Admin and Staff signed in with a password alone.
+
+**What changes**
+
+- The rule "only superusers" (`staff_mfa.requires_mfa`) and its branches are gone, so there is no account and no setting that skips the step.
+- Admin sign-in (each store's host and the platform's): a code from an authenticator app or a recovery code; at the first sign-in, setting the app up and ten recovery codes, shown once. The form, its lockout and the enrolment are the ones superusers already used.
+- The page where staff connect an AI app, and `POST /api/v1/platform/auth/login`: the same code; an account without an authenticator is sent to the admin to set it up. The answers and their codes are unchanged.
+- `manage.py reset_staff_mfa` helps a store's team too.
+- Texts in Greek and English, `docs/api-staff-identity.md`, a What's New entry. The guide: the docs pull request of the same branch name.
+
+- The steps after the password got stricter, for the larger group that now meets them: the session gets a new key at the password step, a password changed meanwhile ends the sign-in, and the first of two set-ups of one account stands.
+
+**After the release is live** (once the last old pod is gone): sessions, staff tokens and AI app connections that store accounts made with a password alone are ended once.
+
+**Tests:** every role of a store is refused with a password alone, at the admin and at the token login, and gets in with both factors. The lockout tests now say "the password was accepted" by the step that follows it.
+
+Closes #1525
+
+What's new: whats-new/two-step-sign-in-for-the-team.yaml
+
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai -->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+* **New Features**
+  * Team staff must now set up an authenticator app and use a six-digit code or recovery code to sign in to admin areas and obtain staff tokens.
+  * Password changes invalidate the staff member’s existing staff tokens.
+* **Documentation**
+  * Updated sign-in, password-reset, and authenticator-reset guidance, including recovery steps if a phone is lost.
+
+<!-- end of auto-generated comment: release notes by coderabbit.ai --> ([`73bef60`](https://github.com/vasilistotskas/grooveshop-django-api/commit/73bef60e34af05b5f4e358844d230d89d8f7923e))
+
+## v3.385.2 (2026-12-28)
+
+### Bug fixes
+
+* fix(devtools): resetting one store's test data leaves the shared tables alone (#1520)
+
+Closes #1516
+
+`seed_all --reset` of one store also asked for the rows of the tables all stores share: the stores, their domains and every store's accounts. Another rule's refusal happened to stop it.
+
+**What a reset empties.** The apps that live in store schemas alone (`TENANT_APPS`, not in `SHARED_APPS`) and whose code is in this repository (`tenant.app_labels.own_store_app_labels`). No list of names. Accounts stay, and so do the rows of every installed package: allauth's addresses and provider apps, Knox's tokens, dj-stripe's objects. The XP of a kept account goes with its points transactions.
+
+**How.**
+- Both `--reset` and `--reset-apps` are one transaction, in the order of the models' foreign keys. A model's history goes after the model, because a delete writes a last history row.
+- Shipments go with their order, so a demo store with a live voucher can be reset. The guard that refuses to delete such a shipment on its own is unchanged.
+- Refused before anything is deleted, in a dry run too: the public schema, an app that is kept, an empty or unknown name, a store with orders the demo tools must keep, and a list without an app whose rows depend on a named one. That last refusal gives the full list to run.
+- "no" at the prompt ends the command; it used to go on and seed.
+
+**Seeding again.** Accounts, countries and releases outlive a reset. The factories of releases, What's New entries and account subscriptions take the row that is there. A shipping zone takes a country the store has no zone in, a shipping rate without a destination takes a zone of the store, and a product attribute takes a value the product does not have yet.
+
+**Tests.** A multi-schema test seeds a demo store with every factory, then resets and seeds it twice more: no error, each factory makes the number asked, a last reset leaves none of the store's own rows, and the other store's rows are the same ones. It takes about 9 seconds. Another runs the README's `--reset-apps` example on a seeded store.
+
+What's new: none ([`26bf8a5`](https://github.com/vasilistotskas/grooveshop-django-api/commit/26bf8a5f6111ee3e789250b5565b0c099b0653ea))
+
+* fix(order): sales left without a receipt are listed, and partly refunded orders complete once paid (#1521)
+
+Two kinds of order were left behind with nobody told, and an order nobody paid could get a receipt.
+
+**#1513: a sale whose receipt was canceled in myDATA and not issued again was on no list.** Only a sale that had been put back was.
+
+- One rule, `receipt_rules.sales_without_receipt`, behind the dashboard line ("Sales without a receipt") and the order list's filter. It replaces `put_back_without_receipt`.
+- The list and "Issue receipt" judge by one function (`_refusal`) and one reading of what is in force (`open_cancel.documents_in_force`). A test makes an order of each kind, reads the list, presses the button, and holds the two to each other.
+- **Shipped** orders are on it: the receipt is due from the start of the shipment (law 4308/2014 art. 13(a)). **Returned** ones too, until all of their money went back: a return is corrected by a credit, and what the store keeps owes a receipt.
+- **An order whose next receipt is not issued stays on it.** The press sets the canceled receipt aside; if the task that issues the next one failed for good, the order was on no list again.
+- An order whose canceled receipt still has a credit in force is not on it: the button refuses and names the credit. It comes to the list once the credit is canceled. Since #1507 a receipt cannot be canceled before its credit, so only one canceled earlier can be so.
+- Before the pickup an order is not on it, though the button already issues: nothing is due until the parcel leaves. Nor is a sale that never had a receipt: the turnover report names those of each month.
+- The settings are read only when there is a candidate, and the queries are the same number for 3, 6 and 9 candidates.
+- "Issue credit documents", from a window opened before the order had a receipt, said that the window "showed another". It says that there was none.
+
+**An order that closed unpaid gets no first receipt.** Its parcel came back and nobody paid, so there is no sale to document. "Issue receipt", a task that shipping queued and that ran late, and the sweep of receipts that waited for a refund all issued one. They ask the same function now, and the order is judged again under its lock. Unchanged: a receipt from before the close is still sent and credited, and an order whose sale was put back gets its receipt.
+
+**#1515: a delivered order part of which was given back did not complete.** The automatic step and the hourly sweep asked for a payment that is COMPLETED.
+
+- They ask `payment_went_through`, the rule the confirmation and the emails already ask. Tested for ACS's payout, BOX NOW, cash staff confirm, a bank transfer and a card, with a gift card or points given back.
+- A **card order refunded in part before its delivery** had the same fault, and completes now too. One refunded in full stays as it was, and so does one whose mismatched charge was refunded in part, which never paid it.
+- The hourly sweep completes the orders that stand so. No data command.
+- **Points.** An order part of which went back **before** it completed earns none, as before, and one refunded in part afterwards keeps them. New: when that refund **fails** later, the order gets what it withheld, once (`order_refund_reversed`).
+- **Referrals.** Such an order completes now, and would have refused its buyer's referral for good. A refunded first order, in part or in full, is passed over: the invitation stays open, and the friend's next order can pay it. A lost chargeback refuses it as before. A reward that was given and taken back stays decided: buying again pays no second one.
+
+No migration. The guide: vasilistotskas/grooveshop-docs#367.
+
+Closes #1513
+Closes #1515
+
+What's new: whats-new/sales-without-a-receipt.yaml
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai -->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+* **New Features**
+  * Delivered orders with partially refunded payments can now complete automatically when payment was received. Loyalty points are handled according to the order’s refund and completion status.
+  * The dashboard’s “Sales without a receipt” list now includes sales with canceled receipts and sales put back, helping staff identify orders that may need a receipt.
+  * Staff receive a clearer warning when a receipt appears after an order window was opened.
+
+* **Documentation**
+  * Updated guidance explains receipt handling, order completion, and referral rewards for refunded orders.
+
+<!-- end of auto-generated comment: release notes by coderabbit.ai --> ([`2f354b0`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2f354b05bb5ab9ea1c3455648cf7bbb39503914c))
+
+* fix(database): a process idle while the database moved serves its first request (#1519)
+
+Closes #1517
+
+What's new: none
+
+## The cause
+
+`getconn` checks a connection before it hands it out. When the check fails, the pool replaces **that one** connection, appends the new one behind the other idle ones, and pauses before the next try: 0, 1, 2, 4 s and so on (`_getconn_with_check_loop`, psycopg_pool 3.3.4, the latest). A process whose pool still holds N dead connections walks through all of them first. Two cost about 1 s. **Five or more use up the 10 s of `DB_POOL_TIMEOUT`**, however long the database has been back. By then the replacements are in the pool, so the requests after it are served.
+
+This fits staging on 28 December:
+
+- PostgreSQL was stopped cleanly (`pg_controldata`: "shut down" at 09:50:48), which closes every session. The address did not vanish without a word, as the issue assumed.
+- Before that, up to 5 requests had run at once in process 7 and up to 13 in process 8, so both pools had grown to at least five connections. A pool shrinks by one connection every 10 minutes at most.
+- Neither process logged an `error connecting in pool` warning, so no reconnection failed in those 10 s.
+
+## Reproduction
+
+Two PostgreSQL 18.7 containers with TLS on a network of their own, the real settings, connections through Django's wrapper. "Lost" is `docker stop` (sessions closed) or `docker network disconnect` (no FIN, no RST). The keepalives are the real ones.
+
+| Server lost | Idle connections | Request after | Before | Now |
+|---|---|---|---|---|
+| stopped | 3 | 3 s | served, 3.24 s | served, 0.02 s |
+| stopped | 5 | 3 s | **PoolTimeout, 10.00 s**, the next ones served at once | served, 0.02 s |
+| stopped | 8 | 3 s | PoolTimeout, 10.00 s, the next one 3.28 s | served, 0.01 s |
+| silent | 8 | 75 s | PoolTimeout, 10.00 s | served, 0.01 s |
+| silent | 4 | 5 s | **PoolTimeout, 80.7 s** | served, 3.44 s |
+| silent | 8 | 5 s | PoolTimeout, 80.7 s, the next one also failed | served, 3.45 s |
+| silent | 2 or more | 40 s | PoolTimeout, 60.0 s | served, 3.43 s |
+
+(The connections are those the pool held. It opens one or two more than were asked for while it fills.)
+
+Five dead connections, before:
+
+```
+ 0.000 connection requested
+ 0.001 check failed (1st) 0.002 check failed (2nd) 0.009 two replacements ready, behind the other dead ones
+ 1.071 check failed (3rd) 3.210 check failed (4th) 7.486 check failed (5th)
+10.001 PoolTimeout: couldn't get a connection after 10.00 sec
+10.002 next request served
+```
+
+The silent rows are a second fault, found here: the pool's timeout does not cut the check itself, so a request that came before the keepalives had ended the session waited for the kernel, 60 to 81 s.
+
+## The change
+
+The pool's `check` option (`src/settings/database.py`) is now `_check_idle_connection`, for every process that has the pool:
+
+- A failed check calls the pool's own `drain()`, which replaces all idle connections at once. The request takes the first new one.
+- The check runs under a `TCP_USER_TIMEOUT` of `DB_POOL_CHECK_TIMEOUT` (3 s, new), and the session's own 60 s is put back after it. This counts what the server's **kernel** does not acknowledge, so a server that is only slow does not empty the pool. The settings refuse a value that is not between 0 and `DB_POOL_TIMEOUT`.
+
+`DB_POOL_TIMEOUT` is unchanged, and there is no retry of a request, no second pool and no background thread. One idle session ended by hand (`pg_terminate_backend`) now also replaces the other idle ones, 7 at most. Eight requests at once on eight dead connections opened exactly eight new ones.
+
+`TCP_USER_TIMEOUT` exists on Linux only, which is what the images, CI and the development machines run.
+
+## Checks
+
+- `tests/integration/core/db/test_pool_after_server_lost.py`: 7 passed. Each of these, reverted alone, fails its own test: the drain, the check's limit, putting the session's limit back, the refusal of the setting.
+- The silent loss itself is not in CI, because it needs a network to cut. CI checks the limit on the socket, and the table above has the rest.
+- `tests/integration/core/db`, `tests/unit/core/db` and the guard tests passed; `ruff`, `ty` and `lint-imports` are clean. ([`c468da3`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c468da364c3ed16617d3d9be506d9c6f9d5eb798))
+
+### Refactoring
+
+* refactor(order): the soft-delete columns of an order are dropped (#1518)
+
+Closes #1494
+
+The second of the two releases: the first (#1514) took `is_deleted` and `deleted_at` of an order out of the code and gave `is_deleted` a database default. It is what production runs, so the two columns can go.
+
+- Migration `order.0155_drop_order_soft_delete_columns` drops both columns; the index of `is_deleted` goes with its column. `contract_of` names 0154, and `migration_preflight` refuses it where 0154 is still pending in the same deploy.
+- The reverse gives back both columns and the index as 0154 left them: `is_deleted` boolean, not null, default false; `deleted_at` nullable.
+- `BuilderDocument` and `Product` keep their soft delete.
+
+The new test migrates forward and back, and fails when the drop is left out. No trigger, view or function of the database names either column.
+
+What's new: none
+
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai -->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+* **Maintenance**
+  * Existing orders remain available through the data migration. No changes to the ordering experience are noted.
+
+<!-- end of auto-generated comment: release notes by coderabbit.ai --> ([`da01dde`](https://github.com/vasilistotskas/grooveshop-django-api/commit/da01ddeb1d656a2a9d33d03c5fbf641c60093ac1))
+
+## v3.385.1 (2026-12-28)
+
+### Refactoring
+
+* refactor(order): an order is never deleted, and its soft-delete columns leave the code (#1514)
+
+Nothing deletes an order: it is a tax record. The two soft-delete columns were always `False` and empty, and every query on orders still asked for them.
+
+- `Order` and its manager no longer use the soft delete, and the conditions on orders, order lines, receipts and credits go.
+- Deleting an order, one or many, is refused with the reason. The demo tools have the one way that removes orders: any order of a demo store, and in every other store only orders carrying their own marker. `seed_all --reset` and `--reset-apps` refuse a store with other orders before deleting anything.
+- The migration stops if a store has a soft-deleted order (none has: counted on 28 December), gives `is_deleted` a database default for the new code beside the old one, and takes both columns out of Django's state. It also removes the permission `order.delete_order`, which nothing asks, from the stores (the public schema keeps its row; the migration's docstring says why).
+
+Release N of two (`docs/migrations.md`): the columns are dropped in a pull request of its own once this one runs in production.
+
+Refs #1494
+
+What's new: none
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai -->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+* **New Features**
+  * Demo-order cleanup now removes only eligible orders; cleanup and reset operations stop before making changes if a store contains orders that must be kept.
+* **Bug Fixes**
+  * Orders are retained when personal data is erased and can no longer be deleted through standard order deletion actions.
+  * Reporting now includes associated records regardless of an order’s former soft-deletion status.
+* **Documentation**
+  * Updated guidance to clarify order retention, deletion restrictions, and demo-data cleanup behavior.
+
+<!-- end of auto-generated comment: release notes by coderabbit.ai --> ([`c0650a3`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c0650a3d7319f80edcdaf728221ca47decfe5360))
+
+## v3.385.0 (2026-12-28)
+
+### Bug fixes
+
+* fix(shipping): an old BOX NOW scan no longer undoes a delivery, and an order follows the parcel with its number (#1511)
+
+Three small gaps found in the review of #1500; nobody has met them.
+
+- **A delivery is not undone by an old scan.** A BOX NOW depot scan from before the delivery, arriving after staff changed the order's parcel number away and back, made the order Returned. The shipment's own state is asked first now.
+- **Nor is a return undone by an old delivery.** By the same rule, a parcel that is going back or back keeps the order Returned when its `delivered` is heard of late; the cash the locker took is booked and owed back. A parcel that is late, missing, lost or canceled still takes an older report.
+- **The parcel an order follows is the one with its number.** A canceled voucher with another number counted as it. The rule asks for the matching number itself (the parts of an ACS voucher included) in place of "no other live parcel".
+- `docs/order/shipping.md` names what `move_order` takes.
+
+Closes #1509
+
+What's new: none ([`ed10906`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ed10906b5b1ec84c2bba92572ddadca967b431a2))
+
+### Features
+
+* feat(order): staff record the cash that another courier company collected on delivery (#1510)
+
+Closes #1489
+
+Staff can send an order with a courier company the platform does not talk to, or with the store's own driver. When it was paid on delivery, the store got the money and had no place to say so: the order stayed Delivered with its payment Pending, gave no points and could not be refunded.
+
+**"Confirm payment received" now takes such an order too.** It asks for the amount (exactly what the order costs), the courier company, the reference of its payout and an optional note, and keeps who confirmed it.
+
+- **One door.** `OfflineSettlementService.why_not_confirmed` is the one rule for the button, its dialog and the write under the order's lock. A bank transfer works as before.
+- **When.** Only a DELIVERED or COMPLETED order whose payment is PENDING, and never while it follows an ACS or BOX NOW parcel that is paid on delivery: that courier reports the cash itself. When the order follows another number, the dialog names our parcel that may still report; its cash is then the overcharge alert, as today.
+- **The key is the order.** Another order's cash never refuses this one's: two orders in one parcel, two companies with one number and a number corrected since are all recorded. When another order has cash of the same company and number, the dialog names it before staff confirm. The company, the parcel's number, the payout's reference and who confirmed are in the order's history. What our own couriers report keeps its rule: one parcel's cash pays one order.
+- **Staff read why it is refused**, also when a courier reported the cash while the page was open. An order that is paid already says that a second company's cash is to be given back to the customer.
+- **Shared, not copied.** The `COD_COLLECTION` row goes through `settle_cod_payment`; `order_paid` and the step to Completed are now `follow_collection`, which `record_collected_cash` calls too. The provider is `other_courier`, no carrier's code.
+- **The order's page** shows the button as the next step. "Completed" stays beside it.
+- **An order staff completed unpaid** stays Completed. Completing never asked for the payment, so its points, referral reward and email came then and are not repeated; `order_paid` and one agents' event follow the cash.
+- **One list of cash the store has not got**, for every courier (`orders_without_their_cash`): a dashboard line and an order list filter. It replaces ACS's own line and the filter on the ACS shipments. ACS's rule and its nightly email are unchanged. The days count from the delivery, so completing an order does not take it off the list. Above the filtered list stands what to do for ACS, BOX NOW and any other company. The count is a union of the two rules: 12 ms instead of 404 with 100,000 orders and 100,000 parcels.
+
+The table of cases is `docs/order/other-couriers-cash.md`; the tests name its rows.
+
+Also here: the `parcel_of` test fixture built ACS cash parcels with a prepaid charge type, and three pickup point refusals moved from `shipping/interfaces.py` (over 1,000 lines with this change) to `shipping/exceptions.py`; the dialog has a module of its own for the same reason.
+
+No migration, and `schema.yml` is unchanged.
+
+## Checks
+- `ruff`, `ty`, `lint-imports`, `makemigrations --check`, the What's New check.
+- The suites of the touched areas and the guard tests in `tests/unit`. Twenty guarded lines were broken one at a time, and a test failed each time.
+- `tests/integration/admin/test_both_themes.py` and `tests_mt/test_00_smoke.py`.
+
+What's new: whats-new/cash-another-courier-collected.yaml
+
+The docs site's guide: vasilistotskas/grooveshop-docs#365.
+
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai -->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+* **New Features**
+  * Staff can record cash-on-delivery payments collected by another courier or the seller’s own driver, including for delivered or completed orders.
+  * Added a “Cash on delivery not received” dashboard alert and order filter to help identify outstanding payments across couriers.
+  * Payment confirmation now provides guidance on eligibility, required details, and potential duplicate parcel records.
+* **Documentation**
+  * Updated guidance for recording courier-collected cash, payment confirmation, and outstanding cash-on-delivery payments.
+  * Clarified pickup-point error documentation.
+
+<!-- end of auto-generated comment: release notes by coderabbit.ai --> ([`eb59eb3`](https://github.com/vasilistotskas/grooveshop-django-api/commit/eb59eb3d3d6142800e532a7776dbd3109e8e76d2))
+
+## v3.384.2 (2026-12-28)
+
+### Bug fixes
+
+* fix(order): a receipt is canceled only after its credit, and staff can issue another in its place (#1512)
+
+Closes #1507
+Closes #1508
+
+**Who it affects.** Staff of a store that issues its receipts through the platform.
+
+- A receipt could be canceled in myDATA as "issued in error" while the credit of a refund stayed registered. The books then showed a credit for a sale that was no longer in them.
+- After a cancel, "Issue receipt (myDATA)" said "Scheduled the receipt", and none followed.
+
+## What changes
+
+**Canceling (#1507)**
+- Refused while a credit **or** a return receipt of the receipt is in force: registered, or sent and not known. One rule for both, `open_cancel.in_force_of`. The button says which to cancel first, and so does the order's history when the task meets it.
+- What AADE never had (never sent, or refused) does not block, and is withdrawn with the receipt.
+- A cancel, and the send of a credit or a return receipt, each judge and write in one transaction under the order's row. Nothing is sent to AADE while it is locked.
+- After a cancel the history says what is left: another receipt, for what the store keeps, or none, and why.
+
+**Another receipt (#1508)**
+- Only the button replaces a receipt canceled in myDATA. Shipping, a voucher, a payment and the sweeps never do. This replaces the special case for a sale that was put back.
+- The new one is dated today, net of what was paid back, and declares no movement once the parcel left.
+- Refused, with the reason: refunded in full, canceled, closed unpaid, or a credit of the canceled receipt still in force (the new receipt already leaves the refund out).
+- The button never says "Scheduled" unless a receipt is on its way. An order that has its receipt is told which one.
+- With an undecided refund, the canceled receipt is set aside, so "issued by itself once it is" is now true.
+
+**Found on the way, fixed here:** two tasks that issued one receipt at the same moment both rendered it, and one could clear the PDF that the other's email was about to send.
+
+**An act that waited (from the review).** A cancel carried the order and canceled the receipt in force when it ran, so a retry could cancel the one issued since. It now carries the receipt's id, and the dialog names the receipt and refuses when another is in force. Every other act that goes by the order was checked: the table "Which receipt an act is about" in `docs/order/fiscal-receipt-canceled.md`.
+
+**At the deploy.** A cancel queued by the release before names an order, not a receipt. The new worker refuses it (`TypeError`, stored as a failed task), and nothing is sent. If its first try had already reached AADE, the sweep asks what became of it; otherwise the receipt stands and staff press again. The other way round, a new cancel that an old worker takes is refused the same way.
+
+## The law
+
+A document may be canceled only if it was never used; a used one is credited (AADE handbook 2025, question 24). A refund does not forbid the cancel by itself. A customer who has the receipt or the credit does, and the refusal says so. The platform still does not enforce "never used". Quotes, links and what is our own reading: `docs/order/fiscal-receipt-canceled.md`.
+
+## Checks
+
+- The tests are the two tables of that page. Each of 16 guarded lines was reverted in turn, and its tests failed. A few rows pin behaviour that stays as it was.
+- On two real connections: the credit against the cancel, both ways round; two staff who press at once; two tasks that issue at once.
+- Local: the myDATA, receipt, return receipt and kept goods suites, the guard tests, `ruff`, `ty`, `lint-imports`, `makemigrations --check`. `schema.yml` is unchanged.
+- The migration changes a help text only.
+
+Guide: vasilistotskas/grooveshop-docs#366
+
+What's new: whats-new/another-receipt-after-a-canceled-one.yaml ([`e950fec`](https://github.com/vasilistotskas/grooveshop-django-api/commit/e950fece78a9fd70c57386ee21d6909a5a35fa9b))
+
+## v3.384.1 (2026-12-28)
+
+### Bug fixes
+
+* fix(shipping): a parcel that may still be delivered no longer returns its order (#1500)
+
+Closes #1482
+
+BOX NOW's `expired`, `missing` and `lost` returned the order at once and closed its cash on delivery payment, while the customer could still collect the parcel or BOX NOW was still looking for it. No later report takes an order out of RETURNED, so one that was then delivered and paid stayed returned.
+
+**Depends on #1492**: the repair takes its step, "The customer kept the goods". Base: `feat/customer-kept-the-goods`, to be retargeted to `main`.
+
+What is this pull request's own: `git diff` of `shipping_boxnow/services/outcomes.py`, `shipping/enum/parcel_outcome.py`, `shipping/parcel_reports.py`, `repair_early_returns.py`, the follow-up rule, the email's text.
+
+## Which reports end a parcel's way
+
+| Report | Outcome | Ends its way | Order | Customer reads |
+|---|---|---|---|---|
+| BOX NOW `delivered`; ACS `delivery_flag` 1 without `returned_flag` | `DELIVERED` | yes | DELIVERED, COMPLETED once paid | the "delivered" email |
+| BOX NOW `returned`; ACS status 7 | `RETURNED` | yes | RETURNED, an unpaid payment CANCELED | "Your parcel was not delivered, so it goes back to the store", once |
+| BOX NOW `accepted-for-return`, a depot scan after `expired`, any scan after either; ACS status 6 | `COMING_BACK` | yes | as above | the same email, once |
+| BOX NOW `expired` | `UNCOLLECTED` | **no** | as it was | nothing from the store: BOX NOW reminds them |
+| BOX NOW `missing`, `lost` | `LOOKED_FOR` | **no** | as it was | nothing |
+| any scan after `missing` or `lost` | none: found | no | goes on | as of any parcel |
+
+The couriers' own words for each are in `docs/order/replaced-parcel.md` (BOX NOW's tracking guide v1.4.6, its API Manual v7.2 and its terms: after the time at the locker the parcel stays 24 hours more, then goes to BOX NOW and back; ACS's REST manual of April 2026).
+
+- While a parcel is late, staff get a note once, the order is in the follow-up list, and BOX NOW's poll goes on asking for 60 days.
+- The customer of a returned order reads what the courier says of the parcel that the order follows: it goes back to the store, it was not collected in time, or it cannot be found. Any other returned order keeps the status's own text, and so does one that was delivered once: that return is the customer's own. It used to be "Your return has been received" for all of them.
+- A parcel first heard of when its time is over makes the order SHIPPED without the "has been sent" email.
+- `NOT_BACK` is gone: it held four different things.
+- With two parcels on one order, the follow-up list and the note are about the one the order follows (`followed_parcel_outcome_q`), the myDATA return receipt about the order's own (`ShippingService.parcel_outcome`, #1481).
+
+## The repair
+
+`manage.py repair_early_returns` finds the orders returned by such a report whose parcel was then delivered. It books the cash the courier collected, unless the ledger has it, and takes `customer_kept_the_goods`: the receipt, the turnover, the payment, the status and the stock are what that step makes them, and a closed month stays as it is.
+
+The dry run books the cash too, judges by the same code, says what the step does to each order (cash, payment, order, document, turnover, stock, points, emails) and takes the booking back. It leaves alone, and lists with the reason: an order with units that staff put back into stock and no refund names (the courier's record proves the delivery, not that the goods stayed; while the cash is not on the ledger the order's page offers nothing yet, and the line says to book it first), one that was paid before it was returned (nothing of its sale was taken back; the line names the units restocked and the money given back since, and asks for the goods or the payment of a customer who has both), one the step refuses, one that follows another parcel, and one whose cash is on another order's ledger. Nothing of these changes. The demo store's invented parcels are left out.
+
+The customer was told that the order was returned, and the repair sends nothing that says otherwise. The dry run and the order's note give the day, so that the store can write to them. The log of the emails says it: one that was skipped, failed or bounced told nobody.
+
+**Run it before `book_collected_cash`**, which would book the same cash as owed back and ask staff to refund it.
+
+## Checks
+
+- `test_late_parcel.py` and `test_repair_early_returns.py`; each guarded line was undone once (18 of the rule, 29 of the command), and a test failed each time.
+- No migration of its own; `schema.yml` is unchanged.
+
+What's new: whats-new/late-parcels-may-still-arrive.yaml
+
+The docs site's guide: vasilistotskas/grooveshop-docs#364.
+
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai -->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+* **New Features**
+  * Orders with late, uncollected, or unlocated parcels can be flagged for follow-up while the parcel may still arrive.
+  * Customers receive clearer status emails explaining when a parcel is returning, was not collected, could not be located, or was not delivered.
+  * Staff can review and correct orders returned before their parcels were delivered.
+* **Bug Fixes**
+  * BOX NOW parcel states now distinguish parcels still in transit or potentially deliverable from those confirmed to be returning, improving order statuses and return-receipt timing.
+  * Tracking continues for eligible uncollected, missing, and lost parcels.
+
+<!-- end of auto-generated comment: release notes by coderabbit.ai --> ([`825abdf`](https://github.com/vasilistotskas/grooveshop-django-api/commit/825abdf0c8edf3c453342fd26fc3527194107009))
+
+## v3.384.0 (2026-12-27)
+
+### Features
+
+* feat(order): the customer kept the goods of an order that closed unpaid (#1492)
+
+Closes #1488
+
+What's new: whats-new/customer-kept-the-goods.yaml
+
+An order paid on delivery can close unpaid although its customer has the goods and paid for them. The courier's cash comes days later. Since #1481 it is booked and staff are told; if the customer kept the goods, the store had no receipt for the sale and nothing put it back.
+
+Builds on #1481, which is in `main`.
+
+## The step
+
+"The customer kept the goods" on the order's page (`order.lifecycle.kept_goods`), offered while the order holds cash that a courier collected. One transaction under the order's lock: the receipt, the turnover, the payment, the status and the stock agree, or nothing changed. The window says how much the store holds, which receipt the sale gets and what the customer already has back, and it acts only on what it showed.
+
+Restocked units that a refund by lines paid for stay on the shelf: they came back. Of any other restocked unit only a person knows, whether an amount went back or nothing yet, so the window asks per product, and a caller that gives no answer is refused. What a cancel had put back is taken off again, of a canceled order only.
+
+The table of cases was written first, with the law's words: `docs/order/kept-goods.md`. Each row is a test that names it, and both couriers are run from the voucher to a refund on the new receipt.
+
+## The documents
+
+- The first receipt was credited by the close, or canceled in myDATA: it stays as AADE holds it, and the sale gets a new receipt (11.1), for what the store keeps.
+- Its credit was never issued, or was canceled in myDATA as never used: the first receipt stands, and nothing new is issued.
+- Never two in force. The step is refused while a document of the order is being sent or canceled in myDATA, and while AADE has not answered whether it holds the close's credit or whether it made a cancel. Afterwards that credit cannot be canceled any more. The acts exclude each other through one claim (`order.accounting.cancel_claim`).
+- A cancel without an answer is kept on the document (`mydata_cancel_unanswered_at`), written before the call. An answer or a lookup decides it, and the five-minute sweep asks by itself (`order.tasks.decide_unanswered_cancel`). AADE does not repeat a cancel: it refuses the second with error 251 (REST API v2.0.2, §4.2.5 and §7, quoted in `docs/order/fiscal-mydata.md`).
+- **Nothing acts on a document while a cancel of it is open**: it is to be canceled, or it is not known what became of one that was sent. One question (`open_cancel.why_wait`) goes before every place that credits, sends, closes, emails, hands over or replaces one: a refund's credit, the credit's and the return receipt's send, the close of the movement, both emails, the customer's download, the step. `docs/order/fiscal-mydata.md` lists the places, those that do not ask with the reason, and `test_open_cancel_places.py` walks the list: a new place that is not on it fails. When the document stands, what waited goes on by itself.
+- What became of a cancel is one of three values, `Canceled`, `NotCanceled` and `CancelNotKnown`, and each caller matches all three. "Not known yet" never counts as "it stands": the settlement by itself leaves the receipt as it is, credits nothing, emails nothing and asks again.
+- After `MYDATA_CANCEL_ASK_HOURS` (24) the asking ends. Error 251 is AADE's word that the document is canceled, so it is recorded so, without a mark when AADE does not list one. A document that AADE does not show at all, or refuses the store's credentials for, is left to staff, the receipt of a canceled order as well: one note that says what to press, one ERROR line, and no more sweeps (`cancel_held_for_staff_at`). Staff press the cancel again, or say that it stands with "Issue credit documents (myDATA)".
+- A close's credit that AADE never had (refused, or never sent) is withdrawn, and the first receipt stands. This needs no myDATA, so a store that switched it off has a way out.
+- A store that issues by hand is told to press "Issue receipt (myDATA)". Until it does, the order is in the "Refund books" filter and counted on the dashboard.
+- The new receipt declares no movement. The goods moved once, under the first one, and Α.1123/2024 names a document of value issued at another time «ήτοι χωρίς ένδειξη διακίνησης αποθεμάτων».
+- It is dated the day of the step. Where the credit is in another VAT period, the order's note names it and says that the return of that period is amended (our reading, said as such in the document).
+
+## More than one receipt for an order
+
+`Invoice.order` is a foreign key now, with one receipt in force per order (`superseded_at`, a unique constraint). `Order.invoice` answers with that one, so every reader keeps its meaning; the ones that query the table ask for it by name. A settlement credit is one per receipt instead of one per order.
+
+Five migrations (0147 to 0151): nullable columns, the two new constraints (built concurrently), only then the old ones go, and a partial index on each kind of document for the sweep. `classify`, the judge of `migration_preflight`, finds nothing against them. No data moves.
+
+## The turnover
+
+A past month never moves: the close stays where it was, and `Order.sale_restored_at` brings the sale in again, less what had gone back until then. An order canceled before it was marked as shipped counts from the step. "Receipts and months" compares the new receipt with that moment, keeps every list of a past month as it was, and names a sale put back whose receipt is of another month or missing.
+
+`schema.yml` is unchanged. Each rule was undone in turn and a test failed: 30 of the step itself, 41 of the first review's corrections, 19 of the second's, 13 of the third's and 22 of the fourth's.
+
+Also here, from the look at #1481: an ACS payout whose cash the ledger holds for another order reaches "matches no shipment" from `book_collected_cash` too, and row 21 says who sees BOX NOW's case.
+
+The docs site's guide: vasilistotskas/grooveshop-docs#358.
+
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai -->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+* **New Features**
+  * Staff can restore a sale when an order was closed unpaid but the customer kept the goods and payment arrived later. The action updates the order and payment status, and records the sale with a receipt.
+  * Added dashboard visibility for restored sales that still need a receipt.
+  * Improved handling of unanswered receipt cancellations, including retrying checks and holding cases for staff review.
+
+* **Improvements**
+  * Turnover, profit, and reconciliation reports now account for restored sales and related returns.
+  * Updated order, receipt, and cancellation guidance.
+
+<!-- end of auto-generated comment: release notes by coderabbit.ai --> ([`25c9f45`](https://github.com/vasilistotskas/grooveshop-django-api/commit/25c9f457f44c2511180a3b9e64095c9edeb91727))
+
+## v3.383.1 (2026-12-27)
+
+### Bug fixes
+
+* fix(core): new rows keep the place they are given, test-mode payments raise no alarm, and a refused card is told on its order (#1506)
+
+Four small finds. None depends on another.
+
+- **A place typed for a new row counts** (#1505). Staff who gave a new tag, photo, payment method or attribute a place found it last in the list; the same for a new row put between two old ones in a section. A new row without a place goes last, as before.
+- **A refused card is no error of ours, and ends no payment** (#1501). Stripe reports a refused card and a 3D Secure prompt inside its page before the order knows its payment, so each wrote "Order not found" as an ERROR, and an alert fired for it. The order is now found by the binding the event carries. Its history gets one line per event that staff read: which attempt was refused, with Stripe's code for the reason and nothing about the card, or that a prompt was shown. Nothing else of the order changes, since the next card may still pay: no payment status, no time the sweep counts from, no message. So the page after the payment keeps asking, the stock is not held longer, and the late failure of an old session leaves a submitted bank debit alone. Only the payment the order itself holds changes its payment status, in the same cases as before. New for it: a refusal that changes no status, and a prompt in any status, now leave a line too. Staff read each line in their own language. An event about a gift card purchase finds it in any status. An event that names nothing of the store stays an ERROR. In test mode, the refusal of another store's event is written as INFO: stores that share a sandbox receive each other's events. In live mode it stays an ERROR.
+- **ACS away for half an hour costs nothing** (#1499). The nightly list of its shops is asked again after 6, 12 and 24 minutes, where the three retries came within seconds and the store waited for the next night. ACS's connection failed at 03:07 on each of the last four Sundays.
+- **The step that dated the first offers leaves the deploy** (#1474). Production has served the rows it wrote since v3.379.2, and the deploy of v3.382.0 logged "nothing to start".
+
+Closes #1505
+Closes #1501
+Closes #1499
+Closes #1474
+
+What's new: whats-new/new-row-keeps-its-place.yaml
+
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai -->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+* **New Features**
+  * New rows now retain an explicitly assigned position; rows with a blank position are added to the end.
+* **Bug Fixes**
+  * Stripe payment events can match orders using payment-intent details or valid order-binding metadata, improving handling when the payment ID hasn’t yet been saved.
+  * ACS station sync retries temporary failures at fixed intervals.
+  * Test-mode Stripe metadata mismatches are logged at a lower severity; live-mode and unknown-mode mismatches continue to be rejected.
+* **Documentation**
+  * Updated guidance for row ordering, payment-event handling, and ACS retries.
+  * Revised release-step documentation to reflect the current process.
+
+<!-- end of auto-generated comment: release notes by coderabbit.ai --> ([`6b4428d`](https://github.com/vasilistotskas/grooveshop-django-api/commit/6b4428dab0e5e557f10c4906ce48786b608dba9f))
+
+## v3.383.0 (2026-12-27)
+
+### Features
+
+* feat(promotion): the price and the earlier price on an offer's row (#1469)
+
+Refs #1366: the Django half of its second part. The storefront's half shows the fields and closes it.
+
+What's new: none
+
+## Why
+
+An offer on the product's page ("20% off with SUMMER", "5.00 off") is a price reduction of that product, and article 6a of Directive 98/6/EC asks for the lowest price of the 30 days before it beside the price. The row said only the percentage, so where the product had been cheaper in those days it announced more than the rule allows.
+
+## What
+
+On each row of `GET /promotion/product/{id}`:
+
+- `standing`: what the row is, by what the cart of one piece gets at the checkout. `PRICE`, it gets the offer. `OUTDONE`, another offer gives as much or more, or the two do not combine. `UNAVAILABLE`, the product cannot be bought now. `TERMS`, the offer asks for more, takes nothing off one piece (a free product), or is no price of a product. The answer comes from the checkout's own candidates and code identity (`PromotionEngine.single_unit_carts`).
+- `validUntil`: until when a copy of the row may be shown, the first end among the promotions it rests on: the offer's own, and those its cart gets. One of them can be in the page's price and have no row, so `endsAt` does not say it.
+- `price`: one piece with this offer. Null unless `PRICE`.
+- `priorPrice`: the lowest price everybody could pay in the 30 days on sale before the reduction began. Null when no reduction may be announced: the row then says the price alone.
+- `announcedDiscountPercent`: whole percent between them, rounded down.
+- `pricePerUnit`: both for one kilogram, litre and so on.
+
+`usageLimitPerCustomer` is on every public offer, as a term the row says: the answer is the same for everybody, so it cannot know who has used theirs. The total limit stays private.
+
+## When a reduction is announced
+
+**Only for the offer that gives the lowest price everybody can pay now, and only as the two price records prove it.** That price is one line through time, already recorded as it happens (`ProductPriceSpell`, `ProductOfferSpell`), and the page's own rule is asked of it, in one pass. An offer's own course (since when one piece earned it, at what price, beside which others) is in no record, and working it out again was wrong in several cases.
+
+The 30 days end where the offer is known not to have run yet: `began_after`, the last run over every product that compared all offers with the kept periods and did not find it. A lost note only makes that time longer, which can only lower the earlier price. Without such a moment nothing is announced.
+
+**What a shopper does not see by it:** an offer that is not the cheapest one shows its price without a percentage, also after a better one beside it has ended. So does an offer that ran before `began_after` was kept, until it begins anew.
+
+The request works out in memory what a run would record now and writes nothing. It locks nothing, so it reads what was offered first, then both price records in one statement: a run that commits in between then hides no price. A test ends a run after each of the four tables is read, for the row and for the preview. The preview of a catalogue file reads in the same order. At most 8 rows are returned, and only those are priced.
+
+**Every case with its answer** is a table in `docs/offered-prices.md`, "The offer's row on the product's page": 59 cases, each a test that reads its amounts from the page and asks the API.
+
+## Migrations
+
+`promotion` 0013 and `product` 0102 each add one nullable column, `began_after`. Nothing is filled in: a start that was not observed is not known.
+
+## Purges
+
+A category that moves takes its products under another offer, so the `categories` surface now purges the storefront's `ProductPromotionList` and, for the same reason, the shipping price of a product (Django's and the storefront's).
+
+## Release order
+
+Fields are only added: Django goes first, the storefront follows.
+
+## Wholesale customers
+
+The route is public and the storefront caches it for everybody, so the fields are the consumer's, whom article 6a protects. The storefront hides them for a shopper it has a wholesale price of that product for.
+
+## What a lost note can still do
+
+Four rare cases where a note is lost with its process can leave an earlier price too high. They are listed in the same document under "What it misses".
+
+## Checks
+
+- `ruff`, `ty`, `lint-imports` (17 contracts), `makemigrations --check`: clean; `schema.yml` and the catalogues regenerated.
+- About 1,140 tests passed on this change: offers, periods, first rows, both case tables, the evaluator, price records, the migrations, the multi-tenant file (5) and the guards of documents, texts and labels. 992 of the files this round touches or reads (rows, offered prices, periods, public offers, shipping price, purges, guards), and 1,318 again with #1486, #1502 and #1503 merged in (guards, both case tables, periods, price records, the migrations, the multi-tenant file). CI runs the rest.
+- 22 lines broken one at a time: a test fails for 21. The other is equivalent on a cart of one piece. The run that ends between two reads is a test of the request and of the preview.
+- 95 random histories against an independent oracle, every note made: 149 announcements, all exact. 95 more with lost notes: one too high, one of the four cases above.
+- One request makes 14 queries, however many offers there are. With 4.2 million page prices and 2.4 million offered ones, both records of a product are read in 0.07 ms and of 500 products in 1.2 ms, each by its index on the product.
+- 2,000 records are evaluated in 1.7 ms, and the time grows with their number.
+
+Docs: vasilistotskas/grooveshop-docs#361. ([`90e4f3c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/90e4f3cfbb5ee118e2933e63b4ef23705930d964))
+
+## v3.382.0 (2026-12-27)
+
+### Features
+
+* feat(builder): a retired block comes back from no stored version (#1486)
+
+Django's half of vasilistotskas/grooveshop-storefront-ui-node-nuxt#600. The storefront's half (vasilistotskas/grooveshop-storefront-ui-node-nuxt#983) drops four blocks and two page types of one store's design.
+
+**Order: merge vasilistotskas/grooveshop-storefront-ui-node-nuxt#983 without promoting it, then this, released and live, then promote that storefront.** Its text has every step, with the check right before the last one that nothing holds a retired block any more.
+
+Closes vasilistotskas/grooveshop-storefront-ui-node-nuxt#600
+
+## What it does
+- **`what-is-microlearning` and `why-microlearning` become the store's own pages.** A migration moves their key from `template:` to `page:` wherever it is stored: the document, every release (so a rollback finds the page), publishes that wait, share links, the reference index, and answers to a form on the page. It holds the store's release sequence meanwhile, so no publish carries the old key over. No store has a page of that name; were there one, the run would stop and move nothing. The page texts follow with the rebuild after the release.
+- **A block the storefront no longer has comes back from no stored version.** History keeps every version for ever, so the old ones still hold the retired blocks, and one of them would draw an empty page. Restoring it, releasing it alone, rolling back to it and a publish that waits with it are refused with `unknown_block_type`. It is judged as a missing working part is: suspected by the pinned block list, decided by the storefront that serves.
+- **The stored upgrade is not stopped by such a version.** `persist_block_upgrades` leaves one that also holds an outdated block, and that no release and no waiting publish holds, as it is, and says so. A single one would have stopped the store's upgrades for good.
+- **The block lists** are the storefront's, without the four blocks and the two page types, which IndexNow no longer names either.
+
+## Why Django is live first
+A save is checked against the block list of the storefront that serves. Tried in all four combinations, with a save and a publish of one of the pages:
+
+| Storefront that serves | Documents renamed | A save and a publish |
+|---|---|---|
+| The one before | Yes (this is live first) | Pass |
+| The one before | No (today) | Pass |
+| The storefront's half | Yes | Pass |
+| The storefront's half | No (that storefront first) | **Refused**, `unknown_template` |
+
+So with this first there is no moment in which the pages cannot be edited. Visitors see both in every case. The contract gate passes in either order: a shorter block list is one the live Django reads, and the API does not change.
+
+## Going back
+- **Django alone, before the new storefront is live:** back to the release before this one. The migration is not reversed and need not be: the two pages are valid under their new key in that release too, and visitors are served by name.
+- **After it is live:** the storefront goes back first, then Django if it must.
+- **A whole rollback is refused when a version it would bring back holds a retired block**, because that page would be served empty. An older release without one is brought back as ever. Only the API offers a rollback; the editor has none. The way that is left is each document's own version, one at a time (`publish_version`), where it holds only blocks the storefront has.
+
+## After the storefront is live
+Nobody publishes while it rolls out, and a minute after it is on every pod the check that nothing holds a retired block runs once more: until then the older storefront still offers the blocks, and a Django process keeps its answer for 60 seconds. `docs/builder/publishing.md` has the order in which a block is retired.
+
+## Checks
+- On this head: the migration, the retired blocks and the kept blocks, 26 passed; the builder's integration tests, 840 passed; the guards at the top of `tests/unit` and the builder's unit tests pass. One search test needs a Meilisearch key and did not run here.
+- Before that merge, also the admin's tests and the forms'. Each new rule taken out fails its own tests.
+- `ruff`, `ty`, `lint-imports` and `makemigrations --check` pass, and the schema is unchanged.
+
+What's new: none
+
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai -->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+* **Bug Fixes**
+  * Publishing, restoring, rolling back, and scheduled publishing now refuse stored pages that use blocks no longer supported by the storefront. Refusals identify affected pages, and saved versions with retired blocks remain unchanged during block upgrades.
+
+* **Changes**
+  * The two microlearning template pages are now store pages. Their former templates and related storefront blocks are no longer available.
+  * Updated guidance on page trails and on rollback refusals for unsupported blocks.
+
+<!-- end of auto-generated comment: release notes by coderabbit.ai --> ([`98dbcc0`](https://github.com/vasilistotskas/grooveshop-django-api/commit/98dbcc04250fdcb07bf6efb5ee8ff10e39451f72))
+
+## v3.381.5 (2026-12-27)
+
+### Bug fixes
+
+* fix(category): a deletion touches its own row, and a list keeps its order with gaps (#1502)
+
+Closes #1419.
+
+What's new: whats-new/deleting-what-is-already-gone.yaml
+
+Deleting a category whose parent somebody had just deleted answered with a server error. So did a photo, a tag or an attribute's value whose page was open while it went, and two such deletions at once could deadlock or leave two rows in one place.
+
+## The decision
+The places of a list were kept at 0, 1, 2 without a gap. That cost a rewrite of the siblings at every deletion, and with it locks, their order across models, and a repair for every move. **Now only the order of the places means anything**: every list goes by `sort_order`, then by primary key.
+
+What it costs: a gap in the numbers after a deletion, and two rows added in the same moment may share a place, which the key settles. Nobody sees either.
+
+This replaces #1478, which kept the numbers dense and locked for it.
+
+## What
+- **A deletion touches its own row.** A new row, and one given to another parent, goes last in its list: one query, no lock. Only a new row that brings its own key can bring its place, as a seeded country does. A country or region added by hand gets a place too (it got none).
+- **One order everywhere**: models, admin lists, API, shipping. A test reads every `order_by` and `ordering` of the source, another compares the model, the admin's list and the API over 14 models with dense places, gaps and ties.
+- **One way to move**, `SortableModel.put_in_order`: the drag in the admin's lists, the blog's `reorder`, the pictures of an import. It writes only the rows that move, gaps or not. A drag on the second page or in a filtered list no longer mixes its rows into the first ones. `move_up`, `move_down` and `bulk_update_sort_order` had no caller and are gone.
+- **The tree keeps its one lock** (`TreeModel`: both kinds of category, and blog comments). MPTT writes the numbers of other nodes when one comes, goes or moves, and only those writes take it, before any row. A page of the admin takes the trees of its sections too: a post's page approves and deletes comments, and could deadlock with a reader's reply. MPTT sorts by the place and then the key as well, so the API's list, which goes by the tree, and the parent's detail and the admin, which go by the places, say one order. "Delete selected" leaves the tree right as well.
+- **Already deleted**: the API answers 404, the admin says so and records no second deletion, on the platform's site too.
+- **No place shown as a rank**: the "Sort Order" columns of the payment methods and the regions are gone, and the box on the blog category's page. A photo's `positionInGallery` counts its real position, and the score of a curated recommendation no longer drops with a gap.
+- A region has its place within its country; a blog category no longer renumbers what is below its siblings. The list of loyalty tiers goes by level, so its drag handle did nothing and is gone.
+
+Seven migrations change `Meta.ordering` only: no SQL.
+
+**Stored data needs no repair.** It was counted in production and staging: no two roots with one `tree_id`, no child outside its parent, no two categories of a list in one place.
+
+## To know before the release
+Where two rows share a place today, the API showed the newest first and now shows the oldest first, as the admin's list and the checkout quote do. A store with such a tie sees those two change places in the API's list.
+
+## Checks
+- Two connections, for the tree: deletions of a node and its parent, grandparent, sibling and itself, a new and a moved node beside a deletion, the undo of an import. Each waits without holding a row the other wants.
+- A post's page beside a reply, and two moves of one list, for the lock of the rows and for the tree's.
+- Each of the ten guards of this round was taken out by itself, and its own test failed.
+- Every admin that deletes in its own way is walked, on both sites: none reports a row that was gone as deleted.
+- `ruff`, `ty`, `lint-imports`, `makemigrations --check` and the What's New check are clean; `schema.yml` moves in two descriptions.
+- 2,866 tests of the files this round touches passed; 9,658 in a wider run before it. The browser tests of the admin's colours and the full suite were left to CI.
+
+Docs: vasilistotskas/grooveshop-docs#363, to be merged once this is live. ([`ee6a1f1`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ee6a1f15707002ac1f10c6d5d3ec6e8466bfd1c7))
+
+## v3.381.4 (2026-12-27)
+
+### Bug fixes
+
+* fix(cart): order again judges a product by the cart's own rule (#1503)
+
+"Order again" judges each product as the cart does.
+
+It had a rule of its own (`product.active`, `product.stock`), so:
+- a product the store deleted went into the cart with a success message, and the cart then said it is no longer sold;
+- the last units held by the customer's own unpaid order were "out of stock", although the cart could have them;
+- units another shopper's checkout holds were added as if they were free.
+
+`OrderReorder.reorder_to_cart` now asks `Product.is_purchasable` and `StockReservations.units_for_cart`, once for the whole order, for the merged total of each line. The answer keeps its shape and its reasons (`inactive`, `out_of_stock`, `partial`). Add to cart and the merge of a guest's cart already ask the same functions.
+
+**Tests.** The 16 rows of #1483's table that apply to "order again", a line already in the cart, one read of the units for a whole order, and no read of the unpaid orders while free stock is enough. With the old rule they fail.
+
+Closes #1491
+
+What's new: none ([`a190342`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a19034256dc0cb7af163b58ba918c1bba155c10d))
+
+### Documentation
+
+* docs(ops): run manage.py on the cluster in a pod of its own (#1504)
+
+Refs vasilistotskas/grooveshop-infrastructure#499
+
+The runbooks ran `manage.py` with `kubectl exec` inside a serving backend pod, where it shares the memory limit and can get the backend OOM-killed. They now use `scripts/manage-pod.py` of the infrastructure repository.
+
+**Merge after vasilistotskas/grooveshop-infrastructure#500**, which adds that script.
+
+What's new: none
+
+Checks: `tests/unit/test_doc_references.py` passes (13). ([`a6971ce`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a6971ce6da3fe2363bdf53730b7f5ba45359c547))
+
+## v3.381.3 (2026-12-27)
+
+### Bug fixes
+
+* fix(shipping): a replaced parcel no longer moves its order, and its collected cash is booked (#1481)
+
+Closes #1479
+
+What's new: whats-new/order-follows-its-parcel.yaml
+
+Staff can write another parcel's number (B) on an order whose voucher (A) its courier cancels no more. A went on moving the order: it came back, the order became RETURNED and its cash on delivery payment CANCELED, while B was on its way. Nothing takes an order back from RETURNED.
+
+## The rule
+
+`shipping/parcel_reports.py` is now the one path on which both couriers move an order (each had its own copy). A report moves the order only while the order follows that parcel (`shipping/followed_parcel.py`): its number is one of the shipment's, or it has none to follow. Otherwise it stays on the shipment, with a note on the order, once for each outcome, and the customer hears nothing of it.
+
+The table of cases was written first: `docs/order/replaced-parcel.md`. Each of its rows is a test that names it.
+
+- **A is followed to its end.** ACS's poll left finished orders alone, so A's end was never read once staff had pressed "Delivered". It now goes on asking about a parcel its order does not follow, until it ends or ACS has said nothing new for 60 days, neither an event nor a change of its summary. The tests go through the real batch of each courier.
+- **A's number written again** (row 20): its courier has nothing more to say, so its last report is applied then, by the same path. A small task does it after the save's commit.
+- **The myDATA return receipt** is about the movement of A's goods, so A's courier alone decides it. That the order was delivered or returned is said of B, also when B has a shipment of the store's other courier: the dashboard's list and the issuer go by the same rule.
+
+## What the first parcel's cash means
+
+The customer paid, whichever parcel the money came with.
+
+- **The order was waiting for it:** it is paid, with a ledger row under A's number, and the note says that B must collect nothing.
+- **The order had closed unpaid** (the customer gets A after all and refuses B; ACS pays A's cash out days later): until now this money was dropped in silence. It is booked and owed back, like a late online payment: the same staff email, and the same list, now called "Closed orders to refund". The close credited the whole receipt, so the refund owes no credit of its own, and neither does a gift card given back with it. Before, that refund was refused for lack of room on the receipt.
+- **Another parcel's cash had paid it:** a second ledger row, which raises the existing overcharge alert.
+- **BOX NOW's delivery is the proof of its cash**, so it counts also when staff had pressed "Delivered" first. Until now that order stayed unpaid.
+
+The booking, its note and its alert are one transaction: a collection is booked once, so what follows it could not be made up for.
+
+The question before "Returned" names the parcel its courier delivered, so that a sale the customer kept is not taken back. One delivered after staff were asked stops the change, and the email about late cash says not to refund it when the customer kept the goods.
+
+## Orders already in the older states
+
+**The cash from before the ledger.** Migration `0067` gave the orders a courier had collected cash for before the ledger existed their row under `order-<id>`. A collection is now known by its parcel's number, so the courier's proof of that same cash (ACS's payout of those days read again with `reconcile_acs_cod --days N`, or the command below) would have been booked as a second payment. Migration `0145_collections_named_by_their_parcel` gives each of those rows the number of its own courier's shipment, the key every later row has. No code has to know the old name.
+
+- Data only. The release that serves while it runs never looks a collection up for a paid order, and all of these are paid. Run again it finds nothing.
+- An order with a shipment of each courier takes the number of the courier the row names. With no such shipment, or no number on it, the row stays: no proof can come for it.
+- If the same cash is on the ledger twice already, the unique constraint stops the migration and nothing changes.
+- Refunds point at the row by its id and are not touched.
+
+**The cash that was dropped.** `manage.py book_collected_cash` lists the cash that a courier proved and no ledger holds, for both couriers, and books it with `--apply` by the same path. Each line has the amount and what booking it does: it pays the order, is owed back, or is a second payment.
+
+- It goes order by order. The parcels of an order, their numbers and their proof are read under its locks, so a voucher replaced meanwhile is judged as it is now.
+- The dry run judges all the cash of an order together, by the rule that books it, so its lines are the lines of `--apply`: of two couriers' cash on one waiting order, the first pays it and the second is a second payment.
+- An error leaves its order as it was, is reported at the end and keeps no other order or store from its turn. A parcel that is refused (below) keeps the cash of the order's other parcel from nothing: it is this order's all the same.
+- A parcel of the demo store is not listed, and a second run finds nothing.
+- The customer gets no email or notification about the order; one that it completes gives its loyalty points like any completed order, and a new tier is told to the customer.
+
+**A collection of another order.** The ledger holds a parcel's cash once, for one order. If a courier's proof names a number that is on another order's ledger, the order was marked paid without a row. Now it is refused for every path, also when the other row arrives between the look and the insert: nothing is marked paid, a note on the order names the other one, and an error is logged. ACS's payout waits among those that match no shipment, with their email. "Record COD received outside ACS" says so on the screen. The command fails the run and names it, in the dry run too.
+
+## With it, from the same review
+
+- **"Ship" window:** the number of a voucher past canceling cannot be left empty (nor on the order's form). An answer given while the voucher moved on changes nothing and says so.
+- **Orders list:** finds an order by its ACS voucher, also a replaced one.
+- One set of "not shipped yet" and "no report moves it" statuses, and one step from PENDING to PROCESSING, where each courier had its own.
+
+`manage.py reconcile_acs_order_status` lists the parcels an order no longer follows and leaves their orders alone; it now applies each change under the order's lock.
+
+One data migration (above), one nullable column (`AcsShipment.summary_changed_at`), and `schema.yml` is unchanged by this pull request. Each rule was undone in turn and a test failed.
+
+The docs site's guide: vasilistotskas/grooveshop-docs#347.
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai -->
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+* **New Features**
+  * Order tracking now follows the parcel currently associated with the order, while outcomes from replaced parcels are recorded without changing the order’s status.
+  * Staff can see delivered parcel details when reviewing returns and search orders by ACS voucher number.
+  * Courier cash collections can be reviewed and booked, including collections received after an order closes unpaid.
+  * Added guidance on parcel replacements and updated payment and refund documentation.
+
+* **Bug Fixes**
+  * Improved handling of duplicate collections and refunds owed after orders close.
+  * Clarified staff alerts and payment notices for closed orders.
+<!-- end of auto-generated comment: release notes by coderabbit.ai --> ([`efe8766`](https://github.com/vasilistotskas/grooveshop-django-api/commit/efe87663179706bc369508a2129d85b321ab1e40))
+
+## v3.381.2 (2026-12-27)
+
+### Performance improvements
+
+* perf(blog): a save of a post purges the pages that show it, not the whole blog (#1495)
+
+A save of a blog post emptied every rendered page of the store's blog. It now drops only the pages that show the post.
+
+**Why** (measured 20 to 27 December, storefront #920). A store that publishes several posts a day lost its whole blog cache each time, and nothing fills it again before the next release. Every reader and crawler after that waits for a full render, and the renders share one thread per storefront pod.
+
+- Readers' first byte on blog pages: 29 ms median with the cache warm, 585 ms in the half hour after such a purge (over one second: 0.7% against 12.2%).
+- Replayed on the production build: 100 uncached posts at once take 6.5 s on one pod, 3.9 s on two and 3.0 s on three, and the same with an instant Django (6.6, 3.9, 2.9 s). It is the render thread, not Django. From the cache the same 100 take 0.09 s.
+
+**What changes**
+- `blog/page_purge.py`: a save of a post, its quiz or a comment purges the lists of posts, the post's own page, the pages of the posts it can be related to (its category's, those sharing a tag) and its series. A test asks the configured related-posts chain about every post and fails for a page the rule misses.
+- Whatever cannot be named so purges the whole blog, as before: a post moved to another category or series, a comment moved to another post, a tag taken off, a delete, a bulk write, a post going live at its date, a change to a category, author, tag or series, and a save whose pages could not be worked out.
+- The pages are looked up once per transaction, in one query.
+- `core/cache/queue.py`: the queue of names a purge sends, which the page builder's documents had to themselves (`DocumentQueue` and the queue functions of `builder.data_purge` are gone).
+
+**What can be older than before**, on the pages of other posts, until the page's own lifetime ends (ten minutes fresh, then once more to the next visitor while it renders again):
+- the number of posts a menu gives a category, as on every page outside the blog already;
+- the number of comments on the cards of a band of posts in the post template;
+- for a post of another category, which posts of its own category it relates first: a new title makes its words a little more or less rare in the whole store. They are live posts with the right titles all the same.
+
+A store whose post template holds a band that lists posts gains nothing: such a save purges every post page through the page builder's own purge, as before.
+
+On Cache Management the new entry, purged by hand, clears the lists alone; its text says to purge Blog for the posts' pages too.
+
+Nothing to deploy first: the storefront's purge endpoint takes these patterns today, and no API or schema changes.
+
+Docs: vasilistotskas/grooveshop-docs, branch `docs/blog-purge-names-posts` (merge after this).
+
+Closes vasilistotskas/grooveshop-storefront-ui-node-nuxt#920
+
+What's new: none ([`7d37c98`](https://github.com/vasilistotskas/grooveshop-django-api/commit/7d37c98b689f021a1c4230ff0b00a01f8fcbb0f3))
+
+## v3.381.1 (2026-12-27)
+
+### Bug fixes
+
+* fix(admin): the built stylesheet is no file of the repository (#1468)
+
+Closes #1467
+
+What's new: none
+
+Nothing changes for store staff: production already builds its own copy.
+
+## After pulling this
+
+Git deletes your `src/static/css/styles.css`. Build it (Node.js needed):
+
+```bash
+npm ci
+npm run build # after later pulls too; `npm run dev` rebuilds it while you edit
+```
+
+With `docker compose up -d --build` there is nothing to do: the stack builds it at each start. A branch that still carries the file gets a modify/delete conflict once: `git rm src/static/css/styles.css`.
+
+## What changes
+
+- **Git ignores the file.** It is what `npm run build` writes, and two pull requests that touched a class conflicted on its one line.
+- **One command, in `package.json`.** The image runs it as before; a new `styles` service of `app.compose.yml` runs it over the checkout before the backend starts, with the packages of the image's own stage; the tests that read the stylesheet run it into a folder of their own.
+- **A missing file says so.** `core.static_files.SourceStaticFilesStorage`, the development server's storage, refuses to link a static file that is not there, as `ManifestStaticFilesStorage` does in production. The page fails with the command to run instead of an admin without styles. An API-only checkout needs no Node.js. The tests render pages with Django's own storage, so they do not need the build either.
+- **Classes come from `src/`'s markup and code alone** (`source(none)`). Tailwind read every file of the project, so an edit of the changelog could change the stylesheet. 149 rules go, none of them a class of ours: 135 are `.m-<number>` out of a favicon's path, the rest words of the changelog, the docs and the storefront's catalogues. No rule is added. The colours `admin.css` reads beside them are in Unfold's own stylesheet.
+- **Gone:** the test that compared the committed copy with its source, and the file's exception in the pre-commit hook.
+- The heading comment of `tests/utils/contrast.js` has its overlong line wrapped.
+
+## Checked
+
+The build of the image's stage, of the `styles` service and of a checkout are the same bytes. Every static file the templates, the code and the forms of the store's admin ask for is found by the new storage. The admin's pages read in both themes in Chrome with the new stylesheet. ([`f5f4ff7`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f5f4ff7453bda32297acc6ba4ea8b1902fc23d15))
+
+## v3.381.0 (2026-12-27)
+
+### Bug fixes
+
+* fix(ci): the contract check reads GitHub's API, not its overloaded file host (#1497)
+
+Closes #1496.
+
+The API contract check and the deploy gate read every document from `raw.githubusercontent.com`, which answered `503 Backend.max_conn reached` for minutes at a time on 27 December and stopped green pull requests.
+
+- **The documents come from GitHub's Contents API**, with the run's token in Actions (1,000 reads an hour for this repository). The deploy gate in the cluster has none and reads anonymously: 60 an hour for one address, and one run reads about six. A 4xx is an answer and is not asked again; 5xx and silence are, after the pauses there were. The raw host is gone from the script.
+- **A gateway release from before its contract** is told by the contract itself, asked first; its levels file is no longer asked for four times when the host is down.
+- **The replay test needs no network**: the four released schemas it compares are in `api-contract/tests/releases/` (150 kB each, compressed), served by the same small server the fetching test uses.
+
+A 404 stays "the release has none", and no answer stays "no verdict".
+
+Checked here with Docker: `fetching.sh` (11 cases, 5 of them new), `replay.sh` (5), `compare.sh` (14).
+
+What's new: none ([`c10fb6e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c10fb6ede061715cee5074e8f36a381e4a6a81d7))
+
+### Features
+
+* feat(builder): the checkout and the order confirmation can be saved as templates (#1498)
+
+Part of vasilistotskas/grooveshop-storefront-ui-node-nuxt#813.
+
+The checkout and the order confirmation can be saved as templates of the page builder: `template:checkout` (anchor `checkout_main`) and `template:checkout-success` (anchor `order_confirmation`).
+
+Django refuses a page it does not find in its copy of the storefront's block lists, so the copies follow storefront #978 (bc68d81605), by `.github/scripts/sync_upstream_sources.py`: the two anchors, the two pages, and the blocks each of them takes. The two addresses are reserved with them; no store has a page of its own there (asked in production and on staging with `builder_page_keys_taken`).
+
+Order of release: this one first, then the storefront of #978. Until then nothing draws the two templates, and the pages are the ones of today.
+
+The tests that name every page with an anchor, and every template no link can name, name the two.
+
+What's new: in grooveshop-storefront-ui-node-nuxt#978 ([`ce4ed27`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ce4ed274a588524023e065b517b23704ffaedf11))
+
+## v3.380.2 (2026-12-27)
+
+### Bug fixes
+
+* fix(order): nothing deletes an order (#1493)
+
+Closes #1484.
+
+What's new: none
+
+`DELETE /order/{id}` goes. Nothing deletes an order any more.
+
+## Why
+
+The route hid the order and did nothing else. The stock it took stayed taken and the sweep that would release it no longer saw the order, its payment was not refunded, and its courier voucher stayed open and billed. A voucher that came back just after the deletion was lost, which is how #1484 was found.
+
+Nothing calls it: no storefront route, no gateway request, no page of the admin, which never offered a delete. No order in production was ever deleted. And an order is a fiscal record. One that is not to go on is canceled, which does all of the above. So the door goes, instead of a rule that guards it (#1487).
+
+## The change
+
+- The route has no `DELETE`, and `schema.yml` no `destroyOrder`. The method answers 405 to everyone. DRF asks the permissions first, which answered 401 to a guest and 403 to the order's owner, as if somebody else could; `OrderViewSet.get_permissions` lets a method that the route does not have through to its 405.
+- The rule for `destroy` in the permissions goes with it.
+- Docs: "Nothing deletes an order" in `docs/order/creation-records.md` §3.7 and the invariants, and the sentences that spoke of a deleted order. The docs site: vasilistotskas/grooveshop-docs#359.
+
+The columns `is_deleted` and `deleted_at` stay for now: removing them takes two releases and is its own issue.
+
+## API contract
+
+The storefront's generated document still names the operation, so the check reports "API removed without deprecation". It is the README's case "A route nothing calls": one dated line in `api-contract/ignore.txt`, until storefront v3.450.0, which has to be generated from this schema by then. With the line the check passes against production and staging (storefront v3.446.0, gateway v1.75.2).
+
+## Checks
+
+- One test: a `DELETE` by the owner, by a guest with the order's uuid and by staff answers 405, and the row is unchanged. Without the new branch in the permissions the owner gets 403 and the guest 401.
+- 302 tests in the closest files and the guards of `tests/unit/test_*.py` passed here on the pushed head.
+- `ruff`, `ty`, `lint-imports`, `makemigrations --check` and the API contract check are clean.
+
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai -->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+* **Documentation**
+  * Clarified that orders are retained during data erasure and cannot be deleted through the API or admin; cancellation is the alternative for orders that should not proceed.
+  * Updated guidance on which orders are included in erasure, export, and repeat-order checks.
+* **Bug Fixes**
+  * Order deletion requests are no longer available and return HTTP 405; the order remains unchanged.
+
+<!-- end of auto-generated comment: release notes by coderabbit.ai --> ([`cb8856c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/cb8856c04250ee861f0d3ecb6a7ab9af70ba16bc))
+
+## v3.380.1 (2026-12-27)
+
+### Bug fixes
+
+* fix(cart): a list for a cart that is gone answers 404, and the lines are not locked twice (#1490)
+
+Closes #1475.
+Closes #1470.
+
+Two small changes to the cart's API, both follow-ups of #1466.
+
+**A list for a cart that is not there (#1475).** `PUT /api/v1/cart/item` from a guest whose `X-Cart-Id` names a cart they cannot reach (deleted, or a customer's) made a new cart, filled it and answered 200. It now answers 404 `cart_not_found` and makes no cart. A request that names no cart still starts one, and a signed-in customer whose header names an old guest cart still writes to their own. The code was already documented for this endpoint, so the schema does not change.
+
+**Locks that guard nothing (#1470).** Every writer and deleter of a cart's lines takes the cart's row first. The merge, the checkout and `Cart.take_lines` no longer lock the lines after it. The two-connection tests of the merge and the checkout stay as they were; three new tests hold that no line is locked.
+
+Along the way: the contract tooling's replay test asks GitHub again after a 5xx, as the check itself does (a 503 failed an unrelated pull request).
+
+What's new: none ([`8bcedca`](https://github.com/vasilistotskas/grooveshop-django-api/commit/8bcedca1f92f926236507ac82301d2cd4ef48c7c))
+
+## v3.380.0 (2026-12-27)
+
+### Bug fixes
+
+* fix(admin): a row written only in another language can be deleted (#1480)
+
+Every translated model has one base that keeps a row's texts while it is deleted, so a row whose text is in another language than the page's tab, or that has no text at all, can be deleted, and its history line names it. A row names its parent by the parent's own name, never "None". ([`82f3af5`](https://github.com/vasilistotskas/grooveshop-django-api/commit/82f3af58806f19bf9b103d9616af1bc3624cde95))
+
+### Features
+
+* feat(cart): a line of the cart says what the checkout judges it by (#1483)
+
+Every line of the cart says whether its product can be bought (isPurchasable) and how many units the checkout would take (availableQuantity), by the one rule the reservation, the cart's own check and the answer share: a deleted product, another cart's hold and one's own unpaid order are told apart. The counts come from the lines shown. The storefront's half closes #1472. ([`62ebf4b`](https://github.com/vasilistotskas/grooveshop-django-api/commit/62ebf4b6e5c6770665d296a26dd12e9d08742fca))
+
+## v3.379.2 (2026-12-27)
+
+### Bug fixes
+
+* fix(test): the courier's order section is imported from where it moved (#1485)
+
+A test imported the ACS section of the order page from the file #1473 had moved it out of; the two changes were each green alone and red together. The import follows the move. ([`c91ba61`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c91ba61297c927d2c94fc8868696b85098334165))
+
+* fix(shipping): no courier is asked for a voucher when the parcel goes another way (#1473)
+
+An order that has left is never given a courier voucher by itself: neither by the queue, a retry nor the stuck-orders sweep. Staff may still ask for one when they confirm that the parcel is in the store. A number is refused only while a voucher can be cancelled or a request is out, by one rule for the API, the Ship window, AI apps and the form; a cancelled voucher's number and label are nowhere in the customer's answer. Shipping an order says when it drops a waiting request, judged under the order's lock. Closes #1423. ([`3dabce5`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3dabce5249b9d2f99cafe8b72f9eb1ae7b83344c))
+
+* fix(promotion): record an offer that began and ended between two runs (#1465)
+
+What each promotion offers is recorded from the moment it begins to the moment it ends, so an offer that began and ended between two price runs is in the price history, and a later reduction names the right earlier price. What a save or a run saw is the record; the replay can only add to it. start_offer_periods dates the promotions that run already, once, before the release that keeps the periods serves; the backfill of offered prices goes. Closes #1460. Closes #1461. ([`2adeac8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2adeac8f7ba2264f430173d9ed62daec9bf075c1))
+
+## v3.379.1 (2026-12-27)
+
+### Bug fixes
+
+* fix(admin): an order page left open while its courier changed can be saved (#1477)
+
+An order's page left open while its courier or its myDATA receipt changed can be saved. The admin compares the sections a page was opened with to those it has now, once for every page: one that appeared is not asked for, one that went is no reason to refuse unless something was typed in it, and then the message says what. Closes #1438. ([`e1f8d34`](https://github.com/vasilistotskas/grooveshop-django-api/commit/e1f8d3461836a5a690a133b5127e62b9fbc1eb7b))
+
+## v3.379.0 (2026-12-27)
+
+### Features
+
+* feat(blog): a post in a list says the languages it is written in, and small finds (#1471)
+
+A post in a list says the languages its text is written in (translatedLocales). after_release, the command the PostSync job will run, records the serving release and then reads again the page texts that another block list read (#1455, closed by the infrastructure). The release names the block list its texts were read with. The contract script takes only a whole address, and an offer without a text in the request's language is answered in one it has. The builder's block lists are the storefront's of v3.444.0. Refs #1462. ([`b1ce990`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b1ce9904bb0b5b4b452e0981112b04c9a9e7ddd2))
+
 ## v3.378.0 (2026-12-27)
 
 ### Features

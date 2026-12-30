@@ -1,0 +1,11 @@
+kind: new
+area: sales
+audience: staff
+feature: null
+guide: /admin/sales/refunds-and-disputes
+el:
+  title: "Ο πελάτης κράτησε τα προϊόντα"
+  body: "Η αντικαταβολή ήρθε αφού η παραγγελία έκλεισε απλήρωτη; Πατήστε «Ο πελάτης κράτησε τα προϊόντα» στη σελίδα της. Γίνεται πληρωμένη, και η πώληση κρατά την πρώτη απόδειξη ή, αν αυτή πιστώθηκε, χρειάζεται νέα. Το μήνυμα λέει αν την εκδίδετε εσείς."
+en:
+  title: "The customer kept the goods"
+  body: "Did the cash on delivery come after the order closed unpaid? Press “The customer kept the goods” on its page. It becomes paid, and the sale keeps its first receipt or, if that was credited, needs a new one. The message says if you issue it yourself."

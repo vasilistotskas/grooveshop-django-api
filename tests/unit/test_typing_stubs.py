@@ -211,6 +211,13 @@ COPIES = {
             "ImageField: height_field: str | None",
         ],
     ),
+    "django-stubs/contrib/admin/options.pyi": (
+        "django-stubs",
+        [],
+        [
+            "ModelAdmin: def _save_formset(self, request: HttpRequest, formset: BaseModelFormSet[_ModelT, ModelForm[_ModelT]]) -> None:\n    ..."
+        ],
+    ),
     "django-stubs/contrib/admin/utils.pyi": (
         "django-stubs",
         ["NestedObjects: model_objs: defaultdict[str, set[Model]]"],

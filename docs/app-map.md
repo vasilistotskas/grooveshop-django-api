@@ -280,11 +280,16 @@ settlement handlers and the one rule that settles a paid event),
 `src/order/payments/payment_poll.py` (`PaymentPollService`: polling the
 provider), `src/order/payments/offline_settlement.py`
 (`OfflineSettlementService`: cash-on-delivery and bank-transfer settlement),
+`src/order/payments/cash_not_received.py` (the orders whose cash on delivery is
+overdue, every courier's, `docs/order/other-couriers-cash.md`),
 `src/order/payments/payment_review.py` (`PaymentReviewService`: a payment
 after a cancel, of the wrong amount or with no order),
 `src/order/lifecycle/tracking.py` (`add_tracking_info`),
 `src/order/lifecycle/next_steps.py` (an order's next step forward and what it
 sets off, for the order's page and an AI app),
+`src/order/lifecycle/kept_goods.py` (the sale of an order that closed unpaid put
+back, `docs/order/kept-goods.md`; `src/order/accounting/cancel_claim.py` keeps it
+and a cancel in myDATA apart),
 `src/order/lifecycle/service.py` (`OrderLifecycleService`: the status
 machine, its `ALLOWED_TRANSITIONS`, the confirmation and the lookups; beside
 it `cancel.py` (`OrderCancellation`), `shipment_cancel.py`
@@ -367,8 +372,9 @@ is indexed in Meilisearch.
 ### `promotion/`, `giftcard/`, `b2b/`
 
 - `promotion/`: read [`docs/promotions.md`](promotions.md) before changing what
-  a cart gets. `Promotion`, `PromotionCode`, `PromotionRedemption` and
-  `CartPromotionCode`; the rules are evaluated in the `src/promotion/engine/`
+  a cart gets. `Promotion`, `PromotionCode`, `PromotionRedemption`,
+  `CartPromotionCode` and `OfferPeriod` (what each promotion offered, from one
+  moment to another: [`docs/offered-prices.md`](offered-prices.md)); the rules are evaluated in the `src/promotion/engine/`
   package (`PromotionEngine` in `engine/evaluation.py`, one module per
   seam), and the services that call it are `src/promotion/coupons.py`,
   `src/promotion/coupon_picker.py` and `src/promotion/product_offers.py`.
@@ -392,6 +398,7 @@ cross-service views are `grooveshop-docs/src/dev/flows/promotions-and-gift-cards
 `LoyaltyTier` (translatable), `PointsTransaction`, `LoyaltyPause`, and for
 referral rewards `ReferralCode`, `Referral` and `ReferralReward`.
 `src/loyalty/services.py` awards and reverses points,
+`src/loyalty/reversals.py` reads and describes points taken back for an order,
 `src/loyalty/referrals.py` pays a customer and the friend they invited
 ([`docs/loyalty-referrals.md`](loyalty-referrals.md)),
 `src/loyalty/signals.py` reacts to order events and signups, and
@@ -413,7 +420,10 @@ referral rewards `ReferralCode`, `Referral` and `ReferralReward`.
   (`src/shipping/pickup_points.py`), the one lock order for an order and its
   shipment (`src/shipping/locks.py`), the HTTP session and retry rule
   both carrier clients send through (`src/shipping/carrier_http.py`),
-  the purge a carrier credential change queues (`src/shipping/tasks.py`)
+  which parcel an order follows (`src/shipping/followed_parcel.py`) and what a
+  courier's report does to it (`src/shipping/parcel_reports.py`,
+  `docs/order/replaced-parcel.md`), the purge a carrier credential change
+  queues and the order that catches up with its parcel (`src/shipping/tasks.py`)
   and the operational alerts (`src/shipping/alerts.py`). Read
   `docs/order/shipping.md` and `docs/order/shipping-zones.md`.
 - `shipping_acs/`: `AcsShipment`, `AcsPickupList`, `AcsPickupListRun`,
@@ -539,8 +549,11 @@ toasts.
 Model: `AgentOrderEvent` (`src/agent/models.py`), the order events Django
 owes the agent gateway: a row per event of an order an agent placed,
 delivered by `src/agent/outbox.py` and retried by a per-store sweep
-(`src/agent/tasks.py`); read `docs/agent-order-events.md`. Also the
-OAuth-scoped `/api/v1/agent/*` surface that the agent gateway calls: the shopper tools (`src/agent/views.py`, behind the
+(`src/agent/tasks.py`); read `docs/agent-order-events.md`. Also the `/api/v1/agent/*` surface that the agent gateway calls: the
+internal-token-gated gateway routes (no OAuth, `X-Internal-Token`,
+`src/agent/views.py`: `/api/v1/agent/internal/order/<uuid>` and
+`/api/v1/agent/internal/brand-guide`), and the OAuth-scoped routes —
+the shopper tools (`src/agent/views.py`, behind the
 gateway's `/mcp`, with the store's own issuer and customers) and the
 read-only store-admin tools (`src/agent/staff_views.py`, `/agent/staff/*`
 behind `/mcp/admin`), and the reads and writes a staff member's AI app

@@ -582,7 +582,8 @@ EXTRA_SETTINGS_DEFAULTS = [
             "After how many days without delivery an order is marked for "
             "follow-up, on the dashboard and in the order list. Unpaid "
             "online orders are left out. With 0 no order is marked for its "
-            "days; one whose BOX NOW parcel was canceled is always marked."
+            "days; one whose BOX NOW parcel was canceled, not collected in "
+            "time or cannot be found is always marked."
         ),
         "unit": "days",
         "none": _("Off"),
@@ -1720,6 +1721,22 @@ EXTRA_SETTINGS_DEFAULTS = [
             "The button that opens the AI assistant, which helps visitors "
             "find products. It appears only while sales through AI "
             "assistants are on."
+        ),
+    },
+    {
+        "name": "CHAT_BRAND_GUIDE_ENABLED",
+        "type": "bool",
+        "value": False,
+        "subject": "ai",
+        "label": _("Brand guide in the chat assistant"),
+        "help": _(
+            "The chat assistant follows your brand guide: Form of address, "
+            "Never translate, and for each language your store serves, About "
+            "the store, Tone of voice and Copy examples. What to avoid is not "
+            "sent to it, so it may still use those words; shoppers may see "
+            "the rest in answers. Needs a saved brand guide and the chat "
+            "assistant on, and uses a little more of your store's AI budget "
+            "in every answer."
         ),
     },
     {

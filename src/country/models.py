@@ -4,10 +4,15 @@ from django.db import models
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
 from django_stubs_ext.db.models.manager import RelatedManager
-from parler.models import TranslatableModel, TranslatedFields
+from parler.models import TranslatedFields
 
 from core.fields.image import ImageAndSvgField
-from core.models import SortableModel, TimeStampMixinModel, UUIDModel
+from core.models import (
+    SortableModel,
+    TimeStampMixinModel,
+    TranslatableModel,
+    UUIDModel,
+)
 from core.utils.files import UniqueUploadTo
 from core.utils.image_paths import image_to_media_path
 from country.address import validate_postal_code_pattern
@@ -96,7 +101,7 @@ class Country(TranslatableModel, TimeStampMixinModel, SortableModel, UUIDModel):
     regions: RelatedManager[Region]
 
     class Meta(TypedModelMeta):
-        ordering = ["sort_order"]
+        ordering = ["sort_order", "pk"]
         verbose_name = _("Country")
         verbose_name_plural = _("Countries")
         indexes = [
@@ -115,9 +120,6 @@ class Country(TranslatableModel, TimeStampMixinModel, SortableModel, UUIDModel):
         self.alpha_2 = self.alpha_2.upper()
         self.alpha_3 = self.alpha_3.upper()
         super().save(*args, **kwargs)
-
-    def get_ordering_queryset(self):
-        return Country.objects.all()
 
     @property
     def has_regions(self) -> bool:

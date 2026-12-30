@@ -18,6 +18,7 @@ from order.signals import (
     order_canceled,
     order_charged_back,
     order_completed,
+    order_refund_reversed,
     order_refunded,
     order_status_changed,
     order_stored_value_returned,
@@ -86,6 +87,21 @@ def handle_order_completed_loyalty(
         logger.exception(
             "Failed to queue loyalty points for order %s", order.id
         )
+
+
+@receiver(
+    order_refund_reversed,
+    dispatch_uid="loyalty.handle_order_refund_reversed_loyalty",
+)
+def handle_order_refund_reversed_loyalty(
+    sender: type[Any], order: Order, **kwargs: Any
+) -> None:
+    """A refund failed after its order completed: the order gives now what the
+    refund withheld (``loyalty.services.reversal_due``), its points and what
+    its first order pays a friend. The task judges the order again, and gives
+    nothing twice. One that is not completed gives it when it completes."""
+    if order.status == OrderStatus.COMPLETED:
+        handle_order_completed_loyalty(sender, order)
 
 
 def _queue_reversal(order: Order) -> None:

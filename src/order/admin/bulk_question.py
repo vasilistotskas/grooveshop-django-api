@@ -1,7 +1,9 @@
-"""The question before several orders are canceled, returned or refunded.
+"""The question before several orders are canceled, returned or refunded, or
+shipped while one of them still waits for its voucher.
 
-These three write to the customer at once and none can be undone, so the
-first press of "Run" changes nothing: it opens a page that names each order,
+The first three write to the customer at once, the last ends the voucher's
+request (``shipping.voucher_requests``), and none can be undone, so the first
+press of "Run" changes nothing: it opens a page that names each order,
 says what its customer gets, and names apart the chosen orders the change
 leaves as they are. The page posts the same action again with
 :data:`CONFIRMED` and only the orders it said would change.
@@ -13,12 +15,15 @@ asked about (``only_as_given``).
 An answer is about what the page said. It carries each order as the page
 showed it, and one whose status or payment has moved since is named and left
 as it is, also when the change could still apply to it: a customer who was to
-get nothing back may have paid meanwhile.
+get nothing back may have paid meanwhile. What moves neither of the two and
+would still change the answer (``Question.tells``: a voucher's request, a parcel
+its courier delivered) is judged again under the order's lock: the change goes on
+only if the page told of it (:func:`untold`).
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 
 from django.contrib import admin
@@ -33,13 +38,19 @@ from django_stubs_ext import StrOrPromise
 from admin.displays import money
 from order.enum.status import OrderStatus
 from order.lifecycle.cancel import OrderCancellation
+from order.lifecycle.next_steps import dropped_request, why_not_sent
 from order.lifecycle.service import ALLOWED_TRANSITIONS
 from order.models.order import Order
 from order.payments.payment_ledger import PaymentLedger, is_cash_collection
 from order.payments.stored_value import StoredValues
+from shipping.services import ShippingService
 
 #: Posted once per order the page said would change, as :func:`as_shown`.
 CONFIRMED = "_confirmed"
+
+#: Posted once for each thing the page told of an order (``Question.tells``),
+#: by the order's number and the thing's name.
+NAMED = "_named"
 
 #: How many orders one question is about: a page nobody reads asks nothing,
 #: and its answer has to fit ``DATA_UPLOAD_MAX_NUMBER_FIELDS``.
@@ -61,9 +72,15 @@ class Question:
     #: The button that does it: a plural of "%(count)d".
     button: StrOrPromise
     #: Why the order stays as it is, or None when the change applies to it.
-    stays: Callable[[Order], str | None]
-    #: What this order's customer gets besides.
-    gets: Callable[[Order], list[str]]
+    stays: Callable[[Order], StrOrPromise | None]
+    #: What this order's customer gets besides, or what staff should know.
+    gets: Callable[[Order], Sequence[StrOrPromise]]
+    #: What the change must not go on without telling, by a name of its own:
+    #: it can come up after the page was read (:func:`untold`).
+    tells: Callable[[Order], Mapping[str, StrOrPromise]] = lambda order: {}
+    #: Whether what the page has to say of an order is the whole reason to
+    #: ask: with nothing to say of any, the change runs without the question.
+    only_if_it_gets: bool = False
 
 
 def _wrong_status(order: Order) -> str:
@@ -72,6 +89,15 @@ def _wrong_status(order: Order) -> str:
 
 def _stays_uncanceled(order: Order) -> str | None:
     return None if order.can_be_canceled else _wrong_status(order)
+
+
+def _stays_unshipped(order: Order) -> StrOrPromise | None:
+    if (
+        OrderStatus.SHIPPED
+        not in ALLOWED_TRANSITIONS[OrderStatus(order.status)]
+    ):
+        return _wrong_status(order)
+    return why_not_sent(order)
 
 
 def _stays_unreturned(order: Order) -> str | None:
@@ -158,6 +184,25 @@ def _money_still_held(order: Order) -> list[str]:
     ]
 
 
+def _delivered_parcels(order: Order) -> dict[str, str]:
+    """The parcels their courier delivered, whatever number the order follows
+    now."""
+    return {
+        f"{carrier} {number}": _(
+            "%(carrier)s delivered parcel %(number)s. If the customer kept "
+            "it, do not mark the order as returned: that takes the sale back."
+        )
+        % {"carrier": carrier, "number": number}
+        for carrier, number in ShippingService.delivered_parcels(order)
+    }
+
+
+def _request_it_ends(order: Order) -> dict[str, StrOrPromise]:
+    """The voucher still to be requested, which shipping the order ends."""
+    dropped = dropped_request(order)
+    return {"request": dropped[0]} if dropped else {}
+
+
 CANCEL = Question(
     action="mark_as_canceled",
     title=gettext_lazy("Cancel these orders?"),
@@ -187,6 +232,7 @@ RETURN = Question(
     ),
     stays=_stays_unreturned,
     gets=_money_still_held,
+    tells=_delivered_parcels,
 )
 REFUND = Question(
     action="mark_as_refunded",
@@ -206,6 +252,25 @@ REFUND = Question(
 )
 
 
+SHIP = Question(
+    action="mark_as_shipped",
+    title=gettext_lazy("Mark these orders as shipped?"),
+    everybody=gettext_lazy(
+        "A customer is emailed once their order has a courier and a tracking "
+        "number. This cannot be undone."
+    ),
+    button=ngettext_lazy(
+        "Yes, mark %(count)d order as shipped",
+        "Yes, mark %(count)d orders as shipped",
+        "count",
+    ),
+    stays=_stays_unshipped,
+    gets=lambda order: [],
+    tells=_request_it_ends,
+    only_if_it_gets=True,
+)
+
+
 def ask_first(
     model_admin: admin.ModelAdmin,
     request: HttpRequest,
@@ -213,10 +278,15 @@ def ask_first(
     question: Question,
 ) -> TemplateResponse | list[Order]:
     """The page that asks, or the orders the change may run on: those the
-    answered page was right about. None, with the reason said, when the
+    answered page was right about, or all of them where there is nothing to
+    ask (``Question.only_if_it_gets``). None, with the reason said, when the
     change applies to no order or there are too many to ask about."""
     if CONFIRMED in request.POST:
         return _still_as_shown(model_admin, request, queryset)
+    if question.only_if_it_gets and not any(
+        question.tells(order) or question.gets(order) for order in queryset
+    ):
+        return list(queryset)
     if queryset.count() > MOST_ORDERS:
         model_admin.message_user(
             request,
@@ -225,12 +295,20 @@ def ask_first(
             level="warning",
         )
         return []
-    changes, stays = [], []
+    changes, stays, told = [], [], []
     for order in queryset:
         if why := question.stays(order):
             stays.append((order, why))
         else:
-            changes.append((order, as_shown(order), question.gets(order)))
+            tells = question.tells(order)
+            told += [_named(order, name) for name in tells]
+            changes.append(
+                (
+                    order,
+                    as_shown(order),
+                    [*tells.values(), *question.gets(order)],
+                )
+            )
     if not changes:
         for order, why in stays:
             model_admin.message_user(
@@ -254,8 +332,31 @@ def ask_first(
             "stays": stays,
             "back": request.get_full_path(),
             "confirmed": CONFIRMED,
+            "named": NAMED,
+            "told": told,
             "checkbox": ACTION_CHECKBOX_NAME,
         },
+    )
+
+
+def _named(order: Order, name: str) -> str:
+    return f"{order.pk}:{name}"
+
+
+def untold(
+    request: HttpRequest, order: Order, question: Question
+) -> StrOrPromise | None:
+    """What *question* has to tell of *order*, which the caller holds locked,
+    and staff did not read, or ``None``: it came up since the page they
+    answered, or since the list was found to have nothing to tell."""
+    told = request.POST.getlist(NAMED)
+    return next(
+        (
+            sentence
+            for name, sentence in question.tells(order).items()
+            if _named(order, name) not in told
+        ),
+        None,
     )
 
 

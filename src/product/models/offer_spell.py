@@ -11,8 +11,7 @@ A row is one period during which that price was constant and below the page's,
 and the product on sale. No row for a time means that nobody was offered less
 than ``ProductPriceSpell`` says. Append-only like it: the only mutation is
 closing the current row, and nothing deletes one. ``product.pricing.service``
-writes both, in one transaction; ``product.pricing.offer_backfill`` adds what
-was offered before the record existed.
+writes both, in one transaction.
 """
 
 from __future__ import annotations
@@ -53,6 +52,15 @@ class ProductOfferSpell(models.Model):
         null=True,
         blank=True,
         help_text=_("Empty while the offer runs."),
+    )
+    began_after = models.DateTimeField(
+        _("Began after"),
+        null=True,
+        blank=True,
+        help_text=_(
+            "The last moment it is known that nobody was offered this price. "
+            "Empty when nothing says: no earlier price stands beside it then."
+        ),
     )
 
     class Meta(TypedModelMeta):

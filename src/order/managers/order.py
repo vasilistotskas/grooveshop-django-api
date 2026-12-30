@@ -25,9 +25,9 @@ from django.db.models.functions import Cast, Coalesce, Concat, Least
 from djmoney.models.fields import MoneyField
 
 from core.managers import OptimizedManager, OptimizedQuerySet
-from core.mixins import SoftDeleteManagerMixin, SoftDeleteQuerySetMixin
 from order.checkout.attribution import NEWSLETTER_MEDIUM, NEWSLETTER_SOURCE
 from order.enum.payment_transaction import PaymentTransactionKind
+from order.enum.receipt import ReceiptFlag
 from order.enum.status import (
     ORDER_STATUSES_SHIPPING_NOTHING,
     PAYMENT_STATUSES_KEEPING_NOTHING,
@@ -35,6 +35,7 @@ from order.enum.status import (
     OrderStatus,
     PaymentStatus,
 )
+from order.exceptions import OrderDeletionError
 from order.models.history import OrderHistory
 from pay_way.enum.settlement import PaySettlement
 from product.models.product import Product
@@ -56,6 +57,12 @@ def awaiting_online_payment_q(prefix: str = "") -> Q:
     return Q(**{f"{prefix}pay_way__settlement": PaySettlement.ONLINE}) & ~Q(
         **{f"{prefix}payment_status__in": SETTLED_PAYMENT_STATUSES}
     )
+
+
+def for_nothing_q() -> Q:
+    """Orders that closed unpaid and are for nothing since, as a ``Q``:
+    ``order.closed_unpaid.had_closed_unpaid``, now."""
+    return Q(closed_unpaid_at__isnull=False, sale_restored_at__isnull=True)
 
 
 def ships_nothing_q(prefix: str = "") -> Q:
@@ -87,13 +94,16 @@ def line_products() -> QuerySet[Product]:
     )
 
 
-class OrderQuerySet(SoftDeleteQuerySetMixin, OptimizedQuerySet):
+class OrderQuerySet(OptimizedQuerySet):
     """
     Optimized QuerySet for Order model.
 
     Provides chainable methods for common operations and
     standardized `for_list()` and `for_detail()` methods.
     """
+
+    def delete(self):
+        raise OrderDeletionError
 
     def awaiting_online_payment(self) -> Self:
         """Online orders the shopper has not paid yet (see
@@ -195,34 +205,41 @@ class OrderQuerySet(SoftDeleteQuerySetMixin, OptimizedQuerySet):
         )
 
     def refund_owed(self) -> Self:
-        """Canceled orders whose payment was not (fully) returned.
+        """Closed orders that still hold the customer's money.
 
         A cancel refunds a paid order through its provider, and a refund
         the provider refuses leaves the order canceled with its payment
         still COMPLETED; a canceled order refunded only in part still owes
         the rest. A charge that arrives after the cancel
-        (``PaymentReviewService.record_payment_after_cancel``) lands here too.
+        (``PaymentReviewService.record_payment_after_cancel``) lands here too,
+        and so does the cash a courier collected for an order that closed
+        unpaid (``shipping.parcel_reports.record_collected_cash``), canceled or
+        returned, until it has gone back.
         """
         return self.filter(
-            status=OrderStatus.CANCELED,
-            payment_status__in=(
-                PaymentStatus.COMPLETED,
-                PaymentStatus.PARTIALLY_REFUNDED,
-            ),
+            Q(
+                status=OrderStatus.CANCELED,
+                payment_status__in=(
+                    PaymentStatus.COMPLETED,
+                    PaymentStatus.PARTIALLY_REFUNDED,
+                ),
+            )
+            | (for_nothing_q() & Q(overcharged_at__isnull=False))
         )
 
     def overcharged(self) -> Self:
         """Orders the customer paid more than once (``overcharged_at``,
         kept by ``Overcharge.sync_overcharge``): the worklist for
-        refunding the excess, and the filter behind it."""
-        return self.filter(overcharged_at__isnull=False)
+        refunding the excess, and the filter behind it. One that closed unpaid
+        and holds money is :meth:`refund_owed`'s."""
+        return self.filter(~for_nothing_q(), overcharged_at__isnull=False)
 
     def receipt_deferred(self) -> Self:
-        """Shipped orders whose receipt waits for a refund claim to resolve
+        """Orders whose receipt waits for a refund claim to resolve
         (``order.accounting.receipt_rules.ReceiptDeferred`` marks them): the
         store dashboard's alert and the admin's "Receipt waiting for a
         refund" filter."""
-        return self.filter(metadata__receipt_deferred=True)
+        return self.filter(metadata__contains={ReceiptFlag.DEFERRED: True})
 
     def awaiting_chargeback_decision(self) -> Self:
         """Orders with a lost dispute whose goods staff have not yet said
@@ -235,28 +252,25 @@ class OrderQuerySet(SoftDeleteQuerySetMixin, OptimizedQuerySet):
 
     def needing_follow_up(self, now=None) -> Self:
         """Orders that need follow-up (waited ``ORDER_FOLLOW_UP_DAYS``
-        days, or open behind a canceled parcel): the one rule behind the
+        days, open behind a canceled parcel, or with a parcel that is late at
+        its carrier): the one rule behind the
         admin badge, filter and counter (``order.lifecycle.follow_up``)."""
 
-        rule = follow_up_q(now)
-        return self.none() if rule is None else self.filter(rule)
+        return self.filter(follow_up_q(now))
 
     def with_follow_up(self, now=None) -> Self:
         """Annotate ``needs_follow_up`` with the same rule, for a list
         that shows the flag without a query per row."""
 
-        rule = follow_up_q(now)
         # ``Case`` rather than the bare ``Q``: the rule joins the carrier
         # shipment, and an order with none reads NULL there, so a bare
         # ``Q`` would annotate it NULL instead of False.
         return self.annotate(
             needs_follow_up=Case(
-                When(rule, then=Value(True)),
+                When(follow_up_q(now), then=Value(True)),
                 default=Value(False),
                 output_field=BooleanField(),
             )
-            if rule is not None
-            else Value(False, output_field=BooleanField())
         )
 
     def with_user(self) -> Self:
@@ -380,8 +394,7 @@ class OrderQuerySet(SoftDeleteQuerySetMixin, OptimizedQuerySet):
         extra DB queries.
         """
         return (
-            self.exclude_deleted()
-            .with_user()
+            self.with_user()
             .with_payment_info()
             .with_attribution()
             .with_shipments()
@@ -408,8 +421,7 @@ class OrderQuerySet(SoftDeleteQuerySetMixin, OptimizedQuerySet):
         """
 
         return (
-            self.exclude_deleted()
-            .with_user()
+            self.with_user()
             .with_payment_info()
             .with_attribution()
             .with_items()
@@ -426,7 +438,7 @@ class OrderQuerySet(SoftDeleteQuerySetMixin, OptimizedQuerySet):
                     ).order_by("created_at"),
                 ),
                 *order_detail_prefetches(),
-                "invoice",
+                "receipts",
             )
         )
 
@@ -435,16 +447,18 @@ class OrderQuerySet(SoftDeleteQuerySetMixin, OptimizedQuerySet):
 
         The lookup reads the order's own columns and its lines' snapshot
         (name, SKU, price, quantity), never a line's product, the
-        customer, the history, the invoice or a carrier's shipment, so it
-        prefetches the bare lines. ``with_total_amounts()`` keeps
+        customer, the history or the invoice, so it prefetches the bare
+        lines. The carriers' shipments are joined: they say whether its
+        number is of a canceled voucher (``order.couriers.parcel_number``).
+        ``with_total_amounts()`` keeps
         ``total_price_items`` off the aggregate the pricing breakdown
         would otherwise run for each read, ``with_vat_total()`` its VAT
         off a read of the VAT lines.
         """
         return (
-            self.exclude_deleted()
-            .with_total_amounts()
+            self.with_total_amounts()
             .with_vat_total()
+            .select_related(*shipment_relations())
             .prefetch_related("items")
         )
 
@@ -474,7 +488,7 @@ class OrderQuerySet(SoftDeleteQuerySetMixin, OptimizedQuerySet):
         return self.filter(status=OrderStatus.REFUNDED)
 
 
-class OrderManager(SoftDeleteManagerMixin, OptimizedManager):
+class OrderManager(OptimizedManager):
     """
     Manager for Order model with optimized queryset methods.
 
@@ -500,7 +514,7 @@ class OrderManager(SoftDeleteManagerMixin, OptimizedManager):
         return OrderQuerySet(self.model, using=self._db).for_tracking()
 
     def with_purchase_time(self) -> OrderQuerySet:
-        """The rows that are not soft-deleted, with their purchase time."""
+        """Orders with their purchase time."""
         queryset = self.get_queryset()
         assert isinstance(queryset, OrderQuerySet)
         return queryset.with_purchase_time()

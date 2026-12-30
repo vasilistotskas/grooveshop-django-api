@@ -36,11 +36,26 @@ from order.lifecycle.follow_up import (
     follow_up_reason,
     has_canceled_shipment,
     last_carrier_event_at,
+    late_parcel,
 )
 from order.models.invoice import Invoice
 from order.payments.payment import payment_provider_label
+from shipping.enum import ParcelOutcome
 from shipping.services import ShippingService
 from user.models import UserAccount
+
+#: Why an order whose parcel is late needs follow-up. What to do is in the
+#: note on its history (``shipping.parcel_reports.MAY_STILL_ARRIVE_NOTES``).
+LATE_PARCEL = {
+    ParcelOutcome.UNCOLLECTED: _(
+        "Needs follow-up: the parcel was not collected in time. The customer "
+        "may still collect it for a short while."
+    ),
+    ParcelOutcome.LOOKED_FOR: _(
+        "Needs follow-up: the carrier cannot find the parcel and is looking "
+        "for it."
+    ),
+}
 
 
 def _attribution_field(field: str, description):
@@ -151,6 +166,8 @@ class OrderDisplaysMixin(OrderAdminHelpers):
                 ),
                 carrier,
             )
+        if late := late_parcel(obj):
+            return format_html("{} {}", LATE_PARCEL[late], carrier)
         since = timezone.localdate(obj.created_at) + timedelta(
             days=follow_up_days()
         )
@@ -164,7 +181,7 @@ class OrderDisplaysMixin(OrderAdminHelpers):
 
     def _summary(self, request, order) -> list[dict]:
         shipment = self.shipment_state(order)
-        invoice = Invoice.objects.filter(order=order).first()
+        invoice = Invoice.objects.of(order)
         return [
             {
                 "title": _("Status"),

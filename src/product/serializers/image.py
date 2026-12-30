@@ -1,6 +1,5 @@
 import os
 
-from django.db import models
 from drf_spectacular.utils import extend_schema_field
 from parler_rest.serializers import TranslatableModelSerializer
 from rest_framework import serializers
@@ -110,12 +109,11 @@ class ProductImageDetailSerializer(ProductImageSerializer):
         }
     )
     def get_usage_context(self, obj: ProductImage):
+        gallery = list(obj.get_ordering_queryset().values_list("pk", flat=True))
         return {
             "is_main": obj.is_main,
-            "position_in_gallery": obj.sort_order,
-            "total_product_images": obj.product.images.count()
-            if obj.product_id
-            else 0,
+            "position_in_gallery": gallery.index(obj.pk),
+            "total_product_images": len(gallery),
             "recommended_for": "thumbnail" if obj.is_main else "gallery",
         }
 
@@ -162,14 +160,3 @@ class ProductImageWriteSerializer(
                 pass
 
         return attrs
-
-    def create(self, validated_data):
-        product = validated_data["product"]
-
-        if "sort_order" not in validated_data:
-            max_order = ProductImage.objects.filter(product=product).aggregate(
-                max_order=models.Max("sort_order")
-            )["max_order"]
-            validated_data["sort_order"] = (max_order or 0) + 1
-
-        return super().create(validated_data)

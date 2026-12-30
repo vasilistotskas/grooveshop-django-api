@@ -45,9 +45,11 @@ Pinned schema: AADE's public ``myDATA v2.0.2`` XSDs, vendored under
 
 from order.accounting.mydata.exceptions import (
     MyDataAuthError,
+    MyDataDocumentInForce,
     MyDataDuplicateError,
     MyDataError,
     MyDataNotListedError,
+    MyDataReceiptCanceling,
     MyDataSendInFlight,
     MyDataTransportError,
     MyDataValidationError,
@@ -55,18 +57,22 @@ from order.accounting.mydata.exceptions import (
 from order.accounting.mydata.lookup import recover_mark_for_document
 from order.accounting.mydata.service import (
     cancel_document,
+    decide_cancel,
     submit_document,
 )
 
 __all__ = [
     "MyDataAuthError",
+    "MyDataDocumentInForce",
     "MyDataDuplicateError",
     "MyDataError",
     "MyDataNotListedError",
+    "MyDataReceiptCanceling",
     "MyDataSendInFlight",
     "MyDataTransportError",
     "MyDataValidationError",
     "cancel_document",
+    "decide_cancel",
     "recover_mark_for_document",
     "submit_document",
 ]

@@ -8,8 +8,10 @@
   per-language overlay), `draft_revision` (the `If-Match` token),
   `published_revision` (the revision the current release carries, empty when
   unknown: a draft with another revision has unpublished changes),
-  `draft_catalogue_hash`, `updated_by_staff_id`. Only pages are deleted
-  (soft); the other kinds are fixed keys.
+  `draft_catalogue_hash`, `updated_by_staff_id`, `updated_by_agent` (the AI
+  app that last saved the draft for `updated_by_staff_id`, empty when a person
+  saved it; exposed as `agent` on document responses and conflict bodies).
+  Only pages are deleted (soft); the other kinds are fixed keys.
 - `BuilderVersion`: an immutable snapshot (`data`, `i18n`), numbered per
   document, with the derived `block_types` (`type@version`, GIN-indexed, so
   the documents that use a block type can be found), `refs`,
@@ -28,8 +30,10 @@
   document, node path), rebuilt on every release, so the product, category
   and page admins can say where a thing is used.
 - `BuilderPageText`: plain text of each released page or template per served
-  language, rebuilt on every release from the pinned catalogue and indexed in
-  Meilisearch for store brain search (`docs/builder/brain.md`).
+  language, rebuilt on every release from the pinned catalogue, and on a deploy
+  that pins another one than the release says it was read with
+  (`page_text_catalogue_hash`); indexed in Meilisearch for store brain search
+  (`docs/builder/brain.md`).
 
 A person's autosaves never create versions; an AI app's draft saves do, and
 so does a person's save of a change kept from the editor's assistant
@@ -218,8 +222,8 @@ type is drawn on that page, before the template
 **No path stores or publishes a page without it.** A save, a named save, a
 publish, a schedule, a share link and a live preview validate the document
 (`anchor_missing`, `anchor_hidden`, `anchor_repeated`). What copies a stored
-version without validating it again is held to the anchor alone, in
-`src/builder/services/review.py`:
+version without validating it again is held to the anchor, and to blocks that
+still exist ("What a save checks" below), in `src/builder/services/review.py`:
 
 | Path | A version from before the page had its anchor |
 |---|---|
@@ -345,6 +349,18 @@ carries one schema per block. An older version is `block_version_outdated` and a
 because the storefront upgrades them when it renders, and a restored old
 draft is accepted as a draft; the editor upgrades it, and the save and the
 publish validate it.
+
+**A block the storefront no longer has comes back from no stored copy.** A
+version is kept for ever, so the history of a page can hold one: the storefront
+draws nothing of it, and the editor marks that version as one it cannot open. So
+`restore_version`, `discard_draft`, `publish_version`, `rollback` (when it would
+change that page) and a due schedule refuse it with `unknown_block_type`, judged
+like a missing anchor: suspected against the pinned catalogue, decided by the
+storefront's own answer (`services/review.py: stored_issues`).
+Where such a version also holds a block with a newer version,
+`persist_block_upgrades` leaves it as it is and says so, unless a release holds
+it or a publish waits for it; one with nothing to upgrade it passes over, like
+any other. The order in which a block is retired: [publishing](publishing.md).
 
 A draft nobody opened since its block moved, or since its page got an anchor,
 would therefore be refused at publish, and a release written before a block took data settings records no

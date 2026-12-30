@@ -28,9 +28,7 @@ if DEBUG:
     STATIC_URL = "/static/"
     STATIC_ROOT = path.join(BASE_DIR, "staticfiles")
     MEDIA_ROOT = path.join(BASE_DIR, "mediafiles")
-    _staticfiles_storage = (
-        "django.contrib.staticfiles.storage.StaticFilesStorage"
-    )
+    _staticfiles_storage = "core.static_files.SourceStaticFilesStorage"
 else:
     STATIC_URL = f"{STATIC_BASE_URL}/static/"
     STATIC_ROOT = path.join(BASE_DIR, "web", "staticfiles")

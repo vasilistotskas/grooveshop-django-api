@@ -23,8 +23,8 @@ limit or below it again. A personal or single-use code never is.
 
 A list of a promotion is part of what it offers, so changing one, from
 either side of the relation, moves the promotion's ``updated_at`` like a save
-does: that is the one date the store has for the terms of a promotion
-(``product.pricing.offer_backfill``).
+does. This lets ``promotion.offer_periods.record_offer_periods`` detect a
+list change while it reads the terms of a promotion.
 
 What a promotion on categories covers also changes with the tree: a
 category moved under another parent, or deleted, refreshes the products
@@ -33,6 +33,9 @@ of its branch.
 
 from __future__ import annotations
 
+from functools import partial
+
+from django.db import transaction
 from django.db.models import Count
 from django.db.models.signals import (
     m2m_changed,
@@ -45,7 +48,7 @@ from django.dispatch import receiver
 from django.utils import timezone
 
 from order.closed_unpaid import closed_unpaid_q
-from order.signals import order_canceled
+from order.signals import order_canceled, order_sale_restored
 from product.models.category import ProductCategory
 from product.models.product import Product
 from promotion.enum import TargetScope
@@ -54,6 +57,7 @@ from promotion.managers.redemption import counted_redemption_q
 from promotion.models import Promotion, PromotionCode, PromotionRedemption
 from promotion.offer_sync import (
     announce_listing_change,
+    note_offers,
     queue_code_refresh,
     queue_limit_refresh,
     queue_refresh,
@@ -103,6 +107,8 @@ def reprice_catalogue_on_scope_left(sender, instance, raw=False, **kwargs):
     dispatch_uid="promotion.reindex_offer_on_delete",
 )
 def reindex_offer_on_promotion_delete(sender, instance, **kwargs):
+    # Of one that names no product, no mark is left to say it.
+    note_offers()
     queue_refresh(
         product_ids=scope_product_ids([instance.pk]),
         whole_catalogue=instance.target_scope == TargetScope.ORDER,
@@ -158,6 +164,8 @@ def _refresh_branch(category: ProductCategory) -> None:
         )
     ):
         return
+    # Without products too: the next one put there is covered or left out.
+    note_offers()
     queue_refresh(
         product_ids=Product._base_manager.filter(
             category__in=category.get_descendants(include_self=True)
@@ -186,8 +194,10 @@ def remember_category_parent(sender, instance, raw=False, **kwargs):
     sender=ProductCategory,
     dispatch_uid="promotion.refresh_moved_category",
 )
-def refresh_moved_category(sender, instance, **kwargs):
-    if instance._promotion_moved:
+def refresh_moved_category(
+    sender, instance, created=False, raw=False, **kwargs
+):
+    if instance._promotion_moved or (created and not raw):
         _refresh_branch(instance)
 
 
@@ -344,18 +354,43 @@ def reindex_offer_on_redemption(sender, instance, created, raw=False, **kwargs):
         return
     # Made under the promotion's row lock: the use that reaches the limit
     # sees itself do it.
-    total = _limit_and_uses(instance.promotion_id)
-    total_reached = total is not None and total[1] >= total[0]
-    if total_reached:
-        queue_limit_refresh(instance.promotion_id)
-    code_reached = False
-    if not total_reached:
-        code = _code_limit_and_uses(instance.code_id)
-        code_reached = code is not None and code[1] >= code[0]
-    if code_reached:
-        queue_code_refresh([instance.promotion_id], code_ids=[instance.code_id])
-    if total_reached or code_reached:
-        announce_listing_change([instance.promotion_id])
+    _refresh_if_reached(instance.promotion_id, instance.code_id)
+
+
+def _refresh_if_reached(promotion_id: int, code_id: int | None) -> None:
+    """A use of the promotion counts from now on: refresh what shows the offer
+    when it, or its code, is at its limit."""
+    total = _limit_and_uses(promotion_id)
+    if total is not None and total[1] >= total[0]:
+        queue_limit_refresh(promotion_id)
+    elif (
+        code_id is not None
+        and (code := _code_limit_and_uses(code_id)) is not None
+        and code[1] >= code[0]
+    ):
+        queue_code_refresh([promotion_id], code_ids=[code_id])
+    else:
+        return
+    announce_listing_change([promotion_id])
+
+
+@receiver(
+    order_sale_restored,
+    dispatch_uid="promotion.reindex_offer_on_order_sale_restored",
+)
+def reindex_offer_on_order_sale_restored(sender, order, **kwargs):
+    """The uses a canceled order had given back count again, now that its
+    customer turned out to have kept the goods. Counted after the commit: of
+    two sales put back at once neither sees the other's use before it, and the
+    one that commits last sees both. The promotion's row lock, which the
+    checkout counts under, would be taken here after the products', the other
+    way round."""
+    for promotion_id, code_id in PromotionRedemption.objects.filter(
+        order=order
+    ).values_list("promotion_id", "code_id"):
+        transaction.on_commit(
+            partial(_refresh_if_reached, promotion_id, code_id), robust=True
+        )
 
 
 @receiver(
@@ -422,4 +457,5 @@ on_switch_change(
     setting_keys=(IsPromotionsRuntimeEnabled.setting_key,),
     plan_flags=("promotions_enabled",),
     task="product.tasks.reevaluate_price_episodes",
+    noted_by=note_offers,
 )

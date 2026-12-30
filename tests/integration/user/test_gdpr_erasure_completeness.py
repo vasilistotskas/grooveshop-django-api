@@ -334,8 +334,7 @@ def test_no_value_of_the_subject_survives_on_what_erasure_keeps(
     The data gets there the way the code puts it: two orders are
     canceled through ``OrderCancellation.cancel_order`` with a typed reason
     (one restocks a line and refunds its payment, both cancel their
-    parcel), and the carriers' records carry what each carrier writes.
-    A third order is soft-deleted, as an admin delete leaves it."""
+    parcel), and the carriers' records carry what each carrier writes."""
     monkeypatch.setattr("shipping_acs.client.AcsClient", _Couriers())
     monkeypatch.setattr("shipping_boxnow.client.BoxNowClient", _Couriers())
 
@@ -445,9 +444,6 @@ def test_no_value_of_the_subject_survives_on_what_erasure_keeps(
             "last_error": {"response_text": f"bad phone {phone}"},
         },
     )
-    # 3. Deleted by staff in the admin: soft, so its data is still there.
-    hidden = OrderFactory(num_order_items=0, **personal)
-    Order.objects.filter(pk=hidden.pk).delete()
 
     with (
         FakeStripeRefunds(),
@@ -571,7 +567,7 @@ def test_no_value_of_the_subject_survives_on_what_erasure_keeps(
         order.refresh_from_db()
         assert order.personal_data_erased_at is not None
         assert order.metadata["promotions"] == [{"code": "WELCOME"}]
-    assert Order.objects.all_with_deleted().get(pk=hidden.pk).user_id is None
+        assert order.user_id is None
     acs.refresh_from_db()
     assert acs.metadata["billing_code"] == "BILLING"
     assert acs.metadata["create_request"] == {"Weight": "1"}

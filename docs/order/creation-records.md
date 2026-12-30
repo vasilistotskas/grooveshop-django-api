@@ -231,8 +231,9 @@ catalogue can no longer change.
   with no goods (only reachable by staff deleting every line) raises,
   since no rate can follow nothing and a guessed one would be a wrong tax
   document. Every caller already surfaces it: `generate_order_invoice`
-  logs and retries, the admin issue/regenerate actions show the
-  message, and `submit_document` records a `BUILD` failure.
+  logs and retries, then raises and marks the order if it still has no
+  receipt ([L11](fiscal-receipt-canceled.md)). The admin regeneration
+  action shows the message, and `submit_document` records a `BUILD` failure.
 - **One computation, two documents.** Every line is split into a net
   rounded half-up to the cent and the VAT left of its gross, so each line
   adds up to what was charged, then summed
@@ -422,6 +423,19 @@ those when a line is edited, so no admin surface edits one:
   recomputes any of that when one number is edited. The one change made to a
   line after checkout is a restock (`OrderItem.refund`, the order's "Restock
   returned items" action, or `POST order-items/<id>/restock`).
+- **Nothing deletes an order** (#1484). It is a fiscal record, and deleting it
+  would leave its stock taken, its payment unrefunded and its voucher open at
+  the courier. The API has no `DELETE /order/{id}` (405 for everyone:
+  `OrderViewSet.get_permissions`), the admin no delete
+  (`OrderAdmin.has_delete_permission`), and erasure clears the personal data
+  and keeps the row. Both `Order.delete()` and `OrderQuerySet.delete()` raise
+  `OrderDeletionError`. Cancel an order that is not to go on ([§7](cancel.md)).
+  The demo tools remove fixture and visitor orders through
+  `devtools.demo_orders.delete_demo_orders`. It takes any order of a demo
+  store (`Tenant.is_demo`) and, in every other store, only orders that all
+  carry the review seeder's `ORDER_MARKER`; one other order refuses the whole
+  call. `seed_all --reset` and `--reset-apps` refuse a store with such an
+  order before they delete anything.
 - **The API.** `order-items` is read-only: `GET` list and detail and the
   staff restock are served; there is no `POST`, `PUT`, `PATCH` or `DELETE`,
   which could swap a line's product or change its quantity and leave the

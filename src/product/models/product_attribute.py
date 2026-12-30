@@ -46,19 +46,16 @@ class ProductAttribute(TimeStampMixinModel):
         ]
 
     def __str__(self):
-        product_name = (
-            self.product.safe_translation_getter("name", any_language=True)
-            if self.product_id
-            else ""
-        )
+        product = self.product if self.product_id else ""
         attribute_value = (
             self.attribute_value.safe_translation_getter(
                 "value", any_language=True
             )
+            or ""
             if self.attribute_value_id
             else ""
         )
-        return f"{product_name} - {attribute_value}"
+        return f"{product} - {attribute_value}"
 
     def __repr__(self):
         return f"<ProductAttribute: Product {self.product_id} - AttributeValue {self.attribute_value_id}>"

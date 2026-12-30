@@ -83,11 +83,17 @@ def _shipment(*, days_ago: int = 5, **fields):
     return AcsShipmentFactory(**defaults)
 
 
-def _cod_shipment(*, days_ago: int, voucher: str):
+def _cod_shipment(
+    *, days_ago: int, voucher: str, payment: str = PaymentStatus.PENDING
+):
+    order = courier_cash_order(
+        status=OrderStatus.DELIVERED, payment_status=payment
+    )
+    Order.objects.filter(pk=order.pk).update(
+        status_updated_at=timezone.now() - timedelta(days=days_ago)
+    )
     return AcsShipmentFactory(
-        order=OrderFactory(
-            status=OrderStatus.DELIVERED, payment_status=PaymentStatus.PENDING
-        ),
+        order=order,
         voucher_no=voucher,
         shipment_state=AcsShipmentState.DELIVERED,
         charge_type=AcsChargeType.COD,
@@ -166,9 +172,14 @@ class TestUnremittedCod:
         _cod_shipment(days_ago=30, voucher="9772892603")
         _cod_shipment(days_ago=20, voucher="9775922531")
         # Remitted, inside the normal lag, paid outside ACS: not owed.
-        _payout(_cod_shipment(days_ago=30, voucher="9780000001").voucher_no)
+        paid = PaymentStatus.COMPLETED
+        _payout(
+            _cod_shipment(
+                days_ago=30, voucher="9780000001", payment=paid
+            ).voucher_no
+        )
         _cod_shipment(days_ago=3, voucher="9780000002")
-        outside = _cod_shipment(days_ago=30, voucher="9780000003")
+        outside = _cod_shipment(days_ago=30, voucher="9780000003", payment=paid)
         AcsShipment.objects.filter(pk=outside.pk).update(
             cod_received_outside_acs_at=timezone.now()
         )
@@ -178,7 +189,7 @@ class TestUnremittedCod:
 
         assert listed == 2
         assert len(_unremitted_cod_rows(10)) == 2
-        assert _counts()["unremitted_cod"] == 2
+        assert _counts()["cash_not_received"] == 2
 
     def test_a_switched_off_alert_leaves_the_count(self):
         _cod_shipment(days_ago=30, voucher="9772892603")
@@ -189,7 +200,7 @@ class TestUnremittedCod:
         alert_unremitted_cod_payouts.run()
 
         assert mail.outbox == []
-        assert _counts()["unremitted_cod"] == 1
+        assert _counts()["cash_not_received"] == 1
 
 
 class TestUnattributedPayouts:
@@ -290,6 +301,28 @@ class TestCanceledStillPaid:
 
         assert _counts()["canceled_still_paid"] == 2
 
+    def test_cash_that_came_after_a_return_is_counted_here_alone(self):
+        self._order(
+            status=OrderStatus.RETURNED,
+            payment_status=PaymentStatus.CANCELED,
+            closed_unpaid_at=timezone.now(),
+            overcharged_at=timezone.now(),
+        )
+        self._order(
+            status=OrderStatus.RETURNED,
+            payment_status=PaymentStatus.CANCELED,
+            closed_unpaid_at=timezone.now(),
+        )
+        paid_twice = self._order(
+            status=OrderStatus.RETURNED,
+            payment_status=PaymentStatus.COMPLETED,
+            overcharged_at=timezone.now(),
+        )
+
+        assert _counts()["canceled_still_paid"] == 1
+        assert _counts()["overcharged_orders"] == 1
+        assert list(Order.objects.overcharged()) == [paid_twice]
+
     def test_a_payment_after_cancel_is_counted_until_it_is_refunded(self):
         order = self._order(
             status=OrderStatus.CANCELED, payment_status=PaymentStatus.CANCELED
@@ -301,7 +334,7 @@ class TestCanceledStillPaid:
             order, payment_id="pi_late", payment_method="stripe"
         )
 
-        assert [m for m in mail.outbox if "canceled order" in m.subject] == []
+        assert [m for m in mail.outbox if "closed order" in m.subject] == []
         assert _counts()["canceled_still_paid"] == 1
 
         Order.objects.filter(pk=order.pk).update(
@@ -376,13 +409,13 @@ class TestDashboardRows:
         rows = _rows()
 
         assert rows["Stale ACS shipments"]["href"].endswith("attention=stale")
-        assert rows["COD cash ACS has not paid out"]["href"].endswith(
-            "attention=unremitted_cod"
+        assert rows["Cash on delivery not received"]["href"].endswith(
+            "/admin/order/order/?cash_on_delivery=not_received"
         )
         assert rows["ACS payouts matching no shipment"]["href"].endswith(
             "unattributed=yes"
         )
-        assert rows["Canceled orders to refund"]["href"].endswith(
+        assert rows["Closed orders to refund"]["href"].endswith(
             "refund_owed=yes"
         )
         assert rows["Payments to review"]["href"].endswith("payment_review=yes")
@@ -392,9 +425,9 @@ class TestDashboardRows:
 
         assert not labels & {
             "Stale ACS shipments",
-            "COD cash ACS has not paid out",
+            "Cash on delivery not received",
             "ACS payouts matching no shipment",
-            "Canceled orders to refund",
+            "Closed orders to refund",
             "Payments to review",
         }
 
@@ -421,14 +454,10 @@ class TestTheListsTheRowsOpen:
     def test_the_shipment_list_shows_exactly_what_was_counted(self, client):
         stale = _shipment(voucher_no="9700000001")
         _shipment(voucher_no="9700000002", days_ago=1)
-        unremitted = _cod_shipment(days_ago=30, voucher="9772892603")
 
         changelist = "admin:shipping_acs_acsshipment_changelist"
 
         assert _listed(client, changelist, "attention=stale") == {stale.pk}
-        assert _listed(client, changelist, "attention=unremitted_cod") == {
-            unremitted.pk
-        }
 
     def test_the_lists_of_voucher_checks_show_exactly_what_was_counted(
         self, client

@@ -18,6 +18,7 @@ from django.contrib.sessions.backends.cached_db import (
 )
 from django.contrib.sessions.backends.db import SessionStore as DBStore
 from django.db import transaction
+from django.utils import timezone
 from django_tenants import utils as tenant_utils
 
 
@@ -43,6 +44,29 @@ class SessionStore(CachedDBStore):
             self._session_key = None
             return {}
         return data
+
+    def hold_row(self) -> bool:
+        """Lock the session's row until the caller's transaction ends and
+        read it again: what another request with the same cookie saved in the
+        meantime counts, not what this one loaded. False when the row is gone
+        (signed out, or under a new key); the loaded data then stays, because
+        an emptied session makes the answer delete the browser's cookie,
+        which may be the new key by now."""
+        if self.modified:
+            # A key this very request made (a rotated secret) has an empty
+            # row until it is saved.
+            self.save()
+        row = (
+            self.model.objects.select_for_update()
+            .filter(
+                session_key=self.session_key, expire_date__gt=timezone.now()
+            )
+            .first()
+        )
+        if row is None:
+            return False
+        self._session_cache = self.decode(row.session_data)
+        return True
 
     def save(self, must_create=False):
         super().save(must_create)

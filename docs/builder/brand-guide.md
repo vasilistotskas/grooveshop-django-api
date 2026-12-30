@@ -4,7 +4,8 @@ Each store can keep a single **brand guide** (`builder.BrandGuide`) that
 describes its voice, form of address, protected terms and per-language
 writing rules. Source: `src/builder/models.py` (`BrandGuide`,
 `FormOfAddress`), `src/builder/brand_guide.py` (validation, persistence,
-history and restore), `src/builder/views/brand_guide.py` (staff API),
+history, restore and chat projection), `src/builder/views/brand_guide.py`
+(staff API), `src/agent/views.py` (`AgentInternalBrandGuideView`),
 `src/builder/serializers.py`, `src/builder/admin.py` (`BrandGuideAdmin`),
 `src/devtools/anonymise/rules.py`. The code wins over this page.
 
@@ -98,15 +99,32 @@ reach them) with `queryset = BrandGuide.objects.none()` so
 
 `BrandGuideAdmin` (`src/builder/admin.py`) registers `BrandGuide`
 view-only: add, change and delete are refused. The form, the history and
-restore are the API above, which the storefront page builder's Brand voice
-panel is to use (storefront PR 586, shipping after this release; #844). It
-is not a `SimpleHistoryAdmin`: django-simple-history's admin history page
+restore are the API above, used by the storefront page builder's Brand voice
+panel. It is not a `SimpleHistoryAdmin`: django-simple-history's admin history page
 calls `select_related()` with no fields on a model without foreign keys,
 which Django deprecates.
 
 ## How AI tools read it
 
-The agent gateway is to read `GET /api/v1/builder/brand-guide` for the
-editor assistant's system prompt and expose a read-only `get_brand_guide`
-tool on `/mcp/admin` (gateway PR 266, shipping after this release; #844).
-`BrandGuide` is never placed on `Tenant` or `tenant/resolve`.
+The agent gateway reads `GET /api/v1/builder/brand-guide` for the
+editor assistant's system prompt and exposes a read-only `get_brand_guide`
+tool on `/mcp/admin`. `BrandGuide` is never placed on `Tenant` or
+`tenant/resolve`.
+
+For the shoppers' chat assistant, the gateway reads
+`GET /api/v1/agent/internal/brand-guide` (`AgentInternalBrandGuideView` in
+`src/agent/views.py`, resolved to the store by the request host):
+
+- Gated by `InternalTokenAuthentication` (`X-Internal-Token`); any caller
+  without the shared secret gets `404`.
+- Controlled by the store setting `CHAT_BRAND_GUIDE_ENABLED` (Store
+  Settings, off by default). While it is off or no guide is saved, the
+  route answers `200` with `{"enabled": false}` and nothing of the guide.
+- When on with a saved guide, it returns `enabled: true`, `revision`,
+  `formOfAddress`, `neverTranslate`, and for each language in
+  `Tenant.served_locales` that has an entry: `about`, `tone` and
+  `examples`. The `languages` object is emitted in the store's
+  `Tenant.served_locales` order; a client that needs a deterministic order
+  keeps that key order or sorts the keys itself (JSON object key order is
+  not preserved by every parser, such as Go's `map`). It never returns
+  `avoid`, unserved languages, `updatedAt` or `updatedBy`.

@@ -5,6 +5,7 @@ mixins that hold its displays and actions (``order_displays``,
 ``order_click_id_export``, all but the last on ``order_helpers``)."""
 
 from django.contrib import admin
+from django.contrib.admin.options import InlineModelAdmin
 from django.db.models import Count, Q, Sum
 from django.http import FileResponse, Http404
 from django.urls import path
@@ -25,6 +26,7 @@ from order.admin.order_displays import CLICK_ID_FIELDS, OrderDisplaysMixin
 from order.admin.order_email_again import OrderEmailAgainMixin
 from order.admin.order_filters import (
     BooksFilter,
+    CashNotReceivedFilter,
     ChargebackDecisionFilter,
     FollowUpFilter,
     NewsletterCampaignFilter,
@@ -48,6 +50,7 @@ from order.admin.order_inlines import (
     RetailCreditInline,
     ReturnReceiptInline,
 )
+from order.admin.order_kept_goods import OrderKeptGoodsMixin
 from order.admin.order_next_step import OrderNextStepMixin
 from order.admin.order_payment_actions import OrderPaymentActionsMixin
 from order.admin.order_status_actions import OrderStatusActionsMixin
@@ -92,6 +95,7 @@ TIMOLOGIO_FIELDS = (
 class OrderAdmin(
     OrderDisplaysMixin,
     OrderNextStepMixin,
+    OrderKeptGoodsMixin,
     OrderEmailAgainMixin,
     OrderStatusActionsMixin,
     OrderPaymentActionsMixin,
@@ -179,6 +183,7 @@ class OrderAdmin(
         PaymentReviewFilter,
         RefundOwedFilter,
         OverchargedFilter,
+        CashNotReceivedFilter,
         ReturnReceiptOwedFilter,
         BooksFilter,
         ChargebackDecisionFilter,
@@ -214,11 +219,11 @@ class OrderAdmin(
         "tracking_number",
         "payment_id",
         # Then each carrier's own (``admin_order_search_fields``, such as
-        # a BoxNow voucher): ``get_search_fields``.
+        # its voucher): ``get_search_fields``.
     ]
     search_help_text = _(
         "Search by order ID, UUID, customer email/name/phone, city, "
-        "tracking number, payment ID, or BoxNow voucher / locker ID."
+        "tracking number, payment ID, ACS or BoxNow voucher, or locker ID."
     )
     autocomplete_fields = ["country", "region", "pay_way"]
     readonly_fields = (
@@ -245,6 +250,8 @@ class OrderAdmin(
         "payment_method",
         # Kept by the payment ledger (``Overcharge.sync_overcharge``).
         "overcharged_at",
+        # Kept by ``order.lifecycle.kept_goods``.
+        "sale_restored_at",
         # What the customer owes is a record once the order is placed:
         # every payment path charges and compares a capture with the total
         # these amounts make (``calculate_order_total_amount``), and
@@ -354,6 +361,7 @@ class OrderAdmin(
                     "payment_method",
                     "payment_id",
                     "overcharged_at",
+                    "sale_restored_at",
                     "payment_hold_expires_at",
                     "amount_due",
                     "discount_amount",
@@ -428,8 +436,11 @@ class OrderAdmin(
         "start_processing",
         "ship_order",
         "record_delivered",
-        "complete_order",
+        # Before "Completed": recording cash on delivery completes the order
+        # too (``next_steps.cash_to_confirm``).
         "confirm_offline_payment",
+        "complete_order",
+        "put_sale_back",
         "refund_payment",
         "record_refund_outcome",
         "acknowledge_uncovered",
@@ -522,6 +533,17 @@ class OrderAdmin(
             inlines.append(inline)
         return inlines
 
+    def possible_inlines(self) -> list[type[InlineModelAdmin]]:
+        """The shipment inline of every carrier: the order's can change while
+        its page is open."""
+        shipments = (
+            carrier.admin_order_inline() for carrier in registered_providers()
+        )
+        return [
+            *super().possible_inlines(),
+            *(inline for inline in shipments if inline is not None),
+        ]
+
     def get_queryset(self, request):
         # ``with_total_amounts()`` annotates ``items_total`` which
         # ``Order.total_price_items`` reads from ``self.__dict__``
@@ -548,6 +570,9 @@ class OrderAdmin(
                 *shipment_relations(),
             )
         )
+
+    # What to do about the orders of the "Cash on delivery" filter.
+    list_before_template = "admin/order/cash_not_received.html"
 
     # The facts an operator opens an order for, above the tabs.
     change_form_before_template = "admin/order/order_summary.html"

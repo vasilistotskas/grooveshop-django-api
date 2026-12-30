@@ -53,9 +53,10 @@ pytestmark = pytest.mark.django_db
 # feature that is off; 92 cold on 2026-12-24: the gift card withdrawals page
 # is one more such look, and the campaigns something paused are one query, in
 # the alerts; 93 cold on 2026-12-26: the answers to the store's forms are
-# counted in one query); re-measure before raising.
+# counted in one query; 94 cold on 2026-12-27: whether a sale put back has no
+# receipt); re-measure before raising.
 WARM_BUDGET = 41
-COLD_BUDGET = 93
+COLD_BUDGET = 94
 
 
 @pytest.fixture

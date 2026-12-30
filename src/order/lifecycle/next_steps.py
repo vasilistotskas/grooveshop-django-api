@@ -15,10 +15,16 @@ from loyalty.services import LoyaltyService
 from order.accounting.mydata import config as mydata_config
 from order.enum.document_type import OrderDocumentTypeEnum
 from order.enum.status import OrderStatus, PaymentStatus
+from order.lifecycle.confirmation import payment_went_through
 from order.lifecycle.service import ALLOWED_TRANSITIONS
 from order.models.order import Order
+from order.payments.offline_settlement import OfflineSettlementService
 from order.payments.payment_ledger import PaymentLedger
 from order.tasks.shipping_email import shipping_email_settled
+from shipping.voucher_requests import REQUEST_WILL_BE_DROPPED, drops_a_request
+
+#: The button that records money no provider or courier of ours reports.
+CONFIRM_PAYMENT = _("Confirm payment received")
 
 FORWARD_STATUSES: tuple[OrderStatus, ...] = (
     OrderStatus.PROCESSING,
@@ -70,16 +76,25 @@ def staff_steps(order: Order) -> list[OrderStatus]:
     return steps
 
 
-def payment_received(order: Order) -> bool:
-    return order.payment_status == PaymentStatus.COMPLETED
+def cash_to_confirm(order: Order) -> bool:
+    """Whether the next step of *order* is that staff record its cash on
+    delivery: the customer has the goods, and no courier of ours reports the
+    cash (``OfflineSettlementService.why_not_confirmed``). Recording it
+    completes a delivered order; one completed before it was paid keeps its
+    status."""
+    return (
+        order.pay_way is not None
+        and order.pay_way.is_collected_on_delivery
+        and OfflineSettlementService.why_not_confirmed(order) is None
+    )
 
 
 def payment_note(order: Order) -> StrOrPromise:
     """What is known of the order's payment: an unpaid or refunded order
     moves as a paid one does."""
-    if payment_received(order):
+    if order.is_paid:
         return _("Its payment is received.")
-    if order.payment_status == PaymentStatus.PARTIALLY_REFUNDED:
+    if payment_went_through(order):
         return _(
             "Its payment was received, and part of it went back to the "
             "customer."
@@ -118,7 +133,7 @@ def account_message(order: Order) -> list[StrOrPromise]:
     return [_("The customer gets a message about it in their store account.")]
 
 
-def _points(order: Order) -> list[StrOrPromise]:
+def points_given(order: Order) -> list[StrOrPromise]:
     """What completing an order gives (``loyalty.tasks.process_order_points``)."""
     if not order.user_id or not LoyaltyService.is_enabled():
         return []
@@ -168,6 +183,11 @@ def shipping_email(order: Order, *, tracked: bool | None) -> StrOrPromise:
     )
 
 
+def dropped_request(order: Order) -> list[StrOrPromise]:
+    """The voucher still to be requested, which shipping *order* now ends."""
+    return [REQUEST_WILL_BE_DROPPED] if drops_a_request(order) else []
+
+
 def step_effects(
     order: Order, target: str, *, tracked: bool | None
 ) -> list[StrOrPromise]:
@@ -179,6 +199,7 @@ def step_effects(
     if target == OrderStatus.SHIPPED:
         return [
             shipping_email(order, tracked=tracked),
+            *dropped_request(order),
             *account_message(order),
             *shipping_receipt(order),
         ]
@@ -187,5 +208,5 @@ def step_effects(
         *account_message(order),
     ]
     if target == OrderStatus.COMPLETED:
-        effects += _points(order)
+        effects += points_given(order)
     return effects

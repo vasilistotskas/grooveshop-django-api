@@ -697,7 +697,13 @@ def test_two_layouts_show_the_same_products(topic):
     grid = campaign_of(topic)
     show_products(grid, *products, per_row=2)
 
-    listed, two = (render(CAMPAIGN, each, _env()) for each in (campaign, grid))
+    # One time for both: the opt-out link is signed with the second it is made in.
+    with patch(
+        "django.core.signing.TimestampSigner.timestamp", return_value="1AbCdE"
+    ):
+        listed, two = (
+            render(CAMPAIGN, each, _env()) for each in (campaign, grid)
+        )
 
     strip = f"utm_campaign={campaign.pk}-", f"utm_campaign={grid.pk}-"
     assert listed.text.replace(strip[0], "") == two.text.replace(strip[1], "")

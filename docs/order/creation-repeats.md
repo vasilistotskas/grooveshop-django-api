@@ -56,8 +56,7 @@ and says which file holds each § number used here.
     that changed meanwhile, the cart the racing call deleted, its stock,
     the index), the view looks again and answers the order if the checkout
     has one now; otherwise the refusal stands.
-  - Deleted orders count: the checkout placed it, and deleting it does not
-    let the checkout place another. The response carries `agentCheckout`
+  - The response carries `agentCheckout`
     (`OrderDetailSerializer`; null for any other order), and so does the
     gateway's internal read of an order.
 - **An agent order is refused while its cart's earlier order awaits its
@@ -73,12 +72,12 @@ and says which file holds each § number used here.
     matter: cash on delivery is refused too.
   - **Which earlier order.** Any order of this cart
     (`metadata["cart_snapshot"]["cart_uuid"]`, a `@>` lookup that
-    `order_meta_ix` serves) in `OrderQuerySet.awaiting_online_payment()`: not
-    deleted, an ONLINE pay way, a payment that is not settled. A payment
+    `order_meta_ix` serves) in `OrderQuerySet.awaiting_online_payment()`: an
+    ONLINE pay way, a payment that is not settled. A payment
     that FAILED or is PROCESSING is still awaited: a failed attempt does not
     end the payment ([§7.1.0](cancel.md)). The earlier order need not be an
     agent's. It stops counting when it is paid, canceled (by its buyer, staff
-    or the sweep at the end of its hold) or deleted.
+    or the sweep at the end of its hold).
   - **Where.** In `create_order_from_cart` alone, under the cart row
     lock and before the cart is validated. The lock is what serialises two
     agent orders racing for one cart: the second waits for it and then finds
@@ -191,13 +190,21 @@ and says which file holds each § number used here.
     (`ReplaceableOrders.units`, read from the orders' own
     stock movements by `StockManager.units_held_by`, which the cancel uses
     too), and the reserve holds what is free, up to the line's quantity. A
-    resume releases the hold. The cart's own quantity check
-    (`CartLines`, `src/cart/lines.py`) counts them the same way, so a line can
-    go up to the stock and those units, and lowering one is never refused for
-    stock (#1212). The storefront still judges a line by the product's
-    `stock`, which leaves them out, so it shows the line of a shopper whose
-    order took the last units as sold out; their way back is the order's own
-    "Pay now".
+    resume releases the hold.
+  - **What a line of the cart can have** is one rule,
+    `StockReservations.units_for_carts`: the free units (the stock without what
+    other carts hold, below zero when they hold more than there is) and, for a
+    line they do not cover, those of the replaceable orders; none of a product
+    that is not sold. The cart check judges by it, and so do the lines a
+    reminder offers back (`offered_lines`, `src/cart/checkout_reminder.py`),
+    "order again" (`OrderReorder.reorder_to_cart`,
+    `src/order/lifecycle/reorder.py`), and
+    the cart's own quantity check (`CartLines`, `src/cart/lines.py`), so a line can go up to the stock and those units, and
+    lowering one is never refused for stock (#1212). Each line of the cart's
+    answer says it, so that no client works it out: `isPurchasable`
+    (`Product.is_purchasable`) and `availableQuantity` (#1472). The unpaid
+    orders are read once, and only when a line is short of free units: a line
+    that is not short is told those alone.
   - **The answer.** The order, `201`, as for a repeat of an agent checkout.
     While its payment is undecided the order takes the repeat's own ads
     consent and browser data, language and newly accepted legal texts; one

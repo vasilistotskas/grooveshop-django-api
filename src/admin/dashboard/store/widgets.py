@@ -354,8 +354,10 @@ class StoreAttention(DashboardWidget):
                 "canceled_still_paid",
                 "currency_exchange",
                 "danger",
-                _("Canceled orders to refund"),
-                _("Paid, then canceled: the customer is owed money"),
+                _("Closed orders to refund"),
+                _(
+                    "Canceled or returned, and still holding the customer's money"
+                ),
                 "order.Order",
                 urlencode({"refund_owed": "yes"}),
             ),
@@ -368,6 +370,19 @@ class StoreAttention(DashboardWidget):
                 _("The customer paid more than the order is for: refund it"),
                 "order.Order",
                 urlencode({"overcharged": "yes"}),
+            ),
+            (
+                True,
+                "cash_not_received",
+                "payments",
+                "danger",
+                _("Cash on delivery not received"),
+                _(
+                    "Delivered, and the courier's cash is not recorded: the list "
+                    "says what to do"
+                ),
+                "order.Order",
+                urlencode({"cash_on_delivery": "not_received"}),
             ),
             (
                 True,
@@ -436,6 +451,19 @@ class StoreAttention(DashboardWidget):
                 _("Record each one from its order"),
                 "order.Order",
                 urlencode({"return_receipt": "owed"}),
+            ),
+            (
+                features.live(RETAIL_DOCUMENTS),
+                "sales_without_receipt",
+                "receipt_long",
+                "danger",
+                _("Sales without a receipt"),
+                _(
+                    "The receipt was canceled, issuing it failed, or the sale "
+                    "was put back. Issue each receipt from its order"
+                ),
+                "order.Order",
+                urlencode({"books": "no_receipt"}),
             ),
             (
                 features.live("product_reviews"),

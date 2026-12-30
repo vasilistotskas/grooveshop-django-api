@@ -3,7 +3,7 @@ with, and the classification the coupon picker shares."""
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from decimal import Decimal
 
 from django.conf import settings
@@ -26,7 +26,7 @@ from promotion.engine.results import (
     NearMissEntry,
     SimulatedLine,
 )
-from promotion.engine.stacking import settle
+from promotion.engine.stacking import settle, settle_codes
 from promotion.engine.teasers import (
     bxgy_shortfall,
     items_after_teaser,
@@ -225,20 +225,88 @@ class PromotionEngine:
         basket is judged here, on that cart: a minimum the piece meets by
         itself is no condition.
         """
-        line = [SimulatedLine(NEW_LINE_PK, product, 1, unit_price)]
-
-        def earned(promotions: list[Promotion]) -> list[Promotion]:
-            return [
-                promotion
-                for promotion in promotions
-                if basket_refusal(promotion, line, unit_price.amount) is None
-            ]
-
-        given = earned(automatic)
+        given = cls.earned_by_one(automatic, product, unit_price)
         return max(
             cls.single_unit_discount([*given, *code], product, unit_price)
-            for code in ([], *([code] for code in earned(codes)))
+            for code in (
+                [],
+                *(
+                    [code]
+                    for code in cls.earned_by_one(codes, product, unit_price)
+                ),
+            )
         )
+
+    @classmethod
+    def single_unit_carts(
+        cls,
+        offers: Sequence[tuple[Promotion, PromotionCode | None]],
+        *,
+        automatic: Sequence[Promotion],
+        product,
+        unit_price: Money,
+    ) -> dict[int, list[AppliedPromotion]]:
+        """By promotion, for each of *offers*: what a cart of one ``product``
+        gets with it, and so without it where it is not among them.
+
+        The cart is the checkout's: the *automatic* promotions that are live,
+        and the offer's code applied to them, for a shopper nobody knows yet.
+        A code the cart is no cheaper with is refused there, and the cart
+        keeps what it has without it.
+        """
+        line = [SimulatedLine(NEW_LINE_PK, product, 1, unit_price)]
+        currency = settings.DEFAULT_CURRENCY
+        replaceable = ReplaceableOrders(None)
+
+        def earned(
+            candidates: list[tuple[Promotion, PromotionCode | None]],
+        ) -> list[EarnedPromotion]:
+            return cls.classify(
+                candidates,
+                cart_items=line,
+                items_total=unit_price.amount,
+                currency=currency,
+                user=None,
+                email="",
+                replaceable=replaceable,
+                result=CartDiscountResult(),
+            )[0]
+
+        given = earned(
+            [
+                (promotion, None)
+                for promotion in automatic
+                # They take nothing off a line.
+                if promotion.benefit_type
+                not in (BenefitType.FREE_SHIPPING, BenefitType.FREE_GIFT)
+            ]
+        )
+        without = settle(given, line, currency, CartDiscountResult())
+        return {
+            promotion.pk: without
+            if code is None
+            else settle_codes(
+                [*given, *earned([(promotion, code)])],
+                without,
+                line,
+                currency,
+                CartDiscountResult(),
+            )
+            for promotion, code in offers
+        }
+
+    @staticmethod
+    def earned_by_one(
+        promotions: Iterable[Promotion], product, unit_price: Money
+    ) -> list[Promotion]:
+        """Those of *promotions* a cart of one ``product`` meets the terms
+        of."""
+        line = [SimulatedLine(NEW_LINE_PK, product, 1, unit_price)]
+        return [
+            promotion
+            for promotion in promotions
+            if basket_refusal(promotion, line, unit_price.amount) is None
+        ]
 
     @classmethod
     def evaluate_single_unit(

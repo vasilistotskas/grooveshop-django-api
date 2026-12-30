@@ -137,7 +137,7 @@ def _due(order: Order) -> Iterator[DueEmail]:
             send_order_status_update_email,
             (order.pk, str(status)),
         )
-    invoice = getattr(order, "invoice", None)
+    invoice = order.invoice
     if invoice is not None and invoice.is_deliverable():
         yield DueEmail(
             "order.receipt_issued",

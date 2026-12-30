@@ -4,9 +4,9 @@ from django.contrib.postgres.indexes import BTreeIndex
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
-from parler.models import TranslatableModel, TranslatedFields
+from parler.models import TranslatedFields
 
-from core.models import SortableModel, TimeStampMixinModel
+from core.models import SortableModel, TimeStampMixinModel, TranslatableModel
 from product.managers.highlight import ProductHighlightManager
 
 #: Google Merchant Center's limit for one ``product_highlight``
@@ -18,6 +18,8 @@ class ProductHighlight(TranslatableModel, TimeStampMixinModel, SortableModel):
     """One short benefit of a product, published as a Google Merchant
     ``product_highlight``. A product has a list of them, in the order the
     merchant sets; each is written per language."""
+
+    ordering_scope = ("product",)
 
     id = models.BigAutoField(primary_key=True)
     product = models.ForeignKey(
@@ -59,6 +61,3 @@ class ProductHighlight(TranslatableModel, TimeStampMixinModel, SortableModel):
 
     def __str__(self):
         return self.safe_translation_getter("text", any_language=True) or ""
-
-    def get_ordering_queryset(self):
-        return self.product.highlights.all()

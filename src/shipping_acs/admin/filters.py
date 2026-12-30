@@ -10,7 +10,6 @@ from unfold.contrib.filters.admin import (
 from shipping_acs.attention import (
     stale_shipment_q,
     unattributed_payout_q,
-    unremitted_cod_shipments,
     unresolved_unrecognised_voucher_q,
     voucher_hold_in_force_q,
     voucher_request_held_q,
@@ -42,7 +41,9 @@ class LabelPrintedFilter(DropdownFilter):
 class NeedsAttentionFilter(DropdownFilter):
     """The parcels the alert emails and the dashboard's "Needs attention"
     counters are about, by the same rules
-    (:mod:`shipping_acs.attention`)."""
+    (:mod:`shipping_acs.attention`). Cash that ACS has not paid out is on the
+    order list, with every other courier's
+    (``order.payments.cash_not_received``)."""
 
     title = _("Needs attention")
     parameter_name = "attention"
@@ -58,7 +59,6 @@ class NeedsAttentionFilter(DropdownFilter):
                 "voucher_held",
                 _("Voucher request held while ACS is failing"),
             ),
-            ("unremitted_cod", _("Delivered COD never paid out by ACS")),
         ]
 
     def queryset(self, request, queryset):
@@ -69,10 +69,6 @@ class NeedsAttentionFilter(DropdownFilter):
                 return queryset.filter(voucher_request_unknown_q())
             case "voucher_held":
                 return queryset.filter(voucher_request_held_q())
-            case "unremitted_cod":
-                return queryset.filter(
-                    pk__in=unremitted_cod_shipments().values("pk")
-                )
             case _:
                 return queryset
 

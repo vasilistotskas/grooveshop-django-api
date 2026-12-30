@@ -20,7 +20,7 @@ from django.contrib import admin
 from django.contrib.admin.sites import AdminSite
 from django.contrib.auth import get_user_model
 from django.db.models import Model
-from django.test import RequestFactory
+from django.test import Client, RequestFactory
 from djmoney.money import Money
 
 from cart.factories import CartFactory, CartItemFactory
@@ -36,10 +36,12 @@ from pay_way.models import PayWay
 from product.factories import ProductFactory
 from shipping_acs.models import AcsShipment
 from shipping_boxnow.models import BoxNowShipment
+from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tests.utils.admin_forms import form_data
 from tests.utils.checkout import priced
 from tests.utils.legal import checkout_acceptance
 from tests.utils.shipping import enable_rate
+from user.factories.account import UserAccountFactory
 
 
 def checkout_order(settlement: PaySettlement) -> Order:
@@ -199,3 +201,19 @@ def shipment_inline_form(
     )
     form_class = inline.get_formset(_request(), shipment.order).form
     return posted_form(form_class, shipment, **changes)
+
+
+def staff_client() -> Client:
+    """The store admin, signed in as staff, in English."""
+    client = Client(headers={"Accept-Language": "en"})
+    client.force_login(
+        UserAccountFactory(admin=True), backend=PLATFORM_STAFF_BACKEND_PATH
+    )
+    return client
+
+
+def tracking_of(order: Order) -> tuple[str, str, str]:
+    """The status, the number and the courier *order* has in the database."""
+    return Order.objects.values_list(
+        "status", "tracking_number", "shipping_carrier"
+    ).get(pk=order.pk)

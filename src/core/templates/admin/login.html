@@ -48,7 +48,7 @@
 
     {% block login_before %}{% endblock %}
 
-    <form action="{{ app_path }}" method="post" id="login-form">
+    <form action="{{ app_path }}" method="post" id="login-form" data-submit-once>
         {% csrf_token %}
         <input type="hidden" name="step" value="{{ form.step }}">
         {# AdminSite.login sets next to the requested page or this site's #}
@@ -76,7 +76,7 @@
                 {% endif %}
             </div>
         {% else %}
-            {# The second factor, for a platform superuser (admin.staff_mfa). #}
+            {# The second factor (admin.staff_mfa). #}
             <div class="mb-6">
                 <p class="font-medium mb-2 text-base-500 text-xs uppercase tracking-wide dark:text-base-400">
                     {% blocktranslate with current=form.step_number total=form.step_total %}Step {{ current }} of {{ total }}{% endblocktranslate %}
@@ -89,13 +89,7 @@
                 </ol>
 
                 <h2 class="font-semibold mt-5 text-font-important-light text-lg dark:text-font-important-dark">
-                    {% if form.step == "code" %}
-                        {% translate "Two-step verification" %}
-                    {% elif form.step == "enrol" %}
-                        {% translate "Set up your authenticator app" %}
-                    {% else %}
-                        {% translate "Save your recovery codes" %}
-                    {% endif %}
+                    {% include "admin/staff_mfa/step_title.html" %}
                 </h2>
 
                 {% if form.account and form.step != "recovery" %}
@@ -108,7 +102,7 @@
                     {% translate "Password accepted. Confirm it is you with a code." as notice %}
                     {% include "unfold/helpers/messages/info.html" with message=notice %}
                 {% elif form.step == "enrol" %}
-                    {% translate "Password accepted. Platform accounts need an authenticator app, set up once." as notice %}
+                    {% translate "Password accepted. Every account needs an authenticator app, set up once." as notice %}
                     {% include "unfold/helpers/messages/info.html" with message=notice %}
                 {% else %}
                     {% translate "Authenticator set up." as notice %}
@@ -121,63 +115,19 @@
                     {% translate "Enter the code from your authenticator app. If you no longer have your phone, use one of your recovery codes instead." %}
                 </p>
 
-                {% include "admin/staff_login_code_field.html" %}
+                {% include "admin/staff_mfa/code_field.html" %}
             {% elif form.step == "enrol" %}
-                <p class="mb-5 text-base-600 text-sm dark:text-base-300">
-                    {% translate "Scan this code with an authenticator app, then enter the code the app shows." %}
-                </p>
-
-                <div class="flex flex-col gap-4 items-center mb-6">
-                    <div class="[&>svg]:h-full [&>svg]:w-full bg-white border border-base-200 h-48 p-2 rounded-default w-48 dark:border-base-700" role="img" aria-label="{% translate 'QR code for the authenticator app' %}">
-                        {{ form.enrolment_qr|safe }}
-                    </div>
-
-                    <div class="w-full">
-                        <p class="mb-1 text-base-500 text-xs dark:text-base-400">
-                            {% translate "Cannot scan it? Type this secret into the app instead:" %}
-                        </p>
-
-                        <div class="flex gap-2 items-center">
-                            <code id="mfa-secret" class="bg-base-100 break-all flex-1 font-mono px-3 py-2 rounded-default select-all text-sm dark:bg-base-800">{{ form.enrolment.secret }}</code>
-
-                            {% component "unfold/components/button.html" with type="button" value="mfa-secret" icon="content_copy" variant="default" class="js-staff-copy shrink-0" %}
-                                <span class="js-staff-label">{% translate "Copy" %}</span>
-                            {% endcomponent %}
-                        </div>
-                    </div>
-                </div>
-
-                {% include "admin/staff_login_code_field.html" %}
+                {% include "admin/staff_mfa/enrol.html" %}
             {% else %}
-                <p class="mb-5 text-base-600 text-sm dark:text-base-300">
-                    {% translate "Each code works once, and they are not shown again. Keep them somewhere safe: they let you in if you lose your phone." %}
-                </p>
-
-                <ul id="recovery-codes" class="gap-2 grid grid-cols-2 mb-4">
-                    {% for recovery_code in form.recovery_codes %}
-                        <li class="bg-base-100 font-mono py-2 rounded-default select-all text-center tracking-wider dark:bg-base-800">{{ recovery_code }}</li>
-                    {% endfor %}
-                </ul>
-
-                <div class="flex flex-wrap gap-2 mb-6">
-                    {% component "unfold/components/button.html" with type="button" value="recovery-codes" icon="content_copy" variant="default" class="js-staff-copy flex-1" %}
-                        <span class="js-staff-label">{% translate "Copy all" %}</span>
-                    {% endcomponent %}
-
-                    {% component "unfold/components/button.html" with type="button" value="recovery-codes" icon="download" variant="default" class="js-staff-download flex-1" %}
-                        <span class="js-staff-label">{% translate "Download .txt" %}</span>
-                    {% endcomponent %}
-                </div>
+                {% include "admin/staff_mfa/recovery_codes.html" %}
             {% endif %}
 
             <div class="flex flex-col gap-3 mt-6">
                 {% component "unfold/components/button.html" with submit=1 variant="primary" class="submit-row w-full" %}
                     {% if form.step == "code" %}
                         {% translate "Verify and log in" %}
-                    {% elif form.step == "enrol" %}
-                        {% translate "Verify and continue" %}
                     {% else %}
-                        {% translate "I have saved them, continue" %}
+                        {% include "admin/staff_mfa/submit_label.html" %}
                     {% endif %}
                     <span class="material-symbols-outlined relative right-0 transition-all group-hover:-right-1 text-sm">arrow_forward</span>
                 {% endcomponent %}
@@ -190,8 +140,7 @@
                 {% endif %}
             </div>
 
-            <p id="staff-login-status" class="sr-only" role="status" aria-live="polite"></p>
-            <span id="staff-login-i18n" hidden data-copied="{% translate 'Copied' %}" data-saved="{% translate 'Saved' %}" data-copy-failed="{% translate 'Copying failed: the text is selected, copy it with Ctrl+C.' %}" data-filename="recovery-codes.txt"></span>
+            {% include "admin/staff_mfa/copy_words.html" %}
         {% endif %}
     </form>
 

@@ -43,17 +43,19 @@ from typing import Any
 from django.core.files.base import ContentFile
 from django.db import transaction
 from django.utils import timezone
+from django.utils.formats import date_format
 from django.utils.translation import gettext as _
 from django.utils.translation import override as translation_override
 
 from core.store_settings import store_settings
-from core.utils.i18n import get_order_language
+from core.utils.i18n import get_order_language, store_language
 from order.accounting import receipt_render
 from order.accounting.credit_allocation import allocation as credit_allocation
 from order.accounting.credit_documents import credit_breakdown
 from order.accounting.receipt_rules import (
     ReceiptDeferred,
     ReceiptNotIssuable,
+    clear_receipt_flags,
     receipt_issuable,
     receipt_refusal,
     refuse_if_fully_refunded,
@@ -62,6 +64,8 @@ from order.accounting.receipt_rules import (
 )
 from order.accounting.taxation import breakdown_by_rate, order_vat_lines
 from order.enum.document_type import OrderDocumentTypeEnum
+from order.enum.receipt import ReceiptFlag
+from order.models.history import OrderHistory
 from order.models.invoice import Invoice, InvoiceCounter
 from order.models.order import Order
 from tenant.membership import is_demo_store
@@ -198,8 +202,10 @@ def specimen_available(order: Order) -> bool:
 @transaction.atomic
 def _persist_invoice_row(
     order: Order, existing: Invoice | None, *, issuing: bool
-) -> tuple[Invoice, list[dict[str, Any]], dict[str, Any]]:
-    """Allocate the number and persist the Invoice row (no PDF).
+) -> tuple[Invoice, list[dict[str, Any]], dict[str, Any]] | None:
+    """Allocate the number and persist the Invoice row (no PDF). ``None``,
+    with nothing written, when another call issued the receipt since the
+    caller looked and found none (*existing*).
 
     Deliberately SHORT and transactional: the counter allocation takes
     a row lock, so anything slow inside this block (notably the PDF
@@ -214,16 +220,19 @@ def _persist_invoice_row(
     committed when the ledger is read is invisible to the netting, yet it
     predates the row, and no credit would ever cover it.
 
-    *issuing* (a call that issues, not a re-render) re-judges
-    :func:`receipt_issuable` on the locked row: the caller's order was
-    read before the lock, and a cancel that committed since must find
-    either no receipt (refused here) or one it sets aside
-    (:func:`hold_receipt_for_cancel`, under the same lock).
+    *issuing* (a call that issues, not a re-render) re-judges the order
+    on the locked row (:func:`refuse_unless_issuable`): the caller's was
+    read before the lock. A cancel that committed since must find either
+    no receipt (refused here) or one it sets aside
+    (:func:`hold_receipt_for_cancel`, under the same lock), and an order
+    that closed unpaid since gets no first receipt.
     """
     locked = Order.objects.select_for_update().get(pk=order.pk)
     if issuing:
-        refuse_unless_issuable(locked)
+        refuse_unless_issuable(locked, existing)
     if existing is None:
+        if Invoice.objects.in_force().filter(order=locked).exists():
+            return None
         # The receipt nets what was returned before it, at the rates each
         # refund was allocated at: decide the sources nobody allocated yet
         # (a release that did not know about allocations booked them) so
@@ -309,6 +318,8 @@ def _persist_invoice_row(
         # Save so ``invoice.pk`` exists when the upload_to callable builds
         # the file path during the (post-commit) render step.
         invoice.save()
+        clear_receipt_flags(locked, *ReceiptFlag)
+        _note_what_it_leaves(locked, invoice)
     else:
         # Only what rendering owns: *existing* was read before the order
         # lock, and the rest of the row (its registration, a cancel's hold
@@ -337,6 +348,54 @@ def _persist_invoice_row(
     return invoice, vat_breakdown, totals
 
 
+def _note_what_it_leaves(order: Order, invoice: Invoice) -> None:
+    """*invoice* was just issued in place of one canceled in myDATA: what it
+    does not say of the sale, for the order's history. Judged now and not when
+    staff asked for it: one that waited for a refund is issued later
+    (``ReceiptDeferred``), and its parcel may have left meanwhile. *order* is
+    the locked row. A sale that was put back has a note of its own
+    (``order.lifecycle.kept_goods``)."""
+    replaced = (
+        Invoice.objects.filter(order=order, superseded_at__isnull=False)
+        .order_by("-superseded_at")
+        .first()
+    )
+    if (
+        replaced is None
+        or replaced.superseded_at == order.sale_restored_at
+        or order.shipped_at is None
+    ):
+        return
+    left = timezone.localtime(order.shipped_at)
+    said = []
+    with translation_override(store_language()):
+        if replaced.movement:
+            said.append(
+                _(
+                    "The movement of the goods stays without a document: "
+                    "none can be issued after it."
+                )
+            )
+        if (left.year, left.month) < (
+            invoice.issue_date.year,
+            invoice.issue_date.month,
+        ):
+            said.append(
+                _(
+                    "The VAT of the sale is due for the period the parcel left "
+                    "(%(date)s). If the new receipt is in a later VAT period, "
+                    "leave its VAT out of the return of that period, and keep "
+                    "it in the return of the period the parcel left."
+                )
+                % {"date": date_format(left)}
+            )
+        if said:
+            number = _("Receipt %(number)s:") % {
+                "number": invoice.invoice_number
+            }
+            OrderHistory.log_note(order=order, note=" ".join([number, *said]))
+
+
 def generate_invoice(order: Order, *, force: bool = False) -> Invoice:
     """Idempotent invoice generation for a single order.
 
@@ -361,13 +420,14 @@ def generate_invoice(order: Order, *, force: bool = False) -> Invoice:
 
     Issuing is where the platform's rule lives, because this is the one
     step that allocates a number: a call without ``force`` issues, so it
-    is refused for an order :func:`receipt_issuable` rejects and while
+    is refused for an order :func:`receipt_issuable` rejects, for one that
+    closed unpaid before the receipt existed, and while
     the store issues its receipts outside the platform, even when a row
     already exists (an old one would otherwise go on to AADE).
     ``force=True`` only re-renders an existing receipt and never creates
     one. Every refusal raises :class:`ReceiptNotIssuable`, whoever asked.
     """
-    existing = Invoice.objects.filter(order_id=order.id).first()
+    existing = Invoice.objects.of(order)
     if force:
         # Re-rendering is for the receipt of a receipt order, whatever
         # status the order has moved on to; a row an invoice order kept
@@ -392,9 +452,11 @@ def generate_invoice(order: Order, *, force: bool = False) -> Invoice:
             )
             return existing
 
-    invoice, vat_breakdown, totals = _persist_invoice_row(
-        order, existing, issuing=not force
-    )
+    persisted = _persist_invoice_row(order, existing, issuing=not force)
+    if persisted is None:
+        # The call that issued it renders it, and sends it.
+        return Invoice.objects.in_force().get(order=order)
+    invoice, vat_breakdown, totals = persisted
 
     # Render under the buyer's preferred language so e.g. a German
     # shopper gets a German-labelled invoice even though the seller

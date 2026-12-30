@@ -1,15 +1,15 @@
-"""The ACS shipment admin: its inlines, actions and the voucher-check message."""
+"""The ACS shipment admin: its actions and the voucher-check message."""
 
 from __future__ import annotations
 
 from django import urls
 from django.contrib import admin, messages
+from django.db import transaction
 from django.http import HttpRequest, HttpResponse
 from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.html import format_html, format_html_join
 from django.utils.translation import gettext_lazy as _
-from unfold.admin import StackedInline, TabularInline
 from unfold.contrib.filters.admin import (
     RangeDateTimeFilter,
 )
@@ -22,14 +22,24 @@ from admin.displays import SHIPMENT_STATE_VARIANT, change_link, choice_label
 from admin.responses import hx_redirect
 from order.models.order import Order
 from shipping.admin_locks import DestinationLockedForm, OrderRowLockedAdmin
+from shipping.locks import lock_with_order
+from shipping.voucher_requests import (
+    keep_parcel_here,
+    requested_by_staff,
+    staff_refusal,
+    voucher_notice,
+)
 from shipping_acs import voucher_hold
 from shipping_acs.admin.filters import LabelPrintedFilter, NeedsAttentionFilter
 from shipping_acs.admin.forms import (
     AdoptVoucherForm,
     CancelVoucherForm,
+    CloseVoucherRequestForm,
     CodReceivedOutsideAcsForm,
+    IssueVoucherForm,
     RequestVoucherAgainForm,
 )
+from shipping_acs.admin.inlines import AcsTrackingEventInline
 from shipping_acs.attention import (
     needs_no_voucher,
     voucher_request_unknown,
@@ -43,7 +53,6 @@ from shipping_acs.exceptions import (
 )
 from shipping_acs.models import (
     AcsShipment,
-    AcsTrackingEvent,
 )
 from shipping_acs.services.cod import AcsCod
 from shipping_acs.services.documents import AcsDocuments
@@ -64,6 +73,15 @@ def voucher_check_message(shipment: AcsShipment) -> str:
             "ACS without an answer, and the order no longer needs a voucher. "
             "If ACS holds one, delete it there, then use “No voucher needed: "
             "close” on the shipment."
+        )
+    elif not requested_by_staff(shipment.order):
+        message = _(
+            "The last voucher request for order #%(order)s may have reached "
+            "ACS without an answer, and no other is requested: the order has "
+            "a tracking number or has gone past shipping. If its parcel left "
+            "under a voucher that ACS holds, use “Adopt ACS voucher” on the "
+            "shipment. If not, delete the voucher at ACS and use “No voucher "
+            "needed: close”."
         )
     else:
         message = _(
@@ -100,108 +118,6 @@ def local_time(moment) -> str:
     return date_format(timezone.localtime(moment), "SHORT_DATETIME_FORMAT")
 
 
-class AcsTrackingEventInline(TabularInline):
-    """Read-only event history on the AcsShipment change page."""
-
-    model = AcsTrackingEvent
-    extra = 0
-    can_delete = False
-    per_page = 15
-    fields = (
-        "event_time",
-        "checkpoint_action",
-        "checkpoint_location",
-        "notes",
-        "received_at",
-    )
-    readonly_fields = fields
-    ordering = ("-event_time",)
-    tab = True
-
-    def has_add_permission(self, request, obj=None):
-        return False
-
-
-class AcsShipmentOrderInline(StackedInline):
-    """Inline showing the ACS shipment on the Order change page."""
-
-    model = AcsShipment
-    form = DestinationLockedForm
-    extra = 0
-    can_delete = False
-    max_num = 1
-    tab = True
-    verbose_name = _("ACS Shipment")
-    verbose_name_plural = _("ACS Shipment")
-
-    fieldsets = (
-        (
-            _("Voucher"),
-            {
-                "fields": (
-                    "voucher_no",
-                    "shipment_state",
-                    "delivery_date",
-                    "last_event_at",
-                    "last_polled_at",
-                    "diagnostics_link",
-                ),
-            },
-        ),
-        (
-            _("Destination"),
-            {
-                "fields": (
-                    "delivery_kind",
-                    "station_destination",
-                    "station_destination_external_id",
-                    "station_branch_destination",
-                ),
-            },
-        ),
-        (
-            _("Parcel"),
-            {
-                "fields": (
-                    "weight_grams",
-                    "item_quantity",
-                    "charge_type",
-                    "cod_amount",
-                    "cod_payment_way",
-                    "delivery_products",
-                ),
-                "classes": ("collapse",),
-            },
-        ),
-    )
-    readonly_fields = (
-        "voucher_no",
-        "shipment_state",
-        "delivery_date",
-        "last_event_at",
-        "last_polled_at",
-        "diagnostics_link",
-    )
-
-    @admin.display(description=_("Diagnostics"))
-    def diagnostics_link(self, obj: AcsShipment) -> str:
-        """The shipment's own page, whose Diagnostics tab holds the
-        timeline (label, pickup-list runs, tracking, ACS calls)."""
-        if not obj.pk:
-            return "-"
-        return change_link(
-            self.admin_site,
-            AcsShipment,
-            obj.pk,
-            _("Open the shipment timeline"),
-        )
-
-    def has_add_permission(self, request, obj=None):
-        # Created at order-creation time by CheckoutService — never spawn
-        # one manually from the Order page.
-        return False
-
-
 @admin.register(AcsShipment)
 class AcsShipmentAdmin(OrderRowLockedAdmin, BaseModelAdmin):
     form = DestinationLockedForm
@@ -227,6 +143,7 @@ class AcsShipmentAdmin(OrderRowLockedAdmin, BaseModelAdmin):
     autocomplete_fields = ("order",)
     readonly_fields = (
         "voucher_no",
+        "voucher_request",
         "voucher_request_unknown_at",
         "voucher_request_held_at",
         "shipment_state",
@@ -256,6 +173,7 @@ class AcsShipmentAdmin(OrderRowLockedAdmin, BaseModelAdmin):
                 "fields": (
                     "order",
                     "voucher_no",
+                    "voucher_request",
                     "voucher_request_unknown_at",
                     "voucher_request_held_at",
                     "shipment_state",
@@ -484,6 +402,10 @@ class AcsShipmentAdmin(OrderRowLockedAdmin, BaseModelAdmin):
             % {"count": retired},
             messages.WARNING,
         )
+
+    @admin.display(description=_("Voucher request"))
+    def voucher_request(self, obj):
+        return voucher_notice(obj) if obj.pk else "-"
 
     @admin.display(description=_("Timeline"))
     def diagnostics_timeline(self, obj: AcsShipment) -> str:
@@ -809,7 +731,10 @@ class AcsShipmentAdmin(OrderRowLockedAdmin, BaseModelAdmin):
         shipment = AcsShipment.objects.get(pk=object_id)
         try:
             AcsMintClaims.request_voucher_again(
-                shipment, user=request.user, note=form.cleaned_data["note"]
+                shipment,
+                user=request.user,
+                note=form.cleaned_data["note"],
+                parcel_here=form.says_parcel_here(),
             )
         except AcsError as exc:
             self.message_user(request, str(exc), messages.ERROR)
@@ -829,10 +754,11 @@ class AcsShipmentAdmin(OrderRowLockedAdmin, BaseModelAdmin):
             title=_("Close the voucher check"),
             description=_(
                 "Use it when the order no longer needs a voucher (the order "
-                "or its shipment is canceled). Nothing is sent to ACS. If "
-                "ACS holds the lost voucher, delete it there and say so."
+                "or its shipment is canceled, or the order was sent another "
+                "way). Nothing is sent to ACS. If ACS holds the lost voucher, "
+                "delete it there and say so."
             ),
-            form_class=RequestVoucherAgainForm,
+            form_class=CloseVoucherRequestForm,
         ),
     )
     def close_voucher_request(
@@ -861,17 +787,32 @@ class AcsShipmentAdmin(OrderRowLockedAdmin, BaseModelAdmin):
                 "Creates an ACS voucher for this shipment now. A cancelled "
                 "voucher is reset and a new one is issued."
             ),
+            form_class=IssueVoucherForm,
         ),
     )
     def issue_voucher_now(
         self, request: HttpRequest, form, object_id=None, **kwargs
     ) -> HttpResponse:
-        try:
-            shipment = AcsShipment.objects.get(pk=object_id)
-        except AcsShipment.DoesNotExist:
-            messages.error(request, _("Shipment not found."))
-            return back_to_changelist(self)
+        # Decided and done under the order's row lock, the order first
+        # (``shipping.locks``), as the mint decides it.
+        with transaction.atomic():
+            try:
+                shipment = lock_with_order(
+                    AcsShipment.objects.filter(pk=object_id)
+                )
+            except AcsShipment.DoesNotExist:
+                messages.error(request, _("Shipment not found."))
+            else:
+                self._request_voucher(
+                    request, shipment, parcel_here=form.says_parcel_here()
+                )
+        return back_to_changelist(self)
 
+    def _request_voucher(
+        self, request: HttpRequest, shipment: AcsShipment, *, parcel_here: bool
+    ) -> None:
+        """What "Issue ACS voucher now" does for *shipment*, locked with its
+        order by the caller; each outcome is told to staff."""
         # The mint itself refuses an order that ships nothing
         # (``ShipmentNotNeededError``) and an unpaid online order
         # (``ShipmentAwaitingPaymentError``) in
@@ -888,7 +829,7 @@ class AcsShipmentAdmin(OrderRowLockedAdmin, BaseModelAdmin):
                 )
                 % {"order": shipment.order_id},
             )
-            return back_to_changelist(self)
+            return
         if shipment.order.awaits_online_payment:
             messages.error(
                 request,
@@ -899,13 +840,18 @@ class AcsShipmentAdmin(OrderRowLockedAdmin, BaseModelAdmin):
                 )
                 % {"order": shipment.order_id},
             )
-            return back_to_changelist(self)
+            return
 
         # The mint refuses it too (``AcsVoucherRequestUnknownError``), but
         # in a Celery task whose refusal never reaches this page.
         if voucher_request_unknown(shipment):
             messages.error(request, voucher_check_message(shipment))
-            return back_to_changelist(self)
+            return
+        # As it does an order whose parcel goes some other way
+        # (``VoucherNotRequestedError``).
+        if refusal := staff_refusal(shipment.order, parcel_here=parcel_here):
+            messages.error(request, str(refusal))
+            return
 
         # A CANCELED shipment keeps its (now-deleted) voucher_no, which
         # makes the mint task short-circuit and return the dead voucher.
@@ -919,19 +865,20 @@ class AcsShipmentAdmin(OrderRowLockedAdmin, BaseModelAdmin):
                 # recorded it and reset nothing: nothing is queued.
                 shipment.refresh_from_db()
                 messages.error(request, voucher_check_message(shipment))
-                return back_to_changelist(self)
+                return
             except Exception as exc:
                 messages.error(
                     request,
                     _("Cannot reset shipment for re-mint: %(err)s")
                     % {"err": str(exc)},
                 )
-                return back_to_changelist(self)
+                return
             messages.info(
                 request,
                 _("Cancelled shipment reset — minting a fresh voucher."),
             )
 
+        keep_parcel_here(shipment)
         # The mint holds the request (``AcsVoucherRequestHeldError``) in a
         # Celery task whose answer never reaches this page, so the page
         # says what the mint's own rule says at the press, read before
@@ -956,4 +903,3 @@ class AcsShipmentAdmin(OrderRowLockedAdmin, BaseModelAdmin):
             )
         else:
             messages.info(request, _("Voucher creation task dispatched."))
-        return back_to_changelist(self)

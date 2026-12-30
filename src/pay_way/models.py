@@ -6,11 +6,16 @@ from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
 from djmoney.models.fields import MoneyField
-from parler.models import TranslatableModel, TranslatedFields
+from parler.models import TranslatedFields
 
 from core.fields.image import ImageAndSvgField
 from core.fields.rich_text import RichTextField
-from core.models import SortableModel, TimeStampMixinModel, UUIDModel
+from core.models import (
+    SortableModel,
+    TimeStampMixinModel,
+    TranslatableModel,
+    UUIDModel,
+)
 from core.utils.files import UniqueUploadTo
 from core.utils.image_paths import image_to_media_path
 from pay_way.enum.pay_way import PayWayEnum
@@ -117,7 +122,7 @@ class PayWay(TranslatableModel, TimeStampMixinModel, SortableModel, UUIDModel):
     class Meta(TypedModelMeta):
         verbose_name = _("Pay Way")
         verbose_name_plural = _("Pay Ways")
-        ordering = ["sort_order"]
+        ordering = ["sort_order", "pk"]
         indexes = [
             *TimeStampMixinModel.Meta.indexes,
             *SortableModel.Meta.indexes,
@@ -164,9 +169,6 @@ class PayWay(TranslatableModel, TimeStampMixinModel, SortableModel, UUIDModel):
 
     def __str__(self):
         return self.display_name
-
-    def get_ordering_queryset(self):
-        return PayWay.objects.all()
 
     @property
     def main_image_path(self) -> str:

@@ -27,9 +27,10 @@ receipt still in force. A canceled order cannot be marked as returned.
 * A return after the delivery. An order that was ever delivered, by its
   history or by its carrier, moves goods back in a movement of its own, not
   the receipt's, and its money side is the credit document alone.
-* A parcel that is not with the store: on its way back, lost, missing, or
-  expired at its pickup point. The order is RETURNED by then,
-  so its notes say why no return receipt was issued. The carrier's report
+* A parcel that is not with the store. One on its way back has its order
+  RETURNED already. One out of time at its pickup point, missing or lost may
+  still be delivered, and its order is RETURNED only when staff mark it so. The
+  order's notes say why no return receipt was issued: the carrier's report
   that the parcel is back issues it, or staff do once they have it.
 * A parcel that never left: BOX NOW cancels one only before the pickup. For a
   canceled ACS voucher nobody can tell from its record, so the order's notes
@@ -63,13 +64,17 @@ from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.translation import gettext as _
 
+from order.accounting import open_cancel
 from order.accounting.mydata import config as mydata_config
+from order.accounting.mydata.persistence import persist_withdrawn
 from order.enum.status import OrderStatus
 from order.models.history import OrderHistory
 from order.models.invoice import Invoice, MyDataStatus
 from order.models.order import Order
+from order.models.retail_credit import RetailCredit
 from order.models.return_receipt import ReturnCounter, ReturnReceipt
-from shipping.enum import ParcelOutcome
+from shipping.enum import NOT_WITH_THE_STORE, ParcelOutcome
+from shipping.followed_parcel import own_parcel_replaced_q
 from shipping.services import ShippingService
 from tenant import celery as tenant_celery
 lazy from order.tasks import returns as return_tasks
@@ -96,22 +101,28 @@ class _Parcel(Enum):
 
 
 def _where_is_the_parcel(order: Order) -> _Parcel:
+    """Where the parcel is whose movement the receipt declared, by its own
+    carrier alone (``ShippingService.parcel_outcome``), and by the order's
+    status unless that is about another parcel (``shipping.followed_parcel``)."""
     outcome = ShippingService.parcel_outcome(order)
-    if (
-        outcome is ParcelOutcome.DELIVERED
-        or OrderHistory.objects.deliveries().filter(order=order).exists()
+    replaced = Order.objects.filter(
+        own_parcel_replaced_q(), pk=order.pk
+    ).exists()
+    if outcome is ParcelOutcome.DELIVERED or (
+        not replaced
+        and OrderHistory.objects.deliveries().filter(order=order).exists()
     ):
         return _Parcel.WAS_DELIVERED
     match outcome:
         case ParcelOutcome.RETURNED:
             return _Parcel.BACK
-        case ParcelOutcome.NOT_BACK:
+        case outcome if outcome in NOT_WITH_THE_STORE:
             return _Parcel.NOT_WITH_THE_STORE
         case ParcelOutcome.NEVER_LEFT:
             return _Parcel.NEVER_LEFT
         case ParcelOutcome.UNCLEAR:
             return _Parcel.UNCLEAR
-    if order.status in _RETURNED_STATUSES:
+    if order.status in _RETURNED_STATUSES and not replaced:
         return _Parcel.BACK
     return _Parcel.NOT_RETURNED
 
@@ -138,6 +149,11 @@ def return_receipt_refusal(
         return _(
             "myDATA takes the receipt of a returned parcel from %(date)s."
         ) % {"date": date_format(starts)}
+    if (
+        invoice is not None
+        and (why := open_cancel.why_wait(invoice)) is not None
+    ):
+        return why
     if not _declares_a_movement(invoice):
         return _(
             "Order #%(order_id)s has no receipt with movement of goods "
@@ -188,12 +204,15 @@ def create_return_receipt(
     one when it is owed, ``None`` when it is not
     (:func:`return_receipt_refusal`). Decided and written under the order's
     lock, so concurrent callers get the same row and the number sequence
-    keeps no gap."""
+    keeps no gap. Staff who ask again for one that was left to them say that it
+    stands (``open_cancel.staff_say_it_stands``)."""
     with transaction.atomic():
         order = Order.objects.select_for_update().get(pk=order_id)
-        invoice = Invoice.objects.filter(order=order).first()
+        invoice = Invoice.objects.of(order)
         existing = ReturnReceipt.objects.live().filter(invoice=invoice).first()
         if existing is not None:
+            if by_staff:
+                open_cancel.staff_say_it_stands(existing)
             return existing
         refusal = return_receipt_refusal(order, invoice, by_staff=by_staff)
         if refusal is not None:
@@ -210,14 +229,39 @@ def create_return_receipt(
         )
 
 
+@transaction.atomic
+def withdraw_unsent(
+    document: ReturnReceipt | RetailCredit, *, code: str, because: str
+) -> None:
+    """Close *document*, which names a receipt and which AADE does not hold, as
+    canceled (``persist_withdrawn``). *code* and *because* say why, on the row
+    and in the order's history. Nothing when it was registered or closed
+    meanwhile."""
+    if persist_withdrawn(
+        document, code=code, message=f"Never sent to myDATA: {because}."
+    ):
+        kind = (
+            "Return receipt"
+            if isinstance(document, ReturnReceipt)
+            else "Credit document"
+        )
+        OrderHistory.log_note(
+            order=document.order,
+            note=(
+                f"{kind} {document.document_number} was not sent to myDATA: "
+                f"{because}."
+            ),
+        )
+
+
 def request_return_receipt(order_id: int) -> None:
     """Issue the order's return receipt after the commit, when one is owed
     and the platform issues the store's retail documents by itself
     (``MYDATA_AUTO_SUBMIT``). Idempotent, for every trigger to call."""
     if not mydata_config.load_config().issues_automatically():
         return
-    order = Order.objects.select_related("invoice").get(pk=order_id)
-    invoice = getattr(order, "invoice", None)
+    order = Order.objects.get(pk=order_id)
+    invoice = order.invoice
     if return_receipt_refusal(order, invoice) is None:
         tenant_celery.dispatch_on_commit(
             return_tasks.issue_return_receipt, [order_id]
@@ -265,7 +309,10 @@ def carrier_returned_parcel(order: Order) -> None:
     """The carrier reported the parcel back at the store: issue its return
     receipt, or leave a note when staff have to: the store issues by hand,
     they canceled one before, or the order says that it was delivered, a
-    contradiction only a person can settle."""
+    contradiction only a person can settle. Nothing of a parcel sent beside the
+    one the receipt declares."""
+    if ShippingService.parcel_outcome(order) is not ParcelOutcome.RETURNED:
+        return
     request_return_receipt(order.pk)
     if not _owes_an_explanation(order):
         return
@@ -321,7 +368,7 @@ def _owes_an_explanation(order: Order) -> bool:
     return (
         timezone.localdate() >= settings.MYDATA_RETURN_RECEIPTS_FROM
         and mydata_config.load_config().is_ready()
-        and _declares_a_movement(Invoice.objects.filter(order=order).first())
+        and _declares_a_movement(Invoice.objects.of(order))
     )
 
 
@@ -334,7 +381,7 @@ def _duty_started_at() -> datetime:
 def _came_back_under_the_duty_q() -> Q:
     """Orders whose parcel came back since the duty started: by its carrier's
     last event, or by when the order became RETURNED, unless its carrier says
-    that the parcel ended elsewhere."""
+    that the parcel ended elsewhere, or the order follows another one."""
     since = _duty_started_at()
     marked_returned = Q(status__in=_RETURNED_STATUSES) & Exists(
         OrderHistory.objects.status_changes().filter(
@@ -346,10 +393,11 @@ def _came_back_under_the_duty_q() -> Q:
     return ShippingService.parcel_returned_q(since) | (
         marked_returned
         & ~ShippingService.parcel_outcome_q(
-            ParcelOutcome.NOT_BACK,
+            *NOT_WITH_THE_STORE,
             ParcelOutcome.NEVER_LEFT,
             ParcelOutcome.UNCLEAR,
         )
+        & ~own_parcel_replaced_q()
     )
 
 
@@ -382,14 +430,8 @@ def orders_owing_return_receipt() -> QuerySet[Order]:
     return Order.objects.filter(
         _came_back_under_the_duty_q() | _overdue_on_the_way_back_q(),
         ~ShippingService.parcel_outcome_q(ParcelOutcome.DELIVERED),
-        ~Exists(OrderHistory.objects.deliveries().filter(order=OuterRef("pk"))),
+        ~Exists(OrderHistory.objects.deliveries().filter(order=OuterRef("pk")))
+        | own_parcel_replaced_q(),
         ~Exists(ReturnReceipt.objects.filter(order=OuterRef("pk"))),
         pk__in=Invoice.objects.declaring_a_movement().values("order"),
     )
-
-
-def return_receipt_to_cancel_first(invoice: Invoice) -> ReturnReceipt | None:
-    """The return receipt that keeps *invoice* from being canceled in myDATA:
-    AADE holds it, or may, and it names the receipt. One AADE never
-    registered does not: it is withdrawn once the receipt is canceled."""
-    return ReturnReceipt.objects.held_by_aade().filter(invoice=invoice).first()

@@ -104,7 +104,7 @@ class TestNothingIsSent:
     def test_an_order_that_vanished(self, ads_store, post):
         order = ads_order()
         order_pk = order.pk
-        order.delete()
+        type(order)._base_manager.filter(pk=order_pk).delete()
 
         dispatch_purchase_event.run(order_pk, micros_ago(minutes=1))
 

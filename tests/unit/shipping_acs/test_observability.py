@@ -14,6 +14,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 import requests
+from celery.exceptions import Retry
 from django.db import transaction
 from django.test import override_settings
 from django.utils import timezone
@@ -29,7 +30,10 @@ from shipping_acs.exceptions import (
 from shipping_acs.models import AcsApiCall
 from shipping_acs.models.api_call import AcsApiCallOutcome
 from shipping_acs.tasks import fanout as acs_fanout
-from shipping_acs.tasks.maintenance import purge_expired_acs_api_calls
+from shipping_acs.tasks.maintenance import (
+    purge_expired_acs_api_calls,
+    sync_acs_stations,
+)
 from tests.utils.mocks import mocked
 
 pytestmark = pytest.mark.django_db
@@ -312,6 +316,35 @@ class TestRedaction:
 
 
 class TestCallHistory:
+    def test_station_sync_retries_past_a_half_hour_acs_outage(
+        self, acs_configured_tenant
+    ):
+        response = _response(
+            200,
+            {
+                "ACSExecution_HasError": True,
+                "ACSExecutionErrorMessage": "ACS:Error Creating Client Connection",
+            },
+        )
+        delays = []
+        with patch.object(requests.Session, "post", return_value=response):
+            for attempt in range(sync_acs_stations.max_retries):
+                sync_acs_stations.push_request(
+                    retries=attempt, called_directly=False, is_eager=True
+                )
+                try:
+                    with pytest.raises(Retry) as retry:
+                        sync_acs_stations.run()
+                    delays.append(retry.value.when)
+                finally:
+                    sync_acs_stations.pop_request()
+
+        assert (
+            list(AcsApiCall.objects.values_list("alias", "outcome"))
+            == [("Acs_Stations", AcsApiCallOutcome.RETRYABLE)] * 3
+        )
+        assert delays == [360, 720, 1440]
+
     def test_writes_one_row_with_the_identifiers(self):
         client = _client()
         mocked(client._session).post.return_value = _response(200, _ok())

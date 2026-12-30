@@ -63,12 +63,14 @@ from django.db import transaction
 from django.utils import timezone
 from djmoney.money import Money
 
+from order.accounting import open_cancel
 from order.accounting.credit_allocation import allocation as credit_allocation
 from order.accounting.credit_allocation import records as credit_records
 from order.accounting.credit_allocation import reversals as credit_reversals
 from order.accounting.mydata import config as mydata_config
 from order.accounting.taxation import split_gross
 from order.checkout.discounts import allocate_capped, proportional_shares
+from order.closed_unpaid import had_closed_unpaid
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import PaymentStatus
 from order.models import (
@@ -276,19 +278,20 @@ def create_pending_credits(order_id: int) -> list[int]:
     are skipped, so a second call (a retried task, a second trigger)
     creates nothing. Nothing is created until the receipt is registered
     with AADE (it has a MARK and was not canceled): a credit is linked to
-    that MARK, and the receipt's own success calls this again.
+    that MARK, and the receipt's own success calls this again. Nor while a
+    cancel of the receipt is open (``open_cancel``): its answer calls this
+    again. A credit whose own cancel is open counts as in force: what it is for
+    is credited by it, or staff decided against it.
     """
     created: list[int] = []
     with transaction.atomic():
         order = Order.objects.select_for_update().get(pk=order_id)
-        invoice = Invoice.objects.filter(order=order).first()
+        invoice = Invoice.objects.of(order)
         if (
             invoice is None
             or not invoice.mydata_mark
             or invoice.mydata_status != MyDataStatus.CONFIRMED
-            # Set aside to be canceled in myDATA: the order was canceled
-            # before its parcel left (``receipt_rules.hold_receipt_for_cancel``).
-            or invoice.cancel_requested_at is not None
+            or open_cancel.why_wait(invoice) is not None
         ):
             return created
 
@@ -350,7 +353,12 @@ def create_pending_credits(order_id: int) -> list[int]:
                 returned_at is None
                 or returned_at < invoice.created_at
                 or returned <= 0
+                or not credit_records.is_allocated(refund_attempt=attempt)
             ):
+                continue
+            allocation = credit_records.allocation_of(refund_attempt=attempt)
+            returned = min(returned, sum(allocation.values(), _ZERO))
+            if returned <= 0:
                 continue
             created.extend(
                 _guarded(
@@ -359,9 +367,7 @@ def create_pending_credits(order_id: int) -> list[int]:
                     amount=returned,
                     reason=CreditReason.REFUND,
                     refund_attempt=attempt,
-                    allocation=credit_records.allocation_of(
-                        refund_attempt=attempt
-                    ),
+                    allocation=allocation,
                 )
             )
 
@@ -402,7 +408,11 @@ def create_pending_credits(order_id: int) -> list[int]:
         # undecided (the dashboard counts those orders), and what a
         # chargeback took whose goods the customer kept is never credited.
         if (
-            order.payment_status in SETTLEMENT_PAYMENT_STATUSES
+            (
+                order.payment_status in SETTLEMENT_PAYMENT_STATUSES
+                # Whatever was paid, and given back in part, after the close.
+                or had_closed_unpaid(order)
+            )
             and not credit_allocation.undecided(order)
             and not PaymentTransaction.objects.filter(
                 order=order,
@@ -411,7 +421,7 @@ def create_pending_credits(order_id: int) -> list[int]:
             ).exists()
             and not (
                 RetailCredit.objects.filter(
-                    order=order, reason=CreditReason.SETTLEMENT
+                    invoice=invoice, reason=CreditReason.SETTLEMENT
                 ).exists()
             )
         ):

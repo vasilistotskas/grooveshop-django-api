@@ -109,7 +109,7 @@ the request may have reached ACS (`AcsClient._exchange`):
 | an ACS voucher hold in force (`Not sent: ...`) | `AcsVoucherRequestHeldError` | never sent: no claim kept, `voucher_request_held_at` stamped, sent later by `issue_held_acs_vouchers` (below) |
 | any other `ACSExecution_HasError`, a value row `Error_Message` | `AcsAPIError` | ACS refused: claim released, `ops.shipment_rejected` ("fix the address") |
 | any other 4xx (not ACS's envelope: a proxy's, a gateway's) | `AcsUndocumentedHttpError` | nothing was made and nothing was said about the order: claim released; a held order stays held while a voucher hold is in force, any other (not held, or held with no hold in force) gets `ops.shipment_rejected` with "send the request again" |
-| `ReadTimeout`, any other `ConnectionError` (urllib3's `ProtocolError`, a connection dropped after the body left, arrives as a plain `ConnectionError`), any 5xx, a non-JSON 200, `ACSExecution_HasError` with "ACS:Error Creating Client Connection" (`client.ACS_UNREACHABLE_BEHIND`: ACS's web service could not reach the system behind it) | `AcsOutcomeUnknownError` | **unknown**; every read (stations, tracking, prices) is repeated by its task |
+| `ReadTimeout`, any other `ConnectionError` (urllib3's `ProtocolError`, a connection dropped after the body left, arrives as a plain `ConnectionError`), any 5xx, a non-JSON 200, `ACSExecution_HasError` with "ACS:Error Creating Client Connection" (`client.ACS_UNREACHABLE_BEHIND`: ACS's web service could not reach the system behind it) | `AcsOutcomeUnknownError` | **unknown**; a read of the stations or of a tracking is repeated by its task, and a price asked for at the checkout falls back to the store's own rate and is kept as failed for a short time (`live_quote.py`) |
 | an exception the client does not classify; a 200 with neither `Voucher_No` nor `Error_Message`; a claim older than `_MINT_CLAIM_TTL_SECONDS` (a worker stopped between the request and the save) | | **unknown** |
 
 Unknown sets `AcsShipment.voucher_request_unknown_at`, drops the claim
@@ -160,13 +160,20 @@ shipment:
   number gets the same refusal. Saves the voucher, fetches multipart
   children, never calls `ACS_Create_Voucher`.
 - **No voucher at ACS: request again** (a note on how you checked): clears
-  the state and queues the mint once.
+  the state and queues the mint once. For an order that is SHIPPED with no
+  number to follow it asks whether the parcel is still here.
 - **No voucher needed: close** (a note): for a shipment that is retired
-  (CANCELED) or whose order is canceled or refunded. Adopt and request
-  again refuse those; the shipment stays counted (ACS may hold a billed
-  voucher) until closed. Nothing is sent to ACS; delete a lost voucher in
-  the ACS portal or from "ACS vouchers matching no order", and say so in
-  the note.
+  (CANCELED), or whose order is canceled, refunded, shipped, or has another
+  tracking number (`shipping.voucher_requests.requested_by_itself`). Request
+  again refuses all of those but the one just named, and adopt the canceled and
+  the refunded: a sent parcel may have left under the lost voucher. The
+  shipment stays counted (ACS may hold a billed voucher) until closed.
+  Nothing is sent to ACS. A lost voucher is deleted in one of two ways: in the
+  ACS portal, before you close, and the note says so; or, when ACS named it, from
+  "ACS vouchers matching no order", after you close. That list deletes nothing
+  while an order that may own the voucher is unresolved
+  (`shipping_acs.attention.voucher_requests_waiting`), and a shipped order, or
+  one with another tracking number, is such an order until its check is closed.
 
 A late answer settles it too: when a worker's request outlives the claim's
 TTL, another worker records the outcome as unknown, and the first one's

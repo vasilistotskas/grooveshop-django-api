@@ -66,7 +66,13 @@ def refund_stands(refund: PaymentTransaction) -> bool:
 
 
 def registered_credits() -> QuerySet[RetailCredit]:
-    """The credit documents a customer may have: AADE holds them."""
+    """The credit documents a customer may have: AADE holds them, and no
+    cancel of them, or of the receipt they name, is open
+    (``order.accounting.open_cancel``). A receipt set aside for its cancel has
+    none (``receipt_rules.hold_receipt_for_cancel``)."""
     return RetailCredit.objects.filter(
-        mydata_status=MyDataStatus.CONFIRMED, mydata_mark__isnull=False
+        mydata_status=MyDataStatus.CONFIRMED,
+        mydata_mark__isnull=False,
+        mydata_cancel_unanswered_at__isnull=True,
+        invoice__mydata_cancel_unanswered_at__isnull=True,
     )

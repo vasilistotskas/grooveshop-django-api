@@ -8,6 +8,7 @@ ValueError usage.
 
 Exception Hierarchy:
     OrderServiceError (base)
+    ├── OrderDeletionError
     ├── StockError
     │   ├── InsufficientStockError
     │   └── StockReservationError
@@ -26,7 +27,7 @@ Exception Hierarchy:
     ├── OrderCartChangedError
     ├── OrderNotFoundError
     ├── InvalidStatusTransitionError
-    ├── CanceledVoucherNumberError
+    ├── TrackingRefusedError
     ├── OrderCancellationError
     │   └── OrderNotCancelableError
     │   └── ParcelWithCourierError
@@ -48,6 +49,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.utils.translation import gettext as _
 
 from order.enum.payment_start import PaymentRefusal
+lazy from order.edit_rules import TrackingRefusal
 
 
 class OrderServiceError(Exception):
@@ -58,6 +60,11 @@ class OrderServiceError(Exception):
     allowing for broad exception handling when needed while still maintaining
     specific exception types for detailed error handling.
     """
+
+
+class OrderDeletionError(OrderServiceError):
+    def __init__(self) -> None:
+        super().__init__(_("An order is a tax record and cannot be deleted."))
 
 
 class StockError(OrderServiceError):
@@ -79,7 +86,8 @@ class InsufficientStockError(StockError):
 
     Attributes:
         product_id (int): The ID of the product with insufficient stock
-        available (int): The available stock quantity
+        available (int): The units that can be had, 0 when other carts hold
+            more than the stock
         requested (int): The requested stock quantity
 
     Example:
@@ -93,15 +101,16 @@ class InsufficientStockError(StockError):
 
         Args:
             product_id: The ID of the product with insufficient stock
-            available: The available stock quantity
+            available: The stock without what others hold, which is below
+                zero when a count or an import lowered the stock under holds
             requested: The requested stock quantity
         """
         self.product_id = product_id
-        self.available = available
+        self.available = max(0, available)
         self.requested = requested
         super().__init__(
             f"Product {product_id} has insufficient stock. "
-            f"Available: {available}, Requested: {requested}"
+            f"Available: {self.available}, Requested: {requested}"
         )
 
 
@@ -386,7 +395,7 @@ class ShippingRefusedError(InvalidOrderDataError):
 
 class PickupPointUnfitError(InvalidOrderDataError):
     """Raised when the chosen pickup point cannot be confirmed to take the
-    cart's parcel (``shipping.interfaces.PickupPointUnfit``). Answered as
+    cart's parcel (``shipping.exceptions.PickupPointUnfit``). Answered as
     the field error ``code`` (``pickup_point_too_small``,
     ``pickup_point_size_unknown``) on the carrier's location field."""
 
@@ -595,15 +604,13 @@ class InvalidStatusTransitionError(OrderServiceError):
         )
 
 
-class CanceledVoucherNumberError(OrderServiceError):
-    """The tracking number given for an order is of a voucher of its own that
-    was canceled: no parcel travels under it."""
+class TrackingRefusedError(OrderServiceError):
+    """The tracking number given for an order is not written on it, for the
+    reason *refusal* names (``order.edit_rules.tracking_refusal``)."""
 
-    def __init__(self, tracking_number: str):
-        self.tracking_number = tracking_number
-        super().__init__(
-            f"Tracking number {tracking_number} is of a canceled voucher"
-        )
+    def __init__(self, refusal: TrackingRefusal):
+        self.refusal = refusal
+        super().__init__(f"{refusal.code}: {refusal.message}")
 
 
 class OrderCancellationError(OrderServiceError):

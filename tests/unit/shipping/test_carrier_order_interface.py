@@ -96,9 +96,6 @@ class _FakeCarrier(ShippingCarrierInterface):
     def fetch_tracking_events(self, shipment) -> list[dict[str, Any]]:
         return []
 
-    def holds_the_parcel(self, shipment) -> bool:
-        return False
-
     def voucher(self, shipment):
         return None
 
@@ -258,11 +255,16 @@ class TestAdmin:
         admin = self._admin()
         request = _request()
 
-        assert list(admin.get_search_fields(request))[-3:] == [
+        assert {
+            field
+            for field in admin.get_search_fields(request)
+            if "_shipment__" in field
+        } == {
+            "acs_shipment__voucher_no",
             "boxnow_shipment__parcel_id",
             "boxnow_shipment__delivery_request_id",
             "boxnow_shipment__locker_external_id",
-        ]
+        }
         assert _filter_names(admin, request)[-1] == (
             "boxnow_shipment__parcel_state"
         )

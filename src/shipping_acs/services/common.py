@@ -26,6 +26,7 @@ from core.enum import FloorChoicesEnum
 from country.address import normalize_postcode, postcode_matches
 from country.models import Country
 from order.models.order import Order
+from shipping.enum import ParcelOutcome
 from shipping.services import CourierNotes
 from shipping_acs import config as acs_config
 from shipping_acs.enum.shipment_state import AcsShipmentState
@@ -54,14 +55,17 @@ SHIPPED_STATES: frozenset[AcsShipmentState] = frozenset(
 )
 
 
-PRE_SHIPPED_ORDER_STATUSES: frozenset[str] = frozenset(
-    {"PENDING", "PROCESSING"}
-)
-
-
-TERMINAL_ORDER_STATUSES: frozenset[str] = frozenset(
-    {"DELIVERED", "COMPLETED", "CANCELED", "RETURNED", "REFUNDED"}
-)
+# What each state says of how the parcel ended. RETURNED is one that turned
+# around, ten days after it could not be delivered (its REST manual, April 2026,
+# p. 20): the store has it once ACS delivered it back (``BACK_IN_STORE``). A
+# canceled voucher does not say: it can be retired before the pickup or while
+# the parcel travels. No report of ACS gives LOST.
+PARCEL_OUTCOME: dict[str, ParcelOutcome] = {
+    AcsShipmentState.DELIVERED: ParcelOutcome.DELIVERED,
+    AcsShipmentState.RETURNED: ParcelOutcome.COMING_BACK,
+    AcsShipmentState.LOST: ParcelOutcome.LOOKED_FOR,
+    AcsShipmentState.CANCELED: ParcelOutcome.UNCLEAR,
+}
 
 
 # Subset of ACS_Create_Voucher params we mirror onto ``shipment.metadata

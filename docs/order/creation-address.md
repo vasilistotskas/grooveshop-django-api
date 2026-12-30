@@ -207,8 +207,7 @@ address it cannot place (prod order #316: street "1", street number
     the provider names now
     (`ShippingCarrierInterface.has_live_voucher(shipment)`, which follows from
     the carrier's `voucher(shipment)`, from the shipment row alone). ACS: a voucher number on a shipment that is not canceled
-    (ACS keeps the number of a canceled voucher on its row, which is why this
-    is not `holds_the_parcel`), or a request that may have reached ACS: a
+    (ACS keeps the number of a canceled voucher on its row), or a request that may have reached ACS: a
     mint claim is out (`metadata.mint_started_at`) or its outcome is unknown
     (`voucher_request_unknown_at`). **A local cancel does not release a
     request still outstanding**: a canceled shipment with a claim or an
@@ -270,7 +269,13 @@ address it cannot place (prod order #316: street "1", street number
     `FOR NO KEY UPDATE` lock and then the order's carrier shipment rows
     (`shipping.locks.lock_order_and_shipments`, the order first), and only
     then let Django open its nested transaction and read the object; the
-    locks last to the outer commit. A shipment form (its page and its inline)
+    locks last to the outer commit. If the courier changed while the page
+    was open, an untouched shipment section follows the current courier
+    without a word. Edits to the section of the courier that went refuse
+    the save once and are quoted; saving again keeps the current shipment
+    and applies the order's own edits, subject to the same voucher locks
+    (`docs/core-patterns.md`, "A change page saved over a row that moves").
+    A shipment form (its page and its inline)
     saves only the columns it changed, so what a carrier path wrote on the
     row meanwhile (a staff check, an orphan parcel, a claim) is never written
     back stale (a money field is saved with its currency column). A
@@ -339,8 +344,8 @@ address it cannot place (prod order #316: street "1", street number
   confirmation page (`tenant.deletion.PublicReferenceDataDeletionMixin`)
   and a `pre_delete` receiver in `src/tenant/signals.py` refuses every other
   path. A country is also refused when a store uses one of its regions,
-  because the regions go with it. Soft-deleted orders count (the foreign
-  key is still there); simple-history rows do not. Deleting a row nobody
+  because the regions go with it. Rows kept by simple-history do
+  not count. Deleting a row nobody
   uses works from the platform admin. Both ends of a store's use are
   found from the models' own reverse relations, hidden ones included, so
   a new model with a foreign key to `Country` is covered without a list

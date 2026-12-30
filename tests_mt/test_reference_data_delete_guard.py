@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import pytest
 from django.contrib import admin as django_admin
+from django.db import transaction
 from django.db.models import ProtectedError
 from django.test import RequestFactory
 from django_tenants.utils import schema_context
@@ -64,8 +65,7 @@ def _make_exclusion(country, region):
 
 
 def _discard(row) -> None:
-    """Remove a row for real: a soft-deleted order still holds its FK, so
-    go through the plain base manager rather than ``row.delete()``."""
+    """Remove the fixture and its foreign key through the base manager."""
     type(row)._base_manager.filter(pk=row.pk).delete()
 
 
@@ -155,7 +155,10 @@ def test_another_stores_use_refuses_a_delete_issued_from_this_store(
         order = _make_order(country, None)
     try:
         with schema_context(mt_tenant_b.schema_name):
-            with pytest.raises(ProtectedError, match=mt_tenant.name):
+            with (
+                pytest.raises(ProtectedError, match=mt_tenant.name),
+                transaction.atomic(),
+            ):
                 Country.objects.get(pk=country.pk).delete()
         with schema_context("public"):
             assert Country.objects.filter(pk=country.pk).exists()

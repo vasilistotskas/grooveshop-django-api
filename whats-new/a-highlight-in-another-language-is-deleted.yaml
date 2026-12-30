@@ -1,0 +1,10 @@
+kind: fixed
+area: catalog
+audience: staff
+feature: null
+el:
+  title: Διαγράφεται ένα πλεονέκτημα που έχει κείμενο μόνο στην άλλη γλώσσα
+  body: Αν ένα πλεονέκτημα προϊόντος είχε κείμενο μόνο στα Αγγλικά, η διαγραφή του από την ελληνική καρτέλα έβγαζε σφάλμα και δεν αποθηκευόταν τίποτα. Τώρα διαγράφεται, και το ιστορικό γράφει ποιο ήταν.
+en:
+  title: A highlight written only in the other language can be deleted
+  body: If a product highlight had text only in English, deleting it from the Greek tab ended in an error and nothing was saved. It is deleted now, and the history says which one it was.

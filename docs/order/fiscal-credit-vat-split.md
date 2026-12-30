@@ -89,15 +89,16 @@ re-reads it under the order lock): a refund the provider made for an attempt
 staff declined meanwhile is booked as a refund nobody claimed, never reviving
 the attempt. `receipt_deferred` means "waiting for undecided sources" and
 nothing more: `allocate_credit_sources` clears it when it asks for the receipt
-again, so a receipt that then fails follows the normal failure path.
+again. A final failure before a receipt exists then puts the sale on the
+[missing receipts list](fiscal-receipt-canceled.md) (L11).
 
 **Whatever is undecided blocks the three things that depend on the books being
 complete.** (1) The **receipt**: `_persist_invoice_row` raises
 `ReceiptDeferred` (a `ReceiptNotIssuable`) while an undecided source remains,
 because the receipt could not net it and, once the row exists, nothing would
 ever credit it; `generate_order_invoice` flags the order
-(`metadata["receipt_deferred"]`) and the periodic task issues the receipt once
-nothing is undecided, then clears the flag. The receipt is netted by the
+(`metadata["receipt_deferred"]`) and once nothing is undecided the periodic
+task clears the flag and asks for the receipt. The receipt is netted by the
 allocations that moved before it, and `refunded_before_receipt` (the
 fully-refunded guard) adds up the same rows, so a duplicate payment given back
 is not a return of the sale. (2) The **settlement credit** of a closed order
@@ -166,6 +167,13 @@ not known there, so a source decided late owes what it would have owed decided
 on time). The excess is also capped by money: at most what the provider still
 holds (captures less refunds less every dispute, `Overcharge.excess_held`),
 so no refund can pay back more than is left.
+
+**An order that closed unpaid** is credited in full by its settlement credit, so
+nothing given back from then on owes a credit of its own: the ledger's money is
+all excess (`Overcharge.excess_held`), and a gift card's part is taken as such
+(`allocate_order`, `RefundClaimAllocation`). A source from before the close
+(`had_closed_unpaid` at its own cut) keeps what it owed, and the settlement
+takes the rest.
 
 **One cut for every input:** a source owes the same whenever it is decided,
 because everything its decision reads is as it stood at its own cut (the ledger

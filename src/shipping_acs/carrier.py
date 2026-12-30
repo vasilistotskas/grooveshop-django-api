@@ -8,7 +8,8 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any, ClassVar
 
-from django.db.models import Exists, OuterRef, Q
+from django.db.models import Exists, Func, JSONField, OuterRef, Q, QuerySet
+from django.db.models.functions import JSONArray, JSONObject
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
 from djmoney.money import Money
@@ -23,6 +24,7 @@ from shipping.interfaces import (
     AdminPage,
     AdminPages,
     AttentionRow,
+    CollectedCash,
     OrderShipmentField,
     PickupPointInAnotherCountry,
     PickupPointUnknown,
@@ -39,6 +41,7 @@ from shipping_acs import (
     shipment_rows,
 )
 from shipping_acs import config as acs_config
+from shipping_acs.attention import unremitted_cod_shipments
 from shipping_acs.demo import create_demo_shipment
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.models import (
@@ -47,27 +50,19 @@ from shipping_acs.models import (
 )
 from shipping_acs.models.shipment import BACK_IN_STORE
 from shipping_acs.serializers.shipment import AcsShipmentDetailSerializer
+from shipping_acs.services.cod import AcsCod
+from shipping_acs.services.common import PARCEL_OUTCOME
 from shipping_acs.services.documents import AcsDocuments
 from shipping_acs.services.mint_claims import AcsMintClaims
 from shipping_acs.services.minting import AcsVoucherMinting
+from shipping_acs.services.order_status import AcsOrderStatus
 from shipping_acs.services.stations import AcsStations
 from shipping_acs.services.voucher_repairs import AcsVoucherRepairs
 from shipping_acs.tasks import vouchers as voucher_tasks
 from tenant import celery as tenant_celery
-lazy from shipping_acs.admin.shipment import AcsShipmentOrderInline
+lazy from shipping_acs.admin.inlines import AcsShipmentOrderInline
 
 logger = logging.getLogger(__name__)
-
-# How each final state left the goods. RETURNED is a parcel that turned around:
-# the store has it once ACS delivered it back (``BACK_IN_STORE``). A canceled
-# voucher does not say: it can be retired before the pickup or while the parcel
-# travels.
-PARCEL_OUTCOME: dict[str, ParcelOutcome] = {
-    AcsShipmentState.DELIVERED: ParcelOutcome.DELIVERED,
-    AcsShipmentState.RETURNED: ParcelOutcome.NOT_BACK,
-    AcsShipmentState.LOST: ParcelOutcome.NOT_BACK,
-    AcsShipmentState.CANCELED: ParcelOutcome.UNCLEAR,
-}
 
 # The admin's colour of each shipment state (an Unfold label variant).
 SHIPMENT_STATE_VARIANT: dict[str, str] = {
@@ -103,6 +98,12 @@ class AcsCarrier(ShippingCarrierInterface):
         "acs_shipment__station_destination",
     )
 
+    # An order keeps the voucher here also when another parcel's number took
+    # its place on the order.
+    admin_order_search_fields: ClassVar[tuple[str, ...]] = (
+        "acs_shipment__voucher_no",
+    )
+
     location_keys: ClassVar[tuple[str, ...]] = (
         "acs_station_external_id",
         "acs_station_branch",
@@ -135,7 +136,7 @@ class AcsCarrier(ShippingCarrierInterface):
         return AcsVoucherRepairs.can_cancel_voucher(shipment)
 
     def has_label(self, shipment: Any) -> bool:
-        return bool(shipment.voucher_no)
+        return shipment.standing_number is not None
 
     def fetch_label_bytes(
         self, shipment: Any, *, by_store_staff: bool
@@ -201,9 +202,14 @@ class AcsCarrier(ShippingCarrierInterface):
             )
         )
 
-    def holds_the_parcel(self, shipment: Any) -> bool:
-        """ACS minted (or staff adopted) the voucher."""
-        return bool(shipment.voucher_no)
+    def holds_the_parcel_q(self) -> Q:
+        return Q(
+            Exists(
+                AcsShipment.objects.filter(
+                    order=OuterRef("pk"), voucher_no__gt=""
+                )
+            )
+        )
 
     def voucher(self, shipment: Any) -> Voucher | None:
         """The voucher ACS minted (or staff adopted), else the request for
@@ -235,6 +241,70 @@ class AcsCarrier(ShippingCarrierInterface):
             return Voucher(VoucherState.CANCELED, shipment.voucher_no)
         return None
 
+    def shipment_number(self, shipment: Any) -> str:
+        return shipment.voucher_no or ""
+
+    def parcel_numbers(self, shipment: Any) -> frozenset[str]:
+        """With the child vouchers of an order that ships in several boxes."""
+        children = (shipment.metadata or {}).get("multipart_vouchers") or []
+        return super().parcel_numbers(shipment) | frozenset(children)
+
+    @staticmethod
+    def _under_orders_number_q() -> Q:
+        number = OuterRef("tracking_number")
+        return Q(voucher_no=number) | Q(
+            metadata__contains=JSONObject(multipart_vouchers=JSONArray(number))
+        )
+
+    def under_orders_number_q(self) -> Q:
+        return Q(
+            Exists(
+                AcsShipment.objects.filter(
+                    self._under_orders_number_q(),
+                    order=OuterRef("pk"),
+                )
+            )
+        )
+
+    def holds_another_parcel_q(self) -> Q:
+        return Q(
+            Exists(
+                AcsShipment.objects.filter(
+                    order=OuterRef("pk"), voucher_no__isnull=False
+                )
+                .exclude(shipment_state=AcsShipmentState.CANCELED)
+                .exclude(self._under_orders_number_q())
+            )
+        )
+
+    def apply_last_report(self, shipment: Any) -> None:
+        AcsOrderStatus._apply_order_status_transition(shipment)
+
+    def unbooked_collections(self) -> QuerySet[AcsShipment]:
+        return AcsCod.unbooked_collections()
+
+    def collects_cash(self, shipment: Any) -> bool:
+        return AcsCod.collects_cash(shipment)
+
+    def cash_not_paid_out_q(self, before: datetime) -> Q:
+        return Q(
+            Exists(
+                unremitted_cod_shipments(before).filter(order=OuterRef("pk"))
+            )
+        )
+
+    def collected_cash(self, shipment: Any) -> CollectedCash:
+        return AcsCod.collected_cash(shipment, voucher_no=shipment.voucher_no)
+
+    def disown_cash(self, cash: CollectedCash) -> None:
+        AcsCod.release_payout(cash.reference)
+
+    def awaits_voucher(self, shipment: Any) -> bool:
+        return (
+            shipment.shipment_state == AcsShipmentState.PENDING_CREATION
+            and self.voucher(shipment) is None
+        )
+
     def canceled_numbers(self, shipment: Any) -> frozenset[str]:
         numbers = set((shipment.metadata or {}).get("previous_vouchers", []))
         if (
@@ -243,6 +313,20 @@ class AcsCarrier(ShippingCarrierInterface):
         ):
             numbers.add(shipment.voucher_no)
         return frozenset(numbers)
+
+    def canceled_number_q(self) -> Q:
+        number = OuterRef("tracking_number")
+        canceled = Q(shipment_state=AcsShipmentState.CANCELED)
+        shipments = AcsShipment.objects.filter(
+            (Q(voucher_no=number) & canceled)
+            | Q(
+                metadata__previous_vouchers__contains=Func(
+                    number, function="to_jsonb", output_field=JSONField()
+                )
+            ),
+            order=OuterRef("pk"),
+        )
+        return Q(Exists(shipments.exclude(Q(voucher_no=number) & ~canceled)))
 
     def pickup_point_address(self, shipment: Any) -> PostalAddress | None:
         """The station's address, only from the catalogue row of the exact

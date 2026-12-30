@@ -26,7 +26,7 @@ from decimal import Decimal
 from typing import Any, ClassVar
 
 from django.contrib.admin.options import InlineModelAdmin
-from django.db.models import Q
+from django.db.models import Q, QuerySet
 from django.dispatch import Signal
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
@@ -61,6 +61,16 @@ class Voucher:
 
     state: VoucherState
     number: str = ""
+
+
+@dataclass(frozen=True)
+class CollectedCash:
+    """The cash a courier collected with a parcel, as the payment ledger
+    names it: the courier's code there and the parcel's number."""
+
+    amount: Money
+    provider: str
+    reference: str
 
 
 @dataclass(frozen=True)
@@ -127,43 +137,6 @@ PICKUP_POINT_UNAVAILABLE = _(
 PICKUP_POINT_IN_ANOTHER_COUNTRY = _(
     "This pickup point is not in the delivery country. Choose another one."
 )
-
-
-PICKUP_POINT_TOO_SMALL = _(
-    "This locker has no compartment for your order's size. Choose another one."
-)
-
-
-PICKUP_POINT_SIZE_UNKNOWN = _(
-    "We cannot confirm yet that this locker takes your order's size. "
-    "Choose another one."
-)
-
-
-class PickupPointUnfit(ValueError):
-    """The pickup point cannot be confirmed to take the order's parcel: no
-    order is sent there (``assert_pickup_point_fits``). ``code`` is the
-    stable code the API answers with, ``message`` what the shopper reads."""
-
-    code: str
-    message: Any
-
-
-class PickupPointTooSmall(PickupPointUnfit):
-    """The pickup point lists the compartment sizes it has, and not the
-    order's."""
-
-    code = "pickup_point_too_small"
-    message = PICKUP_POINT_TOO_SMALL
-
-
-class PickupPointSizeUnknown(PickupPointUnfit):
-    """The pickup point's compartment sizes are not known yet (a locker the
-    carrier's size list does not hold yet): whether it takes the order
-    cannot be told."""
-
-    code = "pickup_point_size_unknown"
-    message = PICKUP_POINT_SIZE_UNKNOWN
 
 
 class PickupPointInAnotherCountry(ValueError):
@@ -379,13 +352,14 @@ class ShippingCarrierInterface(ABC):
         """
         return None
 
-    @abstractmethod
-    def holds_the_parcel(self, shipment: Any) -> bool:
-        """Whether the carrier has accepted the parcel of *shipment*: its
-        voucher or parcel exists at the carrier, not only the local row a
-        checkout writes before asking for one. What a receipt with
-        movement indication waits for (``order.accounting.receipt_rules.
-        receipt_issuable``)."""
+    def holds_the_parcel_q(self) -> Q | None:
+        """Orders whose parcel this carrier has accepted: a voucher or parcel
+        exists at the carrier, not only the local row a checkout writes before
+        asking for one, as a ``Q`` on ``Order``. A canceled one counts: ask
+        :meth:`voucher` for its state.
+
+        Default: ``None``, for a carrier that issues no vouchers."""
+        return None
 
     @abstractmethod
     def voucher(self, shipment: Any) -> Voucher | None:
@@ -400,13 +374,34 @@ class ShippingCarrierInterface(ABC):
         carrier (in flight, or of unknown outcome): what locks the order's
         delivery (``order.edit_rules``). The voucher carries the address
         as it was when it was requested, and the carrier is not told of a
-        later edit. A canceled voucher releases the lock, which is why this
-        is not :meth:`holds_the_parcel`: ACS keeps the number of a canceled
-        voucher on the row."""
+        later edit. A canceled voucher releases the lock (ACS keeps
+        the number of a canceled voucher on the row)."""
         voucher = self.voucher(shipment)
         return (
             voucher is not None and voucher.state is not VoucherState.CANCELED
         )
+
+    def shipment_number(self, shipment: Any) -> str:
+        """The number *shipment* has at the carrier, canceled or not; empty
+        before it has one.
+
+        Default: empty, for a carrier that issues no vouchers."""
+        return ""
+
+    def parcel_numbers(self, shipment: Any) -> frozenset[str]:
+        """Every number the parcels of *shipment* travel under: its own, and
+        those of the other boxes of one shipment. An order that names one of
+        them follows *shipment* (``shipping.followed_parcel.order_follows``)."""
+        number = self.shipment_number(shipment)
+        return frozenset({number} if number else ())
+
+    def awaits_voucher(self, shipment: Any) -> bool:
+        """Whether the voucher or parcel of *shipment* is still to be
+        requested: none came yet, none was canceled, and no request is out.
+        Read from the shipment row only, no carrier call.
+
+        Default: never, for a carrier that issues no vouchers."""
+        return False
 
     def canceled_numbers(self, shipment: Any) -> frozenset[str]:
         """The numbers of the vouchers or parcels of *shipment* that were
@@ -416,6 +411,83 @@ class ShippingCarrierInterface(ABC):
 
         Default: none, for a carrier that issues no vouchers."""
         return frozenset()
+
+    def canceled_number_q(self) -> Q | None:
+        """Orders whose number (``Order.tracking_number``) is one of the
+        :meth:`canceled_numbers` of their shipment with this carrier and not
+        of its voucher that is live now, as a ``Q`` on ``Order``.
+
+        Default: ``None``, for a carrier that issues no vouchers."""
+        return None
+
+    def under_orders_number_q(self) -> Q | None:
+        """Orders whose shipment with this carrier travels under
+        ``Order.tracking_number`` (:meth:`parcel_numbers`), as a ``Q`` on
+        ``Order``; ``None`` for a carrier with no vouchers."""
+        return None
+
+    def holds_another_parcel_q(self) -> Q | None:
+        """Orders whose shipment with this carrier has a voucher or parcel
+        nobody canceled, and whose number (``Order.tracking_number``) is none
+        of its :meth:`parcel_numbers`, as a ``Q`` on ``Order``.
+
+        Default: ``None``, for a carrier that issues no vouchers."""
+        return None
+
+    def apply_last_report(self, shipment: Any) -> None:
+        """Do to the order of *shipment*, locked with it by the caller, what
+        the carrier last reported on its parcel, as if it came now
+        (``shipping.parcel_reports``).
+
+        Default: nothing, for a carrier that reports nothing."""
+
+    def unbooked_collections(self) -> QuerySet[Any] | None:
+        """The shipments whose cash this carrier proved that it collected and
+        that is missing from their orders' ledger, though it belongs there
+        (``OfflineSettlementService.is_unbooked_q``); not the demo store's
+        invented ones.
+
+        Default: ``None``, for a carrier that collects no cash."""
+        return None
+
+    def early_returns(self) -> QuerySet[Any] | None:
+        """The shipments delivered after a report that did not end their way
+        (``shipping.enum.MAY_STILL_ARRIVE``), whose orders were returned by it
+        and still are, though never delivered before; not the demo store's
+        invented ones.
+
+        Default: ``None``, for a carrier that gives no such report."""
+        return None
+
+    def collects_cash(self, shipment: Any) -> bool:
+        """Whether the parcel of *shipment* is paid on delivery, with an
+        amount to collect, so that this carrier reports the cash itself.
+
+        Default: never, for a carrier that collects no cash."""
+        return False
+
+    def cash_not_paid_out_q(self, before: datetime) -> Q | None:
+        """Orders with a parcel that this carrier delivered for cash before
+        *before* and has not paid out, as a ``Q`` on ``Order``; not the demo
+        store's invented ones.
+
+        Default: ``None``, for a carrier whose proof of the cash is the
+        delivery, or that collects none."""
+        return None
+
+    def collected_cash(self, shipment: Any) -> CollectedCash:
+        """The cash this carrier collected with the parcel of *shipment*, one
+        of :meth:`unbooked_collections`.
+
+        Default: refused, for a carrier that collects no cash."""
+        raise NotImplementedError(f"The {self.code} carrier collects no cash.")
+
+    def disown_cash(self, cash: CollectedCash) -> None:
+        """The ledger holds *cash*, which this carrier says it collected with
+        a parcel, for another order, so it was not booked: take its proof off
+        the shipment, for staff to find.
+
+        Default: nothing, for a carrier whose proof is the delivery."""
 
     def pickup_point_address(self, shipment: Any) -> PostalAddress | None:
         """The address of the pickup point (a locker, a station) the parcel
@@ -564,7 +636,7 @@ class ShippingCarrierInterface(ABC):
         *,
         items: Iterable[tuple[Any, int]],
     ) -> None:
-        """Raise :class:`PickupPointUnfit` when the pickup point
+        """Raise ``shipping.exceptions.PickupPointUnfit`` when the pickup point
         *location* names cannot take ``items`` packed as the carrier
         packs them. Called once the point is known to exist
         (:meth:`deliverable_pickup_point`). Default: every point fits."""

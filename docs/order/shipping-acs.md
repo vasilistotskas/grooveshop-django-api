@@ -116,8 +116,9 @@ and says which file holds each § number used here.
     the order can no longer be sent: its request cannot be built, or the
     mint refuses it because the shopper owes the money online again
     (`ShipmentAwaitingPaymentError`; the payment that settles it
-    dispatches the mint again) or because the order ships nothing
-    (`ShipmentNotNeededError`). A request that was let through and never
+    dispatches the mint again), because the order ships nothing
+    (`ShipmentNotNeededError`) or because its parcel goes another way
+    (`VoucherNotRequestedError`). A request that was let through and never
     reached ACS (a connection never made, the request cap, 403/406), or
     that something other than ACS answered while a hold is in force (an
     HTTP 4xx outside ACS's envelope, `AcsUndocumentedHttpError`), keeps
@@ -334,7 +335,8 @@ and says which file holds each § number used here.
   `AcsCod.reconcile_cod_payout`). Backfill missed dates with
   `manage.py reconcile_acs_cod --days N [--silent]` (`--silent`
   suppresses customer COMPLETED notifications — mandatory for
-  backfills).
+  backfills). Payouts already here whose cash is on no ledger are booked by
+  `manage.py book_collected_cash` ([§5.6](replaced-parcel.md)).
 - **COD received outside ACS**: the nightly `alert_unremitted_cod_payouts`
   treats a delivered COD parcel as unremitted unless an `AcsCodPayout`
   exists for its voucher (ACS's own statement). When the merchant was
@@ -345,8 +347,8 @@ and says which file holds each § number used here.
   shipment is a DELIVERED COD with an amount due, has no `AcsCodPayout`
   and is not already recorded; it stamps `cod_received_outside_acs_at/_by/
   _note` (audited by simple-history) under the shipment row lock and marks
-  the order paid through `_mark_cod_order_paid_if_pending` (silent, a
-  no-op if already paid). `_unremitted_cod_rows` then skips the parcel. No
+  the order paid through `record_collected_cash` (silent, a no-op if this
+  collection is booked). `_unremitted_cod_rows` then skips the parcel. No
   `AcsCodPayout` is ever created for it.
 - HTTP 403/406 (`AcsAuthError`) is **retryable**; only a persistent
   rejection means a bad key/IP. ACS answers 406 to overlapping calls
@@ -411,6 +413,10 @@ and says which file holds each § number used here.
     `ACS_STATIONS_HTTP_TIMEOUT` (45 s): a large answer that took 5 to 22 s
     and hit the 15 s `ACS_HTTP_TIMEOUT` on the first call of 5 nights of
     8 (2026-11-26 to 12-03). Its slot lease follows that timeout.
+    On `AcsRetryableError` the nightly task waits 6, 12 and 24 minutes
+    between attempts. With no jitter the last retry comes at least 42
+    minutes after the first attempt, past the half-hour outages seen
+    on 20 and 27 December 2026.
 - A refused or uncollected COD parcel: ACS records `attempted` (order →
   SHIPPED), texts the customer and holds the parcel about ten days, then
   reports `returned_flag=1` → shipment RETURNED → order RETURNED, and the
@@ -481,7 +487,10 @@ and says which file holds each § number used here.
 - The stale digest's "stranded mint" class (`pending_creation` > 24 h)
   excludes shipments whose voucher request has an unknown outcome (their
   own alert and counter; its remedy, "Issue ACS voucher now", is what they
-  must not get) and orders awaiting their online payment: the auto-cancel owns
+  must not get), orders whose voucher is not requested
+  (`shipping.voucher_requests.may_request_q`: another parcel's number, or
+  shipped without one and staff did not ask since), and orders awaiting their
+  online payment: the auto-cancel owns
   those, and "Issue ACS voucher now" must not be offered for unpaid
   goods. The exclusion is `awaiting_online_payment_q("order__")`, the
   same rule as `OrderQuerySet.awaiting_online_payment()` and the

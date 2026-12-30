@@ -45,10 +45,11 @@ platform issues for (`MyDataConfig.is_ready`), whose parcel came back
 |---|---|---|
 | ACS `returned` with `returned_flag=1` and `delivery_flag=1`, BOX NOW `returned` | `RETURNED` | issued, whatever the order's status |
 | ACS or BOX NOW `delivered` | `DELIVERED` | none |
-| ACS `returned` with `returned_flag=1` alone, ACS `lost`; BOX NOW `expired`, `accepted_for_return`, `missing`, `lost`, and any scan after one of them that is not a final state | `NOT_BACK` | none yet, and an order note says so |
+| ACS `returned` with `returned_flag=1` alone; BOX NOW `accepted_for_return`, a depot scan after `expired`, and any scan after either | `COMING_BACK` | none yet, and an order note says so |
+| BOX NOW `expired` (`UNCOLLECTED`); BOX NOW `missing` and `lost` (`LOOKED_FOR`) | the parcel may still arrive ([§5.6](replaced-parcel.md)) | none yet, and an order note says so if staff marked the order as returned |
 | BOX NOW `canceled` | `NEVER_LEFT` | none, and staff cannot issue one: BOX NOW cancels a parcel only before the pickup |
 | ACS `canceled` | `UNCLEAR` | none by itself: a voucher can be retired before the pickup or on the road, so an order note asks staff to decide |
-| anything else | not said | issued when staff mark the order as returned |
+| anything else | not said | issued when staff mark the order as returned, unless it follows another parcel |
 
 - **An order need not be RETURNED.** One canceled while its parcel could not be
   stopped stays CANCELED, and its parcel comes back all the same. The ACS poll
@@ -57,11 +58,18 @@ platform issues for (`MyDataConfig.is_ready`), whose parcel came back
   after the cancel (`watched_return_q`, `src/shipping_acs/tasks/tracking.py`).
   Staff can also issue its return receipt from the order, which cannot be marked
   as returned.
-- **RETURNED does not mean the parcel is back.** BOX NOW's `expired` makes the
-  order RETURNED when nobody collected it in time. The receipt waits for
-  `returned`, by webhook or by the poll, which asks about an expired parcel
-  every `RETURNING_PARCEL_POLL_HOURS` (6) until `RETURNED_PARCEL_WATCH_DAYS` after
-  its last event. Staff issue it from the order if it never comes.
+- **An order that follows another parcel says nothing of this one**
+  ([§5.6](replaced-parcel.md)): that it was delivered or returned is of the parcel
+  staff sent in its place. The receipt declared the movement of the first, whose
+  carrier alone decides, and the ACS poll follows it for that
+  (`watched_replaced_q`). When the other one is of the store's second carrier, the
+  first is still the parcel of the carrier the order's provider names
+  (`ShippingService.parcel_outcome`; [§5.6](replaced-parcel.md), rows 22 to 26).
+- **RETURNED does not mean the parcel is back.** The order is RETURNED once BOX
+  NOW has the parcel on its way to the store ([§5.6](replaced-parcel.md)), days
+  before it hands it over. The receipt waits for `returned`, by webhook or by
+  the poll ([§5.2](shipping-boxnow.md)). Staff issue it from the order if it
+  never comes.
 - **ACS says `returned` when the parcel turns around**, not when the store has
   it. Its REST manual (April 2026, tracking summary): first `shipment_status` 6,
   «προς επιστροφή», and at the end 7, «όταν παραδοθεί στον αποστολέα μαζί με
@@ -136,9 +144,10 @@ still issue it.
   there. After that nothing issues another by itself, the carrier's reports
   included: staff do, from the order.
 - **The retail receipt cannot be canceled under a live return receipt**, one
-  AADE registered or may have. The order's action and the cancel task both
-  refuse and say to cancel the return receipt first. The two sends share one
-  claim (`credit_receipts.receipt_claim_key`), so neither starts while the other runs.
+  AADE registered or may have, by the rule a credit follows
+  ([`fiscal-receipt-canceled.md`](fiscal-receipt-canceled.md)). The order's action and
+  the cancel task both refuse and say to cancel the return receipt first. The two
+  sends share one claim (`cancel_claim.receipt_claim`), so neither starts while the other runs.
 - **A return receipt whose retail receipt was canceled first** is never sent: its
   row is closed as canceled with the code `RECEIPT` and an order note. If an
   earlier send of it went unanswered, its MARK is looked up before that; found,

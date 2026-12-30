@@ -45,17 +45,71 @@ Rules both carriers share:
   the shipment recorded CANCELED, as for a canceled order
   ([BOX NOW](shipping-boxnow.md)). No receipt with movement indication is
   issued for such an order (`receipt_issuable`).
+- **No voucher for a parcel that goes another way**
+  (`src/shipping/voucher_requests.py`, #1423): its number would take the place
+  of the one the customer follows. Both mint choke points ask `may_request`
+  under the order's lock and raise `VoucherNotRequestedError`:
+  - *By itself* (the first request, a retry, a held ACS request, a payment) a
+    voucher is requested only for an order that is not shipped and has no
+    tracking number (`requested_by_itself`; the number of a canceled voucher is
+    none, `order.couriers.parcel_number`). Otherwise the task returns
+    `{"status": "not_requested"}`, with no retry and no alert, and notes why on
+    the order; the shipment's page says it too ("Voucher request").
+  - *By staff*, from the shipment's buttons, also for an order that is SHIPPED
+    with no number to follow (`requested_by_staff`), because nothing takes an
+    order back from SHIPPED. The dialog then asks whether the parcel is still
+    here (`shipping.admin_forms.VoucherRequestForm`), and the answer is stamped
+    on the shipment under the lock (`metadata["parcel_here_at"]`) for the task
+    and its retries: last of all, once the request is certain to be made. It
+    goes when the voucher comes, when another number is written on the order
+    (`end_parcel_here`, from the order's `post_save`), or when the task requests
+    none after all.
+  - Whoever ships an order whose voucher is still to be requested is told first
+    that it will not be (`drops_a_request`): the "Ship" dialog, an AI app's
+    proposal, and the list's "Mark selected orders as shipped", which then asks
+    before it runs. The staff API's `update_status` answers 409
+    `voucher_request_waiting` until it is sent `dropVoucherRequest`. Each judges
+    it again under the order's lock, so a request made after staff looked is not
+    ended unsaid: the list leaves that order out and says why
+    (`bulk_question.untold`), the dialog changes nothing, the proposal
+    is refused as `proposal_stale`.
+  - A request the courier may have taken already is settled as for any order
+    and is no new request: ACS's of unknown outcome by staff, BOX NOW's
+    uncertain creation by the sweep. No note says then that none was asked for.
+  - An alert's remedy that names one of these buttons is chosen by the caller
+    (`remedy_with_a_button`): where the button would request nothing, it says
+    why, after whatever is still to do (the store's missing credentials).
+- **No other tracking number while a voucher can be canceled or is asked for**
+  (`order.edit_rules.tracking_refusal`): a late voucher is real and writes its
+  own number. `add_tracking_info` (the API, the "Ship" dialog, AI apps) and the
+  order's form refuse it with `order_has_voucher` and what to do instead, by the
+  voucher's state: cancel it, wait for the answer, or settle it on the shipment.
+  A voucher the carrier would no longer cancel (`can_cancel_shipment`: on ACS's
+  pickup list, a BOX NOW parcel that moved, was lost or came back) keeps nothing
+  off: another parcel may go in its place, and nothing writes the voucher's
+  number again by itself. The "Ship" dialog then offers the voucher's number in
+  its boxes (`voucher_keeping_its_number` decides both), and refuses them empty:
+  the courier has a parcel of the order. What the first parcel does to the order
+  from then on is [§5.6](replaced-parcel.md).
+  The number and the request's claim are both written under the order's lock, so
+  one always sees the other.
+- **A canceled voucher is not shown to the customer.** The number stays on the
+  order and on the shipment, for staff. The carriers' serializers give
+  `standing_number` of the shipment (null once canceled) and no label, the
+  order's `trackingNumber` and `trackingDetails` give `loaded_parcel_number`,
+  judged by the shipment the same answer shows (`parcel_number` reads the
+  shipment as stored now), and a canceled voucher has no label to download, by
+  the order (`has_label`) or by its number.
 - **The receipt follows the voucher, never the other way round.** Every
   path that makes a voucher or parcel live records it with
   `Order.add_tracking_info`, and recording it issues the receipt with
-  movement indication (`issue_receipt_for_pickup`), also over a number
-  staff typed before the carrier held the parcel, the voucher's own number
-  included, for a
+  movement indication (`issue_receipt_for_pickup`), also when the order
+  already holds that number, for a
   store whose receipts the platform issues and that has set its dispatch
   point ([§7.4](fiscal-movement-receipts.md)), dated the day the voucher is
   created.
-  Only a voucher or parcel the carrier holds counts
-  (`ShippingCarrierInterface.holds_the_parcel`, asked through
+  Only a live voucher or parcel counts
+  (`ShippingCarrierInterface.voucher` with state `ISSUED`, asked through
   `ShippingService.carrier_holds_the_parcel`): a tracking number staff type
   on an order whose carrier holds none issues nothing.
   Nothing in shipping waits for myDATA: a receipt AADE does not answer for
@@ -327,8 +381,8 @@ accepting Cyprus orders at the Greek flat rate.
   A client keeps the same rule for every copy it holds (its cached
   route, its cached pages, a browser tab left open): it shows the date
   only before `estimatedDeliveryValidUntil`. The `shipping`, `products`
-  (the product's price, weight and size) and `promotions` surfaces all
-  purge it (`PRODUCT_SHIPPING_VIEW` / `PRODUCT_SHIPPING_HANDLER` in
+  (the product's price, weight and size), `promotions` and `categories`
+  (what a promotion on a category covers) surfaces all purge it (`PRODUCT_SHIPPING_VIEW` / `PRODUCT_SHIPPING_HANDLER` in
   `src/shipping/cache_surfaces.py`), and so does an edit of
   `DISPATCH_CUTOFF`: the `settings` surface it marks stale purges
   `shipping` with it (`related`). A live ACS price can move within
@@ -454,8 +508,10 @@ accepting Cyprus orders at the Greek flat rate.
 3. Decorate the adapter with `@register_provider` and import it in the app's
    `AppConfig.ready()`.
 4. Add `ShippingProvider` row in DB (admin or migration).
-5. Implement `_apply_order_status_transition` if your carrier emits state
-   events.
+5. Map its events to a `ParcelOutcome` and pass
+   `ORDER_STATUS_OF_OUTCOME.get(outcome)` to
+   `shipping.parcel_reports.move_order`, collected cash to
+   `record_collected_cash` ([§5.6](replaced-parcel.md)).
    If a canceled shipment leaves the order open (BoxNow), override
    `canceled_shipment_q` so the order shows under follow-up
    ([§2.3](state-machines.md)).
@@ -490,13 +546,13 @@ is the whole list:
 | Type | Sender | Where the work shows when the email is off |
 |---|---|---|
 | `ops.stale_shipments` | `check_stale_acs_shipments` digest, 09:00 | Dashboard "Stale ACS shipments" (`shipping_acs.attention.stale_shipment_q`) |
-| `ops.unremitted_cod` | `alert_unremitted_cod_payouts`, 03:00 | "COD cash ACS has not paid out" (`unremitted_cod_shipments`) |
+| `ops.unremitted_cod` | `alert_unremitted_cod_payouts`, 03:00 | "Cash on delivery not received" (`orders_without_their_cash`, by the same `unremitted_cod_shipments`) |
 | `ops.unattributable_cod_payouts` | `AcsCod._alert_admins_unmatched_payouts` | "ACS payouts matching no shipment" (`unattributed_payouts`: every payout with no shipment and no reconciliation, no time window) |
 | `ops.acs_voucher_request_unknown` | `AcsMintClaims._alert_voucher_request_unknown`, once when the state begins | "ACS voucher requests to check" (`voucher_requests_unknown`), until staff adopt or request again; plus the order note |
 | `ops.acs_unrecognised_vouchers` | `AcsUnrecognisedVouchers._raise_unrecognised_vouchers`, the first time ACS names each voucher | "ACS vouchers matching no order" (`unrecognised_vouchers`), until staff adopt, delete or mark it checked |
 | `ops.shipment_rejected` | `alert_admins_shipment_creation_failed` | An `OrderHistory` note on the order, written whether or not the email is on |
 | `ops.webhook_failed` | `alert_admins_webhook_processing_failed` | The ERROR log only |
-| `ops.payment_after_cancel` | `PaymentReviewService.record_payment_after_cancel` | "Canceled orders to refund" (`OrderQuerySet.refund_owed`), until refunded; plus the order note |
+| `ops.payment_after_cancel` | `PaymentReviewService.record_payment_after_cancel`, `shipping.parcel_reports.record_collected_cash` | "Closed orders to refund" (`OrderQuerySet.refund_owed`), until refunded; plus the order note |
 | `ops.overcharged` | `Overcharge.sync_overcharge` | "Orders paid twice" (`OrderQuerySet.overcharged`), until refunds bring the ledger back; plus the order note |
 | `ops.refund_failed` | `handle_stripe_refund_failed` | A NOTE on the order and a `REFUND_REVERSAL` row on its ledger |
 | `ops.review_pending` | `product.tasks.send_review_pending_alert`, queued after commit by `ProductReviewWriteSerializer.save` | Dashboard "Reviews to approve" and the sidebar badge (`pending_reviews`) |
@@ -505,8 +561,7 @@ is the whole list:
 - **One gate.** Every sender calls `send_email("ops.<kind>", ...)`, which
   skips the mail when the store switched the type off or has no recipient.
   No carrier module imports `send_mail`
-  (`tests/integration/emails/test_ops_alerts.py` enforces it). The stale
-  digest used to call `send_mail` itself, so it could not be muted.
+  (`tests/integration/emails/test_ops_alerts.py` enforces it).
 - **One switch per type**, an `EmailSwitch` row (`docs/emails/sending.md`, The
   store's switch): a store opts OUT, so a type added later reaches every
   store. The `OPS_ALERT_<KIND>_ENABLED` settings it replaces were imported
@@ -521,11 +576,11 @@ is the whole list:
   in
   `attention_counts()` (`admin.dashboard.store.queries`); each counter
   opens the list through a filter
-  (`attention=stale|voucher_unknown|unremitted_cod`
+  (`attention=stale|voucher_unknown`
   on the ACS shipment list, `resolved=no` on the ACS vouchers matching no
   order, `in_force=yes` on the ACS voucher holds (a state with no email of
   its own, [§5.1](shipping-acs.md)), `unattributed=yes` on the payout list,
-  `refund_owed=yes` on the order list). The payout counter and its
+  `refund_owed=yes` and `cash_on_delivery=not_received` on the order list). The payout counter and its
   `unattributed=yes` filter share one `Q` (`unattributed_payout_q`), so
   the list shows exactly what was counted. Payout rows ACS reported with
   no readable voucher are stored too (see the COD reconcile above), so

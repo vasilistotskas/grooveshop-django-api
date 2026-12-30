@@ -4,8 +4,7 @@ from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
 from mptt.fields import TreeForeignKey
-from mptt.models import MPTTModel
-from parler.models import TranslatableModel, TranslatedFields
+from parler.models import TranslatedFields
 
 from blog.managers.category import BlogCategoryManager
 from blog.models.post import BlogPost
@@ -15,6 +14,8 @@ from core.models import (
     SeoTranslationModel,
     SortableModel,
     TimeStampMixinModel,
+    TranslatableModel,
+    TreeModel,
     UUIDModel,
 )
 from core.utils.files import UniqueUploadTo
@@ -29,8 +30,10 @@ class BlogCategory(
     TimeStampMixinModel,
     SortableModel,
     UUIDModel,
-    MPTTModel,
+    TreeModel,
 ):
+    ordering_scope = ("parent",)
+
     id = models.BigAutoField(primary_key=True)
     slug = models.SlugField(_("Slug"), max_length=255, unique=True)
     image = ImageAndSvgField(
@@ -109,7 +112,7 @@ class BlogCategory(
     class Meta(TypedModelMeta):
         verbose_name = _("Blog Category")
         verbose_name_plural = _("Blog Categories")
-        ordering = ["sort_order"]
+        ordering = ["sort_order", "pk"]
         indexes = [
             *TimeStampMixinModel.Meta.indexes,
             *SortableModel.Meta.indexes,
@@ -118,7 +121,7 @@ class BlogCategory(
         ]
 
     class MPTTMeta:
-        order_insertion_by = ["sort_order"]
+        order_insertion_by = ["sort_order", "id"]
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -126,13 +129,17 @@ class BlogCategory(
 
     def __str__(self):
         if not hasattr(self, "_full_path"):
-            self._full_path = " / ".join(
-                [
-                    k.safe_translation_getter("name", any_language=True)
+            # Up the parents, which a deleted category still names: its place
+            # in the tree, that ``get_ancestors`` reads, is another's by then.
+            path: list[str] = []
+            category: BlogCategory | None = self
+            while category is not None:
+                path.append(
+                    category.safe_translation_getter("name", any_language=True)
                     or gettext("Unnamed")
-                    for k in self.get_ancestors(include_self=True)
-                ]
-            )
+                )
+                category = category.parent
+            self._full_path = " / ".join(reversed(path))
         return self._full_path
 
     def save(self, *args, **kwargs):
@@ -146,11 +153,6 @@ class BlogCategory(
         """The category page's path on the storefront, without a locale
         prefix — ``core.utils.tenant_urls`` adds the host and prefix."""
         return f"/blog/category/{self.id}/{self.slug}"
-
-    def get_ordering_queryset(self):
-        return BlogCategory.objects.filter(parent=self.parent).get_descendants(
-            include_self=True
-        )
 
     @property
     def recursive_post_count(self) -> int:

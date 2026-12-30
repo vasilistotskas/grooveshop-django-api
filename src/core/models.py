@@ -1,9 +1,9 @@
 from __future__ import annotations
 
 import uuid
-import zlib
+from collections.abc import Iterable, Sequence
 from datetime import UTC, datetime, timedelta
-from typing import Any, Self
+from typing import Any, ClassVar, Self
 
 from django.contrib.postgres.indexes import BTreeIndex, GinIndex
 from django.core.serializers.json import DjangoJSONEncoder
@@ -12,10 +12,13 @@ from django.db.models import F, Func, JSONField, Max, Q, Value
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
+from mptt.models import MPTTModel, MPTTOptions
+from parler import models as parler
 
 from core.cache.models import CachePurgeLog  # noqa: F401
 from core.fields.plain_text import PlainTextField
 from core.mixins import SoftDeleteManagerMixin, SoftDeleteQuerySetMixin
+from core.utils.translations import parler_options
 
 
 class JSONBConcat(Func):
@@ -33,6 +36,33 @@ class JSONBConcat(Func):
     arg_joiner = " || "
     template = "%(expressions)s"
     output_field = JSONField()
+
+
+class TranslatableModel(parler.TranslatableModel):
+    """The base of every model with translated texts.
+
+    ``__str__`` reads such a text with
+    ``safe_translation_getter(field, any_language=True)`` and has words of its
+    own for a row without one: staff read the name of a row in whichever
+    language it was written, and never an error
+    (``tests/unit/core/test_names_of_translated_rows.py``).
+    """
+
+    class Meta(TypedModelMeta):
+        abstract = True
+
+    def delete(self, *args: Any, **kwargs: Any) -> tuple[int, dict[str, int]]:
+        """Delete the row and keep its texts on this instance, as Django keeps
+        its columns: the admin's history names a row after it is deleted, when
+        parler can read nothing it did not read before, not even that there is
+        no text."""
+        options = parler_options(self)
+        models.prefetch_related_objects(
+            [self], *(meta.rel_name for meta in options)
+        )
+        for meta in options:
+            self._read_prefetched_translations(meta=meta)
+        return super().delete(*args, **kwargs)
 
 
 class SeoTranslationModel(models.Model):
@@ -98,15 +128,28 @@ class SeoTranslationModel(models.Model):
 
 class SortableModel(models.Model):
     """
-    Abstract model that adds a sort_order field and methods for moving items up/down.
+    A row with a place in a list: the rows that share the values of
+    ``ordering_scope``, ordered by ``sort_order`` and then by primary key.
 
-    Concurrent appends are serialised with a transaction-scoped advisory
-    lock; ``_lock_ordering_scope`` records why the row lock that used to
-    stand there could not have worked.
+    Only the order of the places means anything. A deletion leaves a gap, and
+    two rows added at the same moment can get the same place, which the key
+    then settles: so nobody waits for anybody, and a place is never shown as a
+    rank. Every order by ``sort_order`` ends with the key
+    (``tests/unit/core/test_places_in_a_list.py``). MPTT puts categories in
+    their tree by the same two fields (``order_insertion_by``), so who reads
+    the tree and who reads the places see one order. Except for a new category
+    that brings a place another one has: it has no key yet when MPTT looks for
+    its spot, so the tree has it before the older one and the list after it,
+    until ``put_in_order`` parts them. Without a place it goes last, and since
+    categories take turns (``TreeModel``) it then shares none.
     """
 
-    # ``blank``: ``save`` numbers a new row, so a form posts it empty (a
-    # sortable inline hides the box, and only a drag fills it).
+    #: The fields whose values the rows of one list share, such as the product
+    #: of a photo. None: every row of the model is of one list.
+    ordering_scope: ClassVar[tuple[str, ...]] = ()
+
+    # ``blank``: a new row goes last, so a form posts it empty (a sortable
+    # inline hides the box, and only a drag fills it).
     sort_order = models.IntegerField(_("Sort Order"), null=True, blank=True)
 
     class Meta(TypedModelMeta):
@@ -115,161 +158,171 @@ class SortableModel(models.Model):
             BTreeIndex(fields=["sort_order"], name="%(class)s_sort_order_ix"),
         ]
 
-    def save(self, *args: Any, **kwargs: Any) -> None:
-        """
-        Save the model instance, automatically assigning sort_order for new instances.
-
-        Concurrent appends are serialised; see ``_lock_ordering_scope``.
-        """
-        if self.pk is None:
-            with transaction.atomic():
-                self._lock_ordering_scope()
-                existing_max = self.get_max_sort_order(
-                    self.get_ordering_queryset()
-                )
-                self.sort_order = (
-                    0 if existing_max is None else existing_max + 1
-                )
-                super().save(*args, **kwargs)
+    def save(
+        self, *, update_fields: Iterable[str] | None = None, **kwargs: Any
+    ) -> None:
+        """Save the row. A new one without a place, or one given to another
+        list, goes last in its list; a new one that brings a place keeps it."""
+        if self._state.adding:
+            goes_last = self.sort_order is None
         else:
-            super().save(*args, **kwargs)
+            goes_last = (
+                update_fields is None
+                or not {*self.ordering_scope}.isdisjoint(update_fields)
+            ) and self._is_new_to_its_list()
+        if not goes_last:
+            super().save(update_fields=update_fields, **kwargs)
+            return
+        with transaction.atomic():
+            lock_trees_of(type(self))
+            last = self.get_ordering_queryset().aggregate(
+                last=Max("sort_order")
+            )["last"]
+            self.sort_order = 0 if last is None else last + 1
+            if update_fields is not None:
+                update_fields = {*update_fields, "sort_order"}
+            super().save(update_fields=update_fields, **kwargs)
 
-    def _lock_ordering_scope(self) -> None:
-        """Serialise concurrent appends to this model's ordering.
+    def _is_new_to_its_list(self) -> bool:
+        return (
+            bool(self.ordering_scope)
+            and not self.get_ordering_queryset().filter(pk=self.pk).exists()
+        )
 
-        What stood here was ``get_ordering_queryset().select_for_update()``
-        under the comment "Lock the table to prevent race conditions",
-        and it locked nothing: Django DROPS the lock when the queryset
-        is consumed by ``aggregate()``. Measured on the same queryset —
-        listed, it emits ``... LIMIT 1 FOR UPDATE``; aggregated, it
-        emits ``SELECT MAX("sort_order") ... FROM ...`` with no
-        ``FOR UPDATE`` at all. Postgres forbids ``FOR UPDATE`` with an
-        aggregate, so no arrangement of that call could have locked.
+    @classmethod
+    def _scope_columns(cls) -> list[str]:
+        columns = {
+            each.name: each.attname for each in cls._meta.concrete_fields
+        }
+        return [columns[name] for name in cls.ordering_scope]
 
-        Row locks would not have fixed it either: two concurrent creates
-        contend over a row that does not exist yet, which is a phantom,
-        and READ COMMITTED row locks do not prevent phantoms.
-        Reproduced against the real database with two threads —
-        ``sort_order`` came back ``[0, 0]`` on two runs out of three —
-        and the duplicate is not cosmetic: ``move_up`` then raises
-        ``MultipleObjectsReturned`` from its ``get()``.
+    def _list(self) -> tuple[Any, ...]:
+        """Which list the row is of: its values of ``ordering_scope``."""
+        return tuple(getattr(self, name) for name in self._scope_columns())
 
-        A transaction-scoped advisory lock is the narrowest thing that
-        does work. It is released at COMMIT, so it can never be leaked
-        to a pooled connection; it blocks nothing except another append
-        to the same model; and the key carries the schema name because
-        advisory locks are per DATABASE while every tenant shares one.
-        The key is hashed in Python rather than with Postgres'
-        ``hashtext`` so the value does not depend on a function that is
-        an undocumented internal.
-        """
-        scope = f"{connection.schema_name}:{self._meta.label_lower}"
+    def get_ordering_queryset(self) -> models.QuerySet[Self]:
+        """The rows of this one's list."""
+        return type(self)._base_manager.filter(
+            **dict(zip(self._scope_columns(), self._list(), strict=True))
+        )
+
+    @classmethod
+    @transaction.atomic
+    def put_in_order(cls, pks: Sequence[Any]) -> dict[Any, int]:
+        """Show the rows *pks* in this order, each in the list it is of. They
+        share out among themselves the spots they had there, so a page or a
+        filtered part of a list can be put in order too. The places stay the
+        ones the list has, gaps and all, so only rows that move are written;
+        where two rows share one, or a row has none, they are counted anew
+        from 0. Returns the places by key.
+
+        The rows are saved, not updated, for the signals that purge the caches
+        and move a category in its tree."""
+        lock_trees_of(cls)
+        wanted = {pk: rank for rank, pk in enumerate(pks)}
+        lists = {
+            row._list(): row
+            for row in cls._base_manager.filter(pk__in=wanted).order_by("pk")
+        }
+        places: dict[Any, int] = {}
+        for one in lists.values():
+            rows = sorted(
+                one.get_ordering_queryset().select_for_update().order_by("pk"),
+                key=lambda row: (row.sort_order is None, row.sort_order),
+            )
+            numbers: Sequence[int] = [
+                row.sort_order for row in rows if row.sort_order is not None
+            ]
+            if len({*numbers}) < len(rows):
+                numbers = range(len(rows))
+            named = iter(
+                sorted(
+                    (row for row in rows if row.pk in wanted),
+                    key=lambda row: wanted[row.pk],
+                )
+            )
+            for place, row in zip(numbers, rows, strict=True):
+                if row.pk in wanted:
+                    row = next(named)
+                places[row.pk] = place
+                if row.sort_order != place:
+                    row.sort_order = place
+                    row.save(update_fields=["sort_order"])
+        return places
+
+
+class TreeModel(MPTTModel):
+    """A node of a tree whose writers take turns.
+
+    MPTT numbers the nodes of a tree (``lft``, ``rght``, ``tree_id``): one that
+    comes, goes or moves writes the numbers of the others. Two such writes at
+    once would number from what the other is changing, or each wait for rows
+    that the other holds. One lock for each model and store, taken before the
+    first number is read and held to the commit, is enough: nothing else
+    writes them, and a save that moves no node takes none.
+
+    It comes before the lock of a row (``lock_trees_of``). A deletion that
+    holds the tree waits for a row someone is saving, who must not then want
+    the tree.
+    """
+
+    #: Added to the model by MPTT's metaclass, and to each row it loads.
+    _mptt_meta: MPTTOptions
+    _mptt_cached_fields: dict[str, Any]
+
+    class Meta(TypedModelMeta):
+        abstract = True
+
+    @classmethod
+    def lock_tree(cls) -> None:
         with connection.cursor() as cursor:
             cursor.execute(
-                "SELECT pg_advisory_xact_lock(%s)",
-                [zlib.crc32(scope.encode())],
+                "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+                [f"tree:{connection.schema_name}:{cls._meta.label_lower}"],
             )
 
-    def get_ordering_queryset(self) -> models.QuerySet[SortableModel]:
-        """
-        Get the queryset used for ordering operations.
+    def _moves_in_the_tree(self) -> bool:
+        """As ``MPTTModel.save`` decides it. A place that was not loaded has
+        not changed. A parent that was not is loaded here, as there, and MPTT
+        then writes the node's place in the tree again."""
+        if self._state.adding:
+            return True
+        value_of = self._mptt_meta.get_raw_field_value
+        value_of(self, self._mptt_meta.parent_attr)
+        not_loaded = {
+            field.name
+            for field in self._meta.concrete_fields
+            if field.attname in self.get_deferred_fields()
+        }
+        return any(
+            before != value_of(self, name)
+            for name, before in self._mptt_cached_fields.items()
+            if name not in not_loaded
+        )
 
-        Override this method to customize ordering scope (e.g., per category).
-
-        Returns:
-            QuerySet of all instances to consider for ordering
-        """
-        model_class = self.__class__
-        return model_class._default_manager.all()
-
-    @staticmethod
-    def get_max_sort_order(qs: models.QuerySet[SortableModel]) -> int | None:
-        """
-        Get the maximum sort_order value from a queryset.
-
-        Args:
-            qs: QuerySet to check for maximum sort_order
-
-        Returns:
-            Maximum sort_order value, or None if queryset is empty
-        """
-        return qs.aggregate(Max("sort_order"))["sort_order__max"]
-
-    def move_up(self) -> None:
-        """
-        Move this item up in the sort order (decrease sort_order by 1).
-
-        Swaps sort_order with the previous item in a transaction.
-
-        Picks the nearest preceding item rather than requiring exactly
-        one at ``sort_order - 1``. The old ``get()`` raised
-        ``MultipleObjectsReturned`` — a 500 on the admin's move-up
-        action — the moment two rows shared a position, which is what
-        the unlocked append produced, and repairing the append does not
-        repair rows already stored that way. It also skips a gap, which
-        ``delete()``'s renumbering is supposed to prevent but a raw
-        ``sort_order`` edit can still leave.
-        """
-        if self.sort_order is not None and self.sort_order > 0:
-            with transaction.atomic():
-                qs = self.get_ordering_queryset().select_for_update()
-                prev_item = (
-                    qs.filter(sort_order__lt=self.sort_order)
-                    .order_by("-sort_order")
-                    .first()
-                )
-                if prev_item is not None:
-                    prev_item.sort_order, self.sort_order = (
-                        self.sort_order,
-                        prev_item.sort_order,
-                    )
-                    prev_item.save(update_fields=["sort_order"])
-                    self.save(update_fields=["sort_order"])
-
-    def move_down(self) -> None:
-        """
-        Move this item down in the sort order (increase sort_order by 1).
-
-        Swaps sort_order with the next item in a transaction.
-
-        Orders explicitly rather than leaning on the subclass's
-        ``Meta.ordering``: ``first()`` without it returns whichever row
-        the database felt like, which is only the nearest neighbour by
-        coincidence.
-        """
-        if self.sort_order is not None:
-            with transaction.atomic():
-                qs = self.get_ordering_queryset().select_for_update()
-                next_item = (
-                    qs.filter(sort_order__gt=self.sort_order)
-                    .order_by("sort_order")
-                    .first()
-                )
-                if next_item:
-                    next_item.sort_order, self.sort_order = (
-                        self.sort_order,
-                        next_item.sort_order,
-                    )
-                    next_item.save(update_fields=["sort_order"])
-                    self.save(update_fields=["sort_order"])
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        with transaction.atomic():
+            if self._moves_in_the_tree():
+                self.lock_tree()
+                # MPTT reads the node's own numbers again, not its parent's.
+                parent = getattr(self, self._mptt_meta.parent_attr)
+                if parent is not None:
+                    parent.refresh_from_db(fields=self._mptt_meta.tree_fields)
+            super().save(*args, **kwargs)
 
     @transaction.atomic
     def delete(self, *args: Any, **kwargs: Any) -> tuple[int, dict[str, int]]:
-        """
-        Delete the instance and reorder remaining items.
-
-        Decrements sort_order for all items after this one to maintain
-        continuous ordering.
-
-        Returns:
-            Tuple of (number of objects deleted, dict of deletions per type)
-        """
-        if self.sort_order is not None:
-            qs = self.get_ordering_queryset().select_for_update()
-            qs.filter(sort_order__gt=self.sort_order).update(
-                sort_order=F("sort_order") - 1
-            )
+        self.lock_tree()
         return super().delete(*args, **kwargs)
+
+
+def lock_trees_of(*models_: type[models.Model]) -> None:
+    """Take the lock of each tree among *models_*, before a row of them is
+    locked by who may move or delete it. Always in one order, so two who need
+    the same trees never wait for each other."""
+    trees = {model for model in models_ if issubclass(model, TreeModel)}
+    for tree in sorted(trees, key=lambda model: model._meta.label):
+        tree.lock_tree()
 
 
 class TimeStampMixinModel(models.Model):

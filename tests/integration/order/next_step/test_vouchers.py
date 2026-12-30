@@ -9,10 +9,12 @@ import pytest
 from django.core import mail
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.text import format_lazy
 
+from order.edit_rules import NUMBER_MISSING
 from order.enum.status import OrderStatus
 from order.exceptions import (
-    CanceledVoucherNumberError,
+    TrackingRefusedError,
 )
 from order.lifecycle.tracking import add_tracking_info
 from order.models.order import Order
@@ -22,7 +24,7 @@ from order.tasks.shipping_email import (
 )
 from shipping.models import ShippingProvider
 from shipping.services import ShippingService
-from shipping_acs.factories import AcsShipmentFactory
+from shipping_acs.factories import AcsPickupListFactory, AcsShipmentFactory
 from shipping_boxnow.factories import BoxNowShipmentFactory
 from tests.integration.order.next_step.support import (
     EMAILED,
@@ -319,7 +321,7 @@ def test_a_number_the_shipment_no_longer_holds_stays_canceled():
 def test_tracking_refuses_the_number_of_a_canceled_voucher():
     order = _with_canceled_voucher("acs")
 
-    with pytest.raises(CanceledVoucherNumberError):
+    with pytest.raises(TrackingRefusedError):
         add_tracking_info(order, "9000000001", "acs")
 
     assert stored(order)[0] == OrderStatus.PROCESSING
@@ -361,7 +363,7 @@ def test_a_canceled_voucher_is_known_by_its_couriers_names(name):
     ShippingProvider.objects.filter(pk=acs().pk).update(name="ACS Courier")
     order = _with_canceled_voucher("acs")
 
-    with pytest.raises(CanceledVoucherNumberError):
+    with pytest.raises(TrackingRefusedError):
         add_tracking_info(order, "9000000001", name)
 
 
@@ -389,3 +391,112 @@ def test_a_late_parcel_canceled_at_boxnow_is_a_canceled_number():
         ShippingService.is_canceled_number(order, number, "boxnow")
         for number in ("LATE-1", "LATE-2")
     ] == [True, False]
+
+
+class TestAVoucherPastCanceling:
+    """On a pickup list, or lost: the window offers its number, and takes the
+    one of a parcel that goes in its place."""
+
+    SAID = (
+        "It cannot be canceled any more. If you send another parcel in its "
+        "place, write that parcel's courier and number."
+    )
+
+    @pytest.fixture(params=["acs", "boxnow"])
+    def order(self, request):
+        carrier = acs() if request.param == "acs" else boxnow()
+        order = an_order(
+            OrderStatus.PROCESSING,
+            tracking_number="9000000001",
+            shipping_carrier=carrier.code,
+        )
+        if carrier.code == "acs":
+            AcsShipmentFactory(
+                order=order,
+                voucher_no="9000000001",
+                shipment_state="new",
+                pickup_list=AcsPickupListFactory(),
+            )
+        else:
+            BoxNowShipmentFactory(
+                order=order, parcel_id="9000000001", parcel_state="lost"
+            )
+        return order
+
+    def test_ships_under_its_own_number_as_it_is(self, client, order):
+        page, data = dialog(client, order, "ship_order")
+        assert self.SAID in text_of(page)
+        assert data["tracking_number"] == "9000000001"
+        assert data["courier"] == order.shipping_carrier
+
+        answer(client, order, "ship_order", data)
+
+        assert stored(order) == (
+            OrderStatus.SHIPPED,
+            "9000000001",
+            order.shipping_carrier,
+        )
+
+    def test_ships_under_the_number_of_another_parcel(self, client, order):
+        _, data = dialog(client, order, "ship_order")
+
+        answer(
+            client,
+            order,
+            "ship_order",
+            {**data, "courier": "ELTA", "tracking_number": "EL1"},
+        )
+
+        assert stored(order) == (OrderStatus.SHIPPED, "EL1", "ELTA")
+
+    @pytest.mark.parametrize("courier", ["", "ELTA"])
+    def test_is_not_shipped_with_no_number(self, client, order, courier):
+        """Its courier has a parcel of the order."""
+        page, data = dialog(client, order, "ship_order")
+        assert "Leave both empty" not in text_of(page)
+
+        page = client.post(
+            step_url(order, "ship_order"),
+            {**data, "courier": courier, "tracking_number": ""},
+        )
+
+        assert page.context["form"].errors["tracking_number"] == [
+            format_lazy(NUMBER_MISSING, number="9000000001")
+        ]
+        assert stored(order)[0] == OrderStatus.PROCESSING
+
+    def test_offers_the_vouchers_number_where_the_order_has_none(
+        self, client, order
+    ):
+        carrier = order.shipping_carrier
+        Order.objects.filter(pk=order.pk).update(
+            tracking_number="", shipping_carrier=""
+        )
+
+        _, data = dialog(client, order, "ship_order")
+
+        assert (data["courier"], data["tracking_number"]) == (
+            carrier,
+            "9000000001",
+        )
+
+    def test_put_on_a_pickup_list_while_the_window_was_open(self, client):
+        """The window asked for no number, so none is taken as written."""
+        order = an_order(
+            OrderStatus.PROCESSING,
+            tracking_number="9000000001",
+            shipping_carrier=acs().code,
+        )
+        shipment = AcsShipmentFactory(
+            order=order, voucher_no="9000000001", shipment_state="new"
+        )
+        page, data = dialog(client, order, "ship_order")
+        assert self.SAID not in text_of(page)
+        assert "tracking_number" not in data
+        shipment.pickup_list = AcsPickupListFactory()
+        shipment.save()
+
+        said = answer(client, order, "ship_order", data)
+
+        assert said == left_alone(order, "Processing", "Pending")
+        assert stored(order) == (OrderStatus.PROCESSING, "9000000001", "acs")

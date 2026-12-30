@@ -34,7 +34,10 @@ logger = logging.getLogger(__name__)
     bind=True,
     base=TenantTask,
     autoretry_for=(AcsRetryableError,),
-    retry_backoff=True,
+    # ACS has been unreachable for half an hour at this time of night.
+    # Jitter could shorten all three waits and exhaust them mid-outage.
+    retry_backoff=6 * 60,
+    retry_jitter=False,
     retry_backoff_max=3600,
     max_retries=3,
 )

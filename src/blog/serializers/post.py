@@ -26,6 +26,7 @@ from blog.utils import calculate_reading_time
 from blog.videos import videos_of
 from core.api.image_field import MainImageSizeMixin
 from core.api.schema import generate_schema_multi_lang
+from core.utils.sanitize import has_visible_content
 from core.utils.serializers import TranslatedFieldExtended
 from tenant.membership import owns_rows_here
 from videos.serializers import EmbeddedVideosMixin
@@ -71,6 +72,7 @@ class BlogPostSerializer(
         ),
     )
 
+    translated_locales = serializers.SerializerMethodField()
     reading_time = serializers.SerializerMethodField(required=False)
     content_preview = serializers.SerializerMethodField(required=False)
 
@@ -81,6 +83,7 @@ class BlogPostSerializer(
             "uuid",
             "slug",
             "translations",
+            "translated_locales",
             "author",
             "category",
             "tags",
@@ -114,6 +117,20 @@ class BlogPostSerializer(
             "main_image_path",
             "main_image_width",
             "main_image_height",
+        )
+
+    def get_translated_locales(self, obj: BlogPost) -> list[str]:
+        """The languages the post is written in: its body shows something
+        (``has_visible_content``), sorted.
+
+        A translation row is no evidence of an article (a title with an
+        emptied body is still a row), so the storefront's sitemap and
+        hreflang read this instead of fetching every post's detail.
+        """
+        return sorted(
+            translation.language_code
+            for translation in obj.translations.all()
+            if has_visible_content(translation.body)
         )
 
     def get_reading_time(self, obj: BlogPost) -> int:

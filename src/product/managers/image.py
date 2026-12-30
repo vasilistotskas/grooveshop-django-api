@@ -3,7 +3,6 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import Self
 
-from django.db import models
 from django.db.models import Count
 from django.utils import timezone
 
@@ -72,7 +71,7 @@ class ProductImageQuerySet(TranslatableOptimizedQuerySet):
         return self.filter(created_at__gte=cutoff)
 
     def ordered_by_position(self):
-        return self.order_by("sort_order", "created_at")
+        return self.order_by("sort_order", "pk")
 
     def get_products_needing_images(self, max_images=5):
         return Product.objects.annotate(image_count=Count("images")).filter(
@@ -101,20 +100,6 @@ class ProductImageQuerySet(TranslatableOptimizedQuerySet):
         )
 
         return Product.objects.filter(id__in=combined_ids)
-
-    def bulk_update_sort_order(self, image_orders):
-        cases = []
-        ids = []
-
-        for image_id, sort_order in image_orders.items():
-            cases.append(models.When(id=image_id, then=sort_order))
-            ids.append(image_id)
-
-        if cases:
-            return self.filter(id__in=ids).update(
-                sort_order=models.Case(*cases, default=models.F("sort_order"))
-            )
-        return 0
 
 
 class ProductImageManager(TranslatableOptimizedManager):

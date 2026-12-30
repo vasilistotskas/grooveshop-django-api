@@ -44,8 +44,9 @@ orders placed with one of its verified addresses, as every other guest record
 is. The guest orders of an address are attached to the account when it verifies the
 address (`order.guest_claim`, [`docs/order/overview.md`](order/overview.md)); the
 export and the erasure still read the unattached ones, so neither depends on the
-claim having run. Soft-deleted ones are included (`all_with_deleted`), because an admin
-delete only hides an order. What hangs off those orders goes with them: a
+claim having run. Erasure keeps the order
+([`docs/order/creation-records.md`](order/creation-records.md), §3.7). What
+hangs off those orders goes with them: a
 guest order's promotion redemption and Conversions API logs carry no user,
 so they are found by the order.
 
@@ -387,9 +388,6 @@ The step is idempotent: a stamped order is never matched again. The sweep
 can also be run by hand from the platform admin's schedule page
 (`erase-late-carrier-data`).
 
-A soft-deleted order that erasure skipped was unlinked from its account with
-its data. It cannot be told apart from a guest's, so it cannot be found.
-
 ## Stuck data exports
 
 An unfinished `UserDataExport` (`PENDING` or `PROCESSING`) that has not been
@@ -444,6 +442,6 @@ revision.
 `tests/integration/user/test_gdpr_erasure_completeness.py::test_no_value_of_the_subject_survives_on_what_erasure_keeps`
 puts the subject's data where the code puts it: two orders are canceled
 through `OrderCancellation.cancel_order` with a typed reason (a restock, a refund,
-both parcels canceled), the carriers' records are filled, and a third order is
-soft-deleted. After the erasure, the test searches every text and JSON column
+both parcels canceled), and the carriers' records are filled. After the erasure,
+the test searches every text and JSON column
 of every table in the schema for each value.

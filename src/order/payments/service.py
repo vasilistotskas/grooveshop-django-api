@@ -373,7 +373,7 @@ class PaymentSettlementService:
                     ).order_by("created_at"),
                 ),
                 *order_detail_prefetches(),
-                "invoice",
+                "receipts",
             )
         )
         target = cls.order_target_for_stripe_intent(payment_intent_id, metadata)
@@ -506,7 +506,7 @@ class PaymentSettlementService:
         # REFUNDED.  FAILED is only written from non-settled states.
         previous = order.payment_status
         if previous in SETTLED_PAYMENT_STATUSES:
-            logger.warning(
+            logger.info(
                 "Ignoring stale payment_failed for order %s: "
                 "payment_status already %s",
                 order.id,

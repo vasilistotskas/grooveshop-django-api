@@ -3,13 +3,20 @@ from django.contrib.postgres.indexes import BTreeIndex
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
-from parler.models import TranslatableModel, TranslatedFields
+from parler.models import TranslatedFields
 
-from core.models import SortableModel, TimeStampMixinModel, UUIDModel
+from core.models import (
+    SortableModel,
+    TimeStampMixinModel,
+    TranslatableModel,
+    UUIDModel,
+)
 from region.managers import RegionManager
 
 
 class Region(TranslatableModel, TimeStampMixinModel, SortableModel, UUIDModel):
+    ordering_scope = ("country",)
+
     alpha = models.CharField(
         _("Region Code"), max_length=10, primary_key=True, unique=True
     )
@@ -40,7 +47,7 @@ class Region(TranslatableModel, TimeStampMixinModel, SortableModel, UUIDModel):
     class Meta(TypedModelMeta):
         verbose_name = _("Region")
         verbose_name_plural = _("Regions")
-        ordering = ["sort_order"]
+        ordering = ["sort_order", "pk"]
         indexes = [
             *TimeStampMixinModel.Meta.indexes,
             *SortableModel.Meta.indexes,
@@ -49,11 +56,6 @@ class Region(TranslatableModel, TimeStampMixinModel, SortableModel, UUIDModel):
         ]
 
     def __str__(self):
-        country_name = self.country.safe_translation_getter(
-            "name", any_language=True
-        )
+        country_name = str(self.country)
         region_name = self.safe_translation_getter("name", any_language=True)
-        return f"{region_name}, {country_name}"
-
-    def get_ordering_queryset(self):
-        return Region.objects.all()
+        return ", ".join(name for name in (region_name, country_name) if name)

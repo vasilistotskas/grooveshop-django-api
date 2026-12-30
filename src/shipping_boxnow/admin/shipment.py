@@ -18,9 +18,15 @@ from admin.base import BaseModelAdmin
 from admin.displays import SHIPMENT_STATE_VARIANT, change_link, choice_label
 from admin.responses import hx_redirect
 from order.models.order import Order
+from shipping.admin_forms import VoucherRequestForm
 from shipping.admin_locks import DestinationLockedForm, OrderRowLockedAdmin
 from shipping.locks import lock_with_order
 from shipping.services import ShippingService
+from shipping.voucher_requests import (
+    keep_parcel_here,
+    staff_refusal,
+    voucher_notice,
+)
 from shipping_boxnow import tasks as boxnow_tasks
 from shipping_boxnow.admin.filters import BoxNowParcelStateBadgeFilter
 from shipping_boxnow.admin.inlines import BoxNowParcelEventInline
@@ -32,6 +38,10 @@ from shipping_boxnow.services.labels import BoxNowLabels
 from tenant import celery as tenant_celery
 
 logger = logging.getLogger(__name__)
+
+
+class CreateParcelForm(VoucherRequestForm):
+    shipment_model = BoxNowShipment
 
 
 @admin.register(BoxNowShipment)
@@ -69,6 +79,7 @@ class BoxNowShipmentAdmin(OrderRowLockedAdmin, BaseModelAdmin):
         "uuid",
         "delivery_request_id",
         "parcel_id",
+        "voucher_request",
         # parcel_state is carrier-managed via the webhook state machine
         # (which also syncs Order status + writes history). Editing it
         # directly in admin would desync those, so it is read-only here —
@@ -89,6 +100,7 @@ class BoxNowShipmentAdmin(OrderRowLockedAdmin, BaseModelAdmin):
                     "uuid",
                     "delivery_request_id",
                     "parcel_id",
+                    "voucher_request",
                     "label_url",
                 ),
                 "classes": ("tab",),
@@ -162,6 +174,10 @@ class BoxNowShipmentAdmin(OrderRowLockedAdmin, BaseModelAdmin):
     )
 
     # ── List display helpers ────────────────────────────────────────
+
+    @admin.display(description=_("Voucher request"))
+    def voucher_request(self, obj):
+        return voucher_notice(obj) if obj.pk else "-"
 
     @admin.display(description=_("Voucher"))
     def parcel_id_display(self, obj):
@@ -402,6 +418,7 @@ class BoxNowShipmentAdmin(OrderRowLockedAdmin, BaseModelAdmin):
                 "Creates a BOX NOW parcel for this shipment now. A cancelled "
                 "parcel is reset and a new one is created."
             ),
+            form_class=CreateParcelForm,
         ),
     )
     def create_parcel_action(
@@ -434,11 +451,17 @@ class BoxNowShipmentAdmin(OrderRowLockedAdmin, BaseModelAdmin):
             except BoxNowShipment.DoesNotExist:
                 messages.error(request, _("Shipment not found."))
                 return hx_redirect(change_url)
-            self._request_parcel(request, shipment)
+            self._request_parcel(
+                request, shipment, parcel_here=form.says_parcel_here()
+            )
         return hx_redirect(change_url)
 
     def _request_parcel(
-        self, request: HttpRequest, shipment: BoxNowShipment
+        self,
+        request: HttpRequest,
+        shipment: BoxNowShipment,
+        *,
+        parcel_here: bool,
     ) -> None:
         """What "Create BoxNow parcel now" does for *shipment*, locked with
         its order by the caller; each outcome is told to staff."""
@@ -466,19 +489,33 @@ class BoxNowShipmentAdmin(OrderRowLockedAdmin, BaseModelAdmin):
             return
 
         order = shipment.order
-        # The service refuses an unpaid online order
-        # (``ShipmentAwaitingPaymentError``), but inside a Celery task
-        # whose refusal never reaches this page — so say it here. An order
-        # that ships nothing (canceled, or its payment all went back) gets
-        # the refusal below instead, whatever its payment status: no
-        # payment ships it.
-        if order.awaits_online_payment and not order.ships_nothing:
+        # What the service refuses inside a Celery task, whose refusal never
+        # reaches this page, is said here. An order that ships nothing
+        # (canceled, or its payment all went back), whatever its payment
+        # status: no payment ships it.
+        if order.ships_nothing:
+            messages.error(
+                request,
+                _(
+                    "Order #%(order)s is canceled or its payment was refunded "
+                    "in full — a parcel would ship an order nobody pays for."
+                )
+                % {"order": order.pk},
+            )
+            return
+        # One whose parcel goes some other way (``VoucherNotRequestedError``).
+        if refusal := staff_refusal(order, parcel_here=parcel_here):
+            messages.error(request, str(refusal))
+            return
+        # An unpaid online order (``ShipmentAwaitingPaymentError``).
+        if order.awaits_online_payment:
             # The creation refuses a canceled shipment, so the payment's
             # own dispatch would create nothing for it: pressing the button
             # resets it now, as it does for a paid order, and that dispatch
             # then creates the parcel.
             if reissue:
                 if self._reset_for_reissue(request, shipment):
+                    keep_parcel_here(shipment)
                     messages.info(
                         request,
                         _(
@@ -490,26 +527,13 @@ class BoxNowShipmentAdmin(OrderRowLockedAdmin, BaseModelAdmin):
                         % {"order": order.pk},
                     )
                 return
+            keep_parcel_here(shipment)
             messages.error(
                 request,
                 _(
                     "Order #%(order)s has not been paid yet — the parcel is "
                     "created automatically once the online payment is "
                     "confirmed."
-                )
-                % {"order": order.pk},
-            )
-            return
-
-        # The service refuses these too (it finishes a canceled order's
-        # cancel, and refuses one whose payment all went back), inside the
-        # task: a first parcel as much as a reissue.
-        if order.ships_nothing:
-            messages.error(
-                request,
-                _(
-                    "Order #%(order)s is canceled or its payment was refunded "
-                    "in full — a parcel would ship an order nobody pays for."
                 )
                 % {"order": order.pk},
             )
@@ -530,6 +554,7 @@ class BoxNowShipmentAdmin(OrderRowLockedAdmin, BaseModelAdmin):
         # alerts that handed it to staff say to check first), so the
         # delivery lock they left is released.
         BoxNowMintClaims.clear_staff_check(shipment.pk)
+        keep_parcel_here(shipment)
         tenant_celery.dispatch_on_commit(
             boxnow_tasks.create_boxnow_shipment_for_order, [order.pk]
         )

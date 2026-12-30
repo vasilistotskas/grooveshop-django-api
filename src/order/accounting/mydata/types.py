@@ -9,6 +9,7 @@ Source: AADE myDATA API Documentation v1.0.12.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from enum import Enum
 
 # ── invoiceType: the document-kind enum ──────────────────────────
@@ -122,6 +123,17 @@ ERROR_DUPLICATE_UID = "228"  # uid already registered under another MARK
 # hold the MARK for the credentials asking (a VAT or credentials change,
 # sandbox against production), and it is a refusal like any other.
 ERROR_MARK_NOT_FOUND = "301"
+# A second CancelInvoice of one document. A cancel is an act with a mark of its
+# own (REST API v2.0.2, September 2026, §4.2.5: «Σε περίπτωση επιτυχίας η
+# ακύρωση ως πράξη λαμβάνει το δικό της mark το οποίο επιστρέφεται στον χρήστη
+# και το παραστατικό θεωρείται ακυρωμένο»), and it is not repeated: §7, error
+# 251, «Το τιμολόγιο με MARK {mark} δεν μπορεί να ακυρωθεί επειδή έχει ήδη
+# ακυρωθεί» ("cannot be cancelled because of being already cancelled"). The
+# refusal does not carry the first one's mark, which
+# ``RequestTransmittedDocs`` lists.
+# https://www.aade.gr/sites/default/files/2026-09/myDATA%20API%20Documentation%20v2.0.2_official_erp_1.pdf
+ERROR_ALREADY_CANCELED = "251"
+
 # "IssueDate is invalid, it must be equal with current date": a return receipt
 # (10.2) dated another day than the one AADE reads it on (its sandbox,
 # 2026-12-23). For a uid AADE holds it answers 228 first and this one second,
@@ -146,6 +158,10 @@ ERROR_NO_QR = "NO_QR"
 # there is no movement left to return.
 ERROR_RECEIPT_CANCELED = "RECEIPT"
 
+# Our own code: the customer kept the goods of a parcel that a return receipt
+# was to declare back (``order.lifecycle.kept_goods``).
+ERROR_GOODS_KEPT = "KEPT"
+
 # Our own code: the receipt names a pickup point whose address the
 # carrier's catalogue does not hold yet (``shipping.interfaces.
 # PickupPointUnknown``), so nothing was sent. Its daily sync may add it,
@@ -169,3 +185,38 @@ class MarkLookup(Enum):
     FOUND = "found"
     ABSENT = "absent"
     UNKNOWN = "unknown"
+
+
+@dataclass(frozen=True)
+class Canceled:
+    """AADE holds the document canceled. *mark* is the cancellation's own, or
+    ``None`` when AADE said so (error 251) and never listed it."""
+
+    mark: int | None
+
+    @property
+    def proof(self) -> str:
+        """For the order's history."""
+        return (
+            f"cancellation MARK={self.mark}"
+            if self.mark is not None
+            else "myDATA answered that it is canceled already, error "
+            f"{ERROR_ALREADY_CANCELED}, and lists no MARK for it"
+        )
+
+
+@dataclass(frozen=True)
+class NotCanceled:
+    """AADE holds the document and no cancellation of it, and none it was sent
+    can still land."""
+
+
+@dataclass(frozen=True)
+class CancelNotKnown:
+    """A cancel was sent and nothing decides it yet: nobody may take the
+    document for canceled, nor for standing."""
+
+
+#: What became of the cancels of a document. Three types and no ``None``, so a
+#: caller names the case it means (``match``, closed with ``assert_never``).
+type CancelVerdict = Canceled | NotCanceled | CancelNotKnown

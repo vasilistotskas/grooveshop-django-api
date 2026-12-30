@@ -10,6 +10,7 @@ dispatch). Same wall the admin login uses, applied to the API.
 
 from __future__ import annotations
 
+from django.db import transaction
 from django.utils.translation import gettext_lazy as _
 from django_tenants import utils as tenant_utils
 from drf_spectacular.utils import (
@@ -40,9 +41,8 @@ class StaffLoginRequestSerializer(serializers.Serializer):
         allow_blank=True,
         default="",
         help_text=_(
-            "An authenticator or unused recovery code. Required for a "
-            "platform superuser, who must have set up an authenticator in "
-            "the admin first."
+            "An authenticator or unused recovery code. The account sets up "
+            "its authenticator by signing in to the admin once."
         ),
     )
 
@@ -59,9 +59,8 @@ class PlatformStaffLoginView(APIView):
     grants nothing, so refusing it here is a courtesy and a smaller
     attack surface, not a security boundary.
 
-    A user ``admin.staff_mfa.requires_mfa`` covers (a superuser, who is
-    store staff in every store) must also present a ``code``, checked by
-    the helper the admin login uses, with the same lockout. Wrong
+    Every caller must also present a ``code``, checked by the helper the
+    admin login uses (``admin.staff_mfa``), with the same lockout. Wrong
     passwords are counted by the backend (``tenant.staff_login_limits``).
     """
 
@@ -89,7 +88,7 @@ class PlatformStaffLoginView(APIView):
             403: OpenApiResponse(
                 ErrorResponseSerializer,
                 description="`no_operable_store`, or "
-                "`mfa_enrolment_required`: a superuser must set up an "
+                "`mfa_enrolment_required`: the account must set up an "
                 "authenticator by signing in to the admin once.",
             ),
             503: OpenApiResponse(
@@ -129,13 +128,7 @@ class PlatformStaffLoginView(APIView):
         except StaffLoginUnavailable:
             return self._unavailable()
         if user is None:
-            return Response(
-                {
-                    "detail": _("Invalid credentials."),
-                    "code": "invalid_credentials",
-                },
-                status=status.HTTP_401_UNAUTHORIZED,
-            )
+            return self._invalid_credentials()
 
         try:
             refusal = self._second_factor_refusal(
@@ -146,7 +139,16 @@ class PlatformStaffLoginView(APIView):
         if refusal is not None:
             return refusal
 
-        with tenant_utils.schema_context(tenant_utils.get_public_schema_name()):
+        with (
+            tenant_utils.schema_context(tenant_utils.get_public_schema_name()),
+            transaction.atomic(),
+        ):
+            # A change of the password or of the authenticator app ends the
+            # tokens there are; one minted after it, on what was proven
+            # before it, would outlive it.
+            if not staff_mfa.hold_account(user):
+                return self._invalid_credentials()
+
             operates_something = user.is_superuser or any(
                 m.is_tenant_staff
                 for m in UserTenantMembership.objects.filter(
@@ -179,6 +181,16 @@ class PlatformStaffLoginView(APIView):
         return Response({"token": token, "expiry": instance.expiry})
 
     @staticmethod
+    def _invalid_credentials() -> Response:
+        return Response(
+            {
+                "detail": _("Invalid credentials."),
+                "code": "invalid_credentials",
+            },
+            status=status.HTTP_401_UNAUTHORIZED,
+        )
+
+    @staticmethod
     def _unavailable() -> Response:
         return Response(
             {
@@ -192,10 +204,8 @@ class PlatformStaffLoginView(APIView):
 
     @staticmethod
     def _second_factor_refusal(user, code: str) -> Response | None:
-        """The refusal for a user who must present a second factor and has
-        not, the same rule and the same helpers as the admin login."""
-        if not staff_mfa.requires_mfa(user):
-            return None
+        """The refusal when the second factor is missing or wrong, by the
+        same helpers as the admin login."""
         if not staff_mfa.is_enrolled(user):
             return Response(
                 {

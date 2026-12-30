@@ -23,14 +23,24 @@ import hashlib
 import json
 import secrets
 from datetime import timedelta
+from io import StringIO
+from unittest.mock import patch
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 import pytest
 from allauth.idp.oidc.models import Client, Token
+from allauth.mfa.models import Authenticator
+from django.conf import settings
+from django.contrib.auth import SESSION_KEY
+from django.contrib.auth.tokens import default_token_generator
+from django.core.exceptions import NON_FIELD_ERRORS
+from django.core.management import call_command
 from django.test import Client as HttpClient
-from django.test import override_settings
+from django.test import RequestFactory, override_settings
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.encoding import force_bytes
+from django.utils.http import urlsafe_base64_encode
 from django_tenants.test.client import TenantClient
 from django_tenants.utils import (
     get_public_schema_name,
@@ -38,14 +48,25 @@ from django_tenants.utils import (
     tenant_context,
 )
 
-from tenant.models import TenantDomain, UserTenantMembership
+from admin import staff_mfa
+from admin.staff_mfa import Step
+from core.session_store import SessionStore
+from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
+from tenant.models import (
+    PlatformStaffToken,
+    TenantDomain,
+    UserTenantMembership,
+)
+from tests.utils.staff import enrol_staff_mfa, staff_sign_in
 from tests.utils.store_settings import switch_store_settings
+from tests.utils.totp import frozen_totp_clock, totp_code
 from user.models import UserAccount
 
 pytestmark = pytest.mark.django_db
 
 CONNECT_HOST = "connect.test"
 PASSWORD = secrets.token_urlsafe(16)
+NEW_PASSWORD = secrets.token_urlsafe(16)
 REDIRECT_URI = "https://agent.example/callback"
 
 STAFF_ENDPOINTS = (
@@ -312,15 +333,17 @@ def _pkce() -> tuple[str, str]:
     return verifier, challenge
 
 
-def _sign_in(client: HttpClient, email: str, next_url: str):
-    return client.post(
-        f"/identity/staff/login/?{urlencode({'next': next_url})}",
-        {
-            "step": "password",
-            "username": email,
-            "password": PASSWORD,
-            "next": next_url,
-        },
+def _login_url(next_url: str) -> str:
+    return f"/identity/staff/login/?{urlencode({'next': next_url})}"
+
+
+def _sign_in(client: HttpClient, staff: UserAccount, next_url: str):
+    return staff_sign_in(
+        client,
+        staff,
+        PASSWORD,
+        login_url=_login_url(next_url),
+        next_url=next_url,
         secure=True,
     )
 
@@ -342,7 +365,7 @@ def test_a_staff_member_connects_an_ai_app_end_to_end(
     assert first.status_code == 302
     assert urlsplit(first["Location"]).path == "/identity/staff/login/"
 
-    signed_in = _sign_in(client, staff.email, authorize)
+    signed_in = _sign_in(client, staff, authorize)
     assert signed_in.status_code == 302, signed_in.content
     assert signed_in["Location"] == authorize
 
@@ -390,6 +413,69 @@ def test_a_staff_member_connects_an_ai_app_end_to_end(
 
 
 @override_settings(STAFF_CONNECT_HOST=CONNECT_HOST)
+def test_a_password_alone_connects_nothing(mt_public_tenant, mt_tenant):
+    """An account without an authenticator is sent to the admin to set it up;
+    one with an authenticator is asked for its code."""
+    owner = _staff_member("mt-staff-one-factor@example.com", mt_tenant, "owner")
+    authorize = "/identity/o/authorize?" + _authorize_query(
+        _staff_client(), _resource(mt_tenant), _pkce()[1]
+    )
+    password = {
+        "step": "password",
+        "username": owner.email,
+        "password": PASSWORD,
+    }
+    client = _connect_client()
+
+    refused = client.post(_login_url(authorize), password, secure=True)
+    enrol_staff_mfa(owner)
+    asked = client.post(_login_url(authorize), password, secure=True)
+
+    assert refused.context["form"].step == "password"
+    assert refused.context["form"].has_error(
+        NON_FIELD_ERRORS, "mfa_enrolment_required"
+    )
+    assert asked.context["form"].step == "code"
+    assert client.get(authorize, secure=True).status_code == 302
+
+
+@override_settings(STAFF_CONNECT_HOST=CONNECT_HOST)
+@pytest.mark.parametrize("step", [Step.ENROL, Step.RECOVERY])
+def test_a_set_up_begun_in_the_admin_is_not_taken_up_here(
+    mt_public_tenant, mt_tenant, step
+):
+    """The admin sets an app up and hands out its recovery codes; the same
+    session at one of those steps is no sign-in on this host."""
+    owner = _staff_member("mt-staff-midway@example.com", mt_tenant, "owner")
+    with schema_context(get_public_schema_name()):
+        request = RequestFactory().get("/")
+        request.session = SessionStore()
+        pending = staff_mfa.begin_pending(request, owner)
+        secret = staff_mfa.begin_enrolment(request, owner).secret
+        if step is Step.RECOVERY:
+            staff_mfa.show_recovery_codes(
+                request, pending, owner, pending.authenticators
+            )
+        request.session.save()
+    client = _connect_client()
+    client.cookies[settings.SESSION_COOKIE_NAME] = request.session.session_key
+
+    with frozen_totp_clock():
+        response = client.post(
+            _login_url("/"),
+            {"step": str(step), "otp_code": totp_code(secret)},
+            secure=True,
+        )
+
+    assert response.status_code == 200
+    assert response.context["form"].step is Step.PASSWORD
+    assert response.context["form"].has_error(NON_FIELD_ERRORS, "mfa_expired")
+    assert SESSION_KEY not in client.session
+    with schema_context(get_public_schema_name()):
+        assert not Authenticator.objects.filter(user_id=owner.pk).exists()
+
+
+@override_settings(STAFF_CONNECT_HOST=CONNECT_HOST)
 def test_someone_off_the_team_is_refused_at_consent(
     mt_public_tenant, mt_tenant, mt_tenant_b
 ):
@@ -402,7 +488,7 @@ def test_someone_off_the_team_is_refused_at_consent(
     authorize = "/identity/o/authorize?" + _authorize_query(
         client_id, _resource(mt_tenant), challenge
     )
-    _sign_in(client, outsider.email, authorize)
+    _sign_in(client, outsider, authorize)
 
     response = client.get(authorize, secure=True)
 
@@ -421,7 +507,7 @@ def test_an_unknown_store_is_refused_before_consent(
     authorize = "/identity/o/authorize?" + _authorize_query(
         client_id, "https://not-a-store.test/mcp/admin", challenge
     )
-    _sign_in(client, owner.email, authorize)
+    _sign_in(client, owner, authorize)
 
     response = client.get(authorize, secure=True)
 
@@ -440,7 +526,7 @@ def test_a_store_that_turns_it_off_refuses_consent_and_connected_apps(
     authorize = "/identity/o/authorize?" + _authorize_query(
         client_id, _resource(mt_tenant), challenge
     )
-    _sign_in(client, owner.email, authorize)
+    _sign_in(client, owner, authorize)
     assert client.get(authorize, secure=True).status_code == 200
 
     _allow(mt_tenant, on=False)
@@ -465,7 +551,7 @@ def _authorization_code(
     authorize = "/identity/o/authorize?" + _authorize_query(
         client_id, _resource(mt_tenant), challenge
     )
-    _sign_in(client, staff.email, authorize)
+    _sign_in(client, staff, authorize)
     consent = client.get(authorize, secure=True)
     assert consent.status_code == 200
     granted = client.post(
@@ -706,3 +792,161 @@ def test_a_store_issuer_does_not_serve_the_device_flow(mt_tenant):
         client.post("/identity/o/api/device/code", {}, secure=True).status_code
         == 404
     )
+
+
+def _another_stamp(user) -> None:
+    with schema_context(get_public_schema_name()):
+        UserAccount.objects.filter(pk=user.pk).update(security_stamp="new")
+
+
+def _another_password(user) -> None:
+    with schema_context(get_public_schema_name()):
+        user.set_password(secrets.token_urlsafe(16))
+        user.save(update_fields=["password"])
+
+
+@override_settings(STAFF_CONNECT_HOST=CONNECT_HOST)
+@pytest.mark.parametrize("change", [_another_stamp, _another_password])
+def test_an_ai_app_is_connected_for_one_password_and_one_app(
+    mt_public_tenant, mt_tenant, change
+):
+    """allauth keeps the hash a session is checked against with everything it
+    issues, and reads it again on every use: no row need be deleted."""
+    email = "mt-staff-hash@example.com"
+    client, client_id, tokens = _connected(mt_tenant, email)
+    access = tokens["access_token"]
+    assert _get(mt_tenant, "agent-staff-me", access).status_code == 200
+    with schema_context(get_public_schema_name()):
+        owner = UserAccount.objects.get(email=email)
+
+    change(owner)
+
+    assert _get(mt_tenant, "agent-staff-me", access).status_code == 401
+    refreshed = _refresh(client, client_id, tokens["refresh_token"])
+    assert refreshed.status_code == 400
+    assert refreshed.json()["error"] == "invalid_grant"
+
+
+@pytest.mark.parametrize("by", ["the person", "the platform team"])
+def test_another_app_ends_every_ai_app_the_person_connected(
+    mt_public_tenant, mt_tenant, by
+):
+    """Also one whose token carries no hash. A shopper with the same id
+    keeps theirs: they are the store issuer's."""
+    owner = _staff_member("mt-staff-ends@example.com", mt_tenant, "owner")
+    colleague = _staff_member("mt-staff-stays@example.com", mt_tenant, "owner")
+    token = _staff_token(owner, mt_tenant, ALL_READ)
+    kept = _staff_token(colleague, mt_tenant, ALL_READ)
+    with schema_context(mt_tenant.schema_name):
+        shopper = UserAccount.objects.create_user(
+            id=owner.pk, email="mt-shopper-ends@example.com", password=PASSWORD
+        )
+        _mint(shopper, resource=None, scopes=["openid"])
+    codes = enrol_staff_mfa(owner)
+    assert _get(mt_tenant, "agent-staff-me", token).status_code == 200
+
+    if by == "the platform team":
+        call_command("reset_staff_mfa", owner.email, stdout=StringIO())
+    else:
+        _connect_another_app(mt_tenant, owner, codes[0])
+
+    assert _get(mt_tenant, "agent-staff-me", token).status_code == 401
+    assert _get(mt_tenant, "agent-staff-me", kept).status_code == 200
+    with schema_context(get_public_schema_name()):
+        assert not Token.objects.filter(user_id=owner.pk).exists()
+    with schema_context(mt_tenant.schema_name):
+        assert Token.objects.filter(user_id=shopper.pk).count() == 1
+
+
+def _connect_another_app(tenant, user, code: str) -> None:
+    client = TenantClient(tenant)
+    with schema_context(tenant.schema_name):
+        client.force_login(user, backend=PLATFORM_STAFF_BACKEND_PATH)
+    url = reverse("admin:two_step_verification")
+    with frozen_totp_clock():
+        form = client.post(
+            url,
+            {"step_posted": "code", "action": "connect", "otp_code": code},
+            follow=True,
+        ).context["form"]
+        form = client.post(
+            url,
+            {
+                "step_posted": "enrol",
+                "otp_code": totp_code(form.enrolment.secret),
+            },
+            follow=True,
+        ).context["form"]
+    assert form.step is Step.RECOVERY
+
+
+def _on_their_own_page(tenant, user) -> None:
+    client = TenantClient(tenant)
+    with schema_context(tenant.schema_name):
+        client.force_login(user, backend=PLATFORM_STAFF_BACKEND_PATH)
+    client.post(
+        reverse("admin:password_change"),
+        {
+            "old_password": PASSWORD,
+            "new_password1": NEW_PASSWORD,
+            "new_password2": NEW_PASSWORD,
+        },
+    )
+
+
+def _by_the_reset_link(tenant, user) -> None:
+    client = TenantClient(tenant)
+    link = reverse(
+        "admin:admin_password_reset_confirm",
+        kwargs={
+            "uidb64": urlsafe_base64_encode(force_bytes(user.pk)),
+            "token": default_token_generator.make_token(user),
+        },
+    )
+    client.post(
+        client.get(link)["Location"],
+        {"new_password1": NEW_PASSWORD, "new_password2": NEW_PASSWORD},
+    )
+
+
+def _at_a_terminal(tenant, user) -> None:
+    with patch("getpass.getpass", return_value=NEW_PASSWORD):
+        call_command("changepassword", user.email, stdout=StringIO())
+
+
+@override_settings(STAFF_CONNECT_HOST=CONNECT_HOST)
+@pytest.mark.parametrize(
+    "change",
+    [
+        _on_their_own_page,
+        _by_the_reset_link,
+        _at_a_terminal,
+    ],
+)
+def test_a_new_password_ends_a_token_that_carries_no_hash(
+    mt_public_tenant, mt_tenant, change
+):
+    """allauth passes a token stored without the hash of the sign-in, and a
+    staff token never has one: both are deleted with the old password."""
+    email = "mt-staff-no-hash@example.com"
+    client, client_id, tokens = _connected(mt_tenant, email)
+    access = tokens["access_token"]
+    with schema_context(get_public_schema_name()):
+        owner = UserAccount.objects.get(email=email)
+        for token in Token.objects.filter(user_id=owner.pk):
+            assert token.data is not None
+            token.data.pop("user_auth_hash", None)
+            token.save(update_fields=["data"])
+        PlatformStaffToken.objects.create(owner)
+    assert _get(mt_tenant, "agent-staff-me", access).status_code == 200
+
+    change(mt_tenant, owner)
+
+    with schema_context(get_public_schema_name()):
+        owner.refresh_from_db()
+        assert owner.check_password(NEW_PASSWORD)
+        assert not PlatformStaffToken.objects.filter(user_id=owner.pk).exists()
+    assert _get(mt_tenant, "agent-staff-me", access).status_code == 401
+    refreshed = _refresh(client, client_id, tokens["refresh_token"])
+    assert refreshed.status_code == 400
+    assert refreshed.json()["error"] == "invalid_grant"

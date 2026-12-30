@@ -11,11 +11,13 @@ from admin.filters import (
     ACQUISITION_SOURCE_MAX_CHOICES,
     AcquisitionSourceFilter,
 )
+from order.accounting import receipt_rules
 from order.accounting.credit_allocation import blockers as credit_blockers
 from order.accounting.return_documents import orders_owing_return_receipt
 from order.checkout.attribution import NEWSLETTER_MEDIUM, NEWSLETTER_SOURCE
 from order.enum.status import OrderStatus
 from order.models.attribution import OrderAttribution
+from order.payments.cash_not_received import orders_without_their_cash
 from order.payments.payment_hold import payment_review_orders
 
 
@@ -107,24 +109,45 @@ class PaymentReviewFilter(DropdownFilter):
 
 
 class RefundOwedFilter(DropdownFilter):
-    """Cancelled orders whose payment was not (fully) returned.
+    """Closed orders that still hold the customer's money
+    (``OrderQuerySet.refund_owed``).
 
     A cancel refunds a paid order through its provider, and a refund the
     provider refuses leaves the order cancelled with its payment still
     COMPLETED (``RefundService.refund_order`` records why in the order's
     history); a cancelled order refunded only in part still owes the
-    rest. This is the worklist for refunding those by hand.
+    rest, and one that closed unpaid owes what came later. This is the
+    worklist for refunding those by hand.
     """
 
     title = _("Refund")
     parameter_name = "refund_owed"
 
     def lookups(self, request, model_admin):
-        return [("yes", _("Cancelled but still paid"))]
+        return [("yes", _("Closed but still paid"))]
 
     def queryset(self, request, queryset):
         if self.value() == "yes":
             return queryset.refund_owed()
+        return queryset
+
+
+class CashNotReceivedFilter(DropdownFilter):
+    """Orders whose cash on delivery is overdue, whoever the courier is
+    (``cash_not_received.orders_without_their_cash``, the rule behind the
+    dashboard counter)."""
+
+    title = _("Cash on delivery")
+    parameter_name = "cash_on_delivery"
+
+    def lookups(self, request, model_admin):
+        return [("not_received", _("Delivered, cash not received"))]
+
+    def queryset(self, request, queryset):
+        if self.value() == "not_received":
+            return queryset.filter(
+                pk__in=orders_without_their_cash().values("pk")
+            )
         return queryset
 
 
@@ -167,9 +190,10 @@ class OverchargedFilter(DropdownFilter):
 
 class BooksFilter(DropdownFilter):
     """Orders whose refund books need a person: a receipt waiting for a
-    refund to be settled (``metadata["receipt_deferred"]``), or refunded
+    refund to be settled (``metadata["receipt_deferred"]``), refunded
     money past what the receipt could credit
-    (``CreditAllocation.uncovered``). The store dashboard alerts link
+    (``CreditAllocation.uncovered``), or a sale without a receipt
+    (``receipt_rules.sales_without_receipt``). The store dashboard links
     here."""
 
     title = _("Refund books")
@@ -179,6 +203,7 @@ class BooksFilter(DropdownFilter):
         return [
             ("receipt_waiting", _("Receipt waiting for a refund")),
             ("beyond_receipt", _("Beyond or short of the receipt")),
+            ("no_receipt", _("Sale without a receipt")),
         ]
 
     def queryset(self, request, queryset):
@@ -187,6 +212,10 @@ class BooksFilter(DropdownFilter):
         if self.value() == "beyond_receipt":
             return queryset.filter(
                 pk__in=credit_blockers.uncovered_orders().values("order_id")
+            )
+        if self.value() == "no_receipt":
+            return queryset.filter(
+                pk__in=receipt_rules.sales_without_receipt().values("pk")
             )
         return queryset
 

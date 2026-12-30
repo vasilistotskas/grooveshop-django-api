@@ -202,6 +202,7 @@ FAILURE_MESSAGES = {
         "stands inside it. Choose another window for the button."
     ),
     "document_gone": _("%(key)s no longer exists."),
+    "unknown_block_type": _("This store has no block called %(type)s."),
     "nothing_to_publish": _("Nothing has changed since the last release."),
     "insufficient_contrast": _(
         "The colour pair “%(label)s” has a contrast of %(ratio)s:1, "

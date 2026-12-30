@@ -5,9 +5,14 @@ from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
 from django_stubs_ext.db.models.manager import RelatedManager
-from parler.models import TranslatableModel, TranslatedFields
+from parler.models import TranslatedFields
 
-from core.models import SortableModel, TimeStampMixinModel, UUIDModel
+from core.models import (
+    SortableModel,
+    TimeStampMixinModel,
+    TranslatableModel,
+    UUIDModel,
+)
 from tag.managers import TagManager
 lazy from tag.models.tagged_item import TaggedItem
 
@@ -30,7 +35,7 @@ class Tag(TranslatableModel, TimeStampMixinModel, SortableModel, UUIDModel):
     class Meta(TypedModelMeta):
         verbose_name = _("Tag")
         verbose_name_plural = _("Tags")
-        ordering = ["sort_order"]
+        ordering = ["sort_order", "pk"]
         indexes = [
             *TimeStampMixinModel.Meta.indexes,
             *SortableModel.Meta.indexes,
@@ -45,9 +50,6 @@ class Tag(TranslatableModel, TimeStampMixinModel, SortableModel, UUIDModel):
         if self.active:
             return gettext("%(name)s (active)") % {"name": tag_label}
         return gettext("%(name)s (inactive)") % {"name": tag_label}
-
-    def get_ordering_queryset(self):
-        return Tag.objects.all()
 
     def get_usage_count(self):
         """Get the number of times this tag is used; the list annotation

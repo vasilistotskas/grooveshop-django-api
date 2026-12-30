@@ -99,7 +99,6 @@ INCLUDE_SUSPENDED_STORES = {
     "backfill_extra_settings_defaults": True,
     "backfill_image_dimensions": True,
     "backfill_line_snapshots": True,
-    "backfill_offered_prices": True,
     "backfill_recommendation_slots": True,
     "backfill_turnover_snapshots": True,
     # Reads which pages a store made, before a new page type takes their key.
@@ -129,6 +128,9 @@ INCLUDE_SUSPENDED_STORES = {
     "reconcile_acs_cod": False,
     # Order transitions whose signals start work (history, the outbox).
     "reconcile_acs_order_status": False,
+    # Order transitions too, and a mail to staff for cash that is owed back.
+    "book_collected_cash": False,
+    "repair_early_returns": False,
     # A readiness report before a store issues receipts, not a backfill.
     "mydata_readiness": False,
     # Asks the storefront and the edge to drop the store's cached pages.

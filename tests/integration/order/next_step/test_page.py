@@ -47,7 +47,13 @@ from tests.utils.mydata import mydata_enabled
 
 pytestmark = pytest.mark.django_db
 
-STEPS = {"start_processing", "ship_order", "record_delivered", "complete_order"}
+STEPS = {
+    "start_processing",
+    "ship_order",
+    "record_delivered",
+    "complete_order",
+    "confirm_offline_payment",
+}
 
 
 def _steps_shown(client, order):
@@ -77,8 +83,14 @@ def _steps_shown(client, order):
         ),
         (OrderStatus.PROCESSING, [("ship_order", "primary")]),
         (OrderStatus.SHIPPED, [("record_delivered", "primary")]),
-        (OrderStatus.DELIVERED, [("complete_order", "primary")]),
-        (OrderStatus.COMPLETED, []),
+        (
+            OrderStatus.DELIVERED,
+            [
+                ("confirm_offline_payment", "primary"),
+                ("complete_order", "default"),
+            ],
+        ),
+        (OrderStatus.COMPLETED, [("confirm_offline_payment", "primary")]),
         (OrderStatus.CANCELED, []),
         (OrderStatus.RETURNED, []),
         (OrderStatus.REFUNDED, []),
@@ -88,14 +100,26 @@ def test_the_page_offers_the_next_step_alone(client, status, steps):
     assert _steps_shown(client, an_order(status)) == steps
 
 
-def test_the_next_step_is_the_first_button_of_the_page(client):
-    order = an_order(OrderStatus.PENDING)
+def test_a_delivered_order_that_is_paid_is_completed_next(client):
+    order = an_order(OrderStatus.DELIVERED, PaymentStatus.COMPLETED)
 
-    first, second = page_of(client, order).context["actions_detail"][:2]
+    assert _steps_shown(client, order) == [("complete_order", "primary")]
 
-    assert [first["path"], second["path"]] == [
-        step_url(order, "start_processing"),
-        step_url(order, "ship_order"),
+
+@pytest.mark.parametrize(
+    ("status", "steps"),
+    [
+        (OrderStatus.PENDING, ["start_processing", "ship_order"]),
+        (OrderStatus.DELIVERED, ["confirm_offline_payment", "complete_order"]),
+    ],
+)
+def test_the_next_step_is_the_first_button_of_the_page(client, status, steps):
+    order = an_order(status)
+
+    buttons = page_of(client, order).context["actions_detail"][:2]
+
+    assert [each["path"] for each in buttons] == [
+        step_url(order, step) for step in steps
     ]
 
 
@@ -392,7 +416,7 @@ def test_the_page_says_why_an_order_is_not_sent(client, payment, why):
 def test_an_order_that_is_not_there_is_not_found(client):
     order = an_order(OrderStatus.PENDING)
     url = step_url(order, "ship_order")
-    Order.objects.filter(pk=order.pk).delete()
+    Order._base_manager.filter(pk=order.pk).delete()
 
     assert client.get(url).status_code == 404
 
@@ -414,7 +438,12 @@ def test_an_order_that_is_not_there_is_not_found(client):
     ],
 )
 def test_ship_says_what_follows(client, payment, said):
-    order = an_order(OrderStatus.PROCESSING, payment, document_type="RECEIPT")
+    order = an_order(
+        OrderStatus.PROCESSING,
+        payment,
+        document_type="RECEIPT",
+        payment_method="" if payment == PaymentStatus.PENDING else "acs_cod",
+    )
 
     with mydata_enabled():
         form = client.get(step_url(order, "ship_order")).context["form"]
@@ -422,6 +451,21 @@ def test_ship_says_what_follows(client, payment, said):
 
     assert context["warnings"] == said
     assert context["effects"] == [EMAILED_IF_GIVEN, RECEIPT]
+
+
+def test_a_partly_refunded_charge_that_never_paid_is_no_payment(client):
+    """It did not match the order, and was booked for review."""
+    order = an_order(
+        OrderStatus.DELIVERED,
+        PaymentStatus.PARTIALLY_REFUNDED,
+        payment_method="",
+    )
+
+    form = client.get(step_url(order, "complete_order")).context["form"]
+
+    assert form.get_before_template_context(None)["warnings"] == [
+        "Its payment is not recorded as received: Partially Refunded."
+    ]
 
 
 DISPUTE = (

@@ -40,7 +40,10 @@ PENDING → PROCESSING → SHIPPED → DELIVERED → COMPLETED
     `next_step_forms.py`) shows the steps of `staff_steps` as its first buttons,
     the next one primary, and on a narrow screen also above the summary cards:
     "Start processing" and "Ship" (pending), "Ship" (processing), "Delivered"
-    (shipped), "Completed" (delivered). "Ship" from PENDING goes through
+    (shipped), "Completed" (delivered). Before "Completed" comes "Confirm payment
+    received", as the primary one, while the cash of a delivered order is for
+    staff to record (also on a completed one, which has no other step) (`cash_to_confirm`,
+    [another courier's cash](other-couriers-cash.md)). "Ship" from PENDING goes through
     PROCESSING in one act, with nothing said to the customer of it
     (`order.lifecycle.tracking.advance_to_shipped`).
   - "Ship" takes a courier and a tracking number, both or neither. The couriers
@@ -48,13 +51,16 @@ PENDING → PROCESSING → SHIPPED → DELIVERED → COMPLETED
     API's `tracking_url` reads too); another one is written by name. With
     neither, the order's page says that the customer was not told
     ([§6](emails-and-notifications.md)).
-  - With a live voucher (`ShippingService.live_voucher`) none is asked for, and
-    the dialog says what its carrier knows (`VoucherState`): issued, with the
+  - With a live voucher (`ShippingService.live_vouchers`) none is asked for,
+    unless the voucher cannot be canceled any more: another parcel may then go
+    in its place, so its number is offered and can be written over. The dialog
+    says what its carrier knows (`VoucherState`): issued, with the
     shipment's own number, which is what goes on the order; requested, its number
     still to come; or unknown, with a link to the shipment, where staff settle
     it. The number of a canceled voucher is not offered and is refused when typed
-    (`add_tracking_info`, `CanceledVoucherNumberError`; the API answers
-    `canceled_voucher_number`).
+    (`order.edit_rules.tracking_refusal`; the API answers
+    `canceled_voucher_number`). An order whose voucher is still to be requested
+    is told apart: none is requested once it ships ([§5](shipping.md)).
   - An order that ships nothing (`Order.ships_nothing` before it left: its online
     payment went back in full, or was canceled with nothing collected) has no
     step, and its page says why.
@@ -69,6 +75,11 @@ PENDING → PROCESSING → SHIPPED → DELIVERED → COMPLETED
     the reason and nothing to press.
   - The list's bulk actions stay. They move one status at a time and leave an
     order that ships nothing as it is, with the same reason.
+- **Back from RETURNED or CANCELED** leads one step alone, outside
+  `ALLOWED_TRANSITIONS`: staff say that the customer of an order that closed
+  unpaid kept the goods and paid
+  (`order.lifecycle.kept_goods.customer_kept_the_goods`), and the order is
+  DELIVERED and paid ([§7.4](kept-goods.md)).
 - `→ REFUNDED` is refused (`RefundOutstandingError`, in `update_order_status`,
   so the admin "Mark as refunded" action and every other caller) while
   `PaymentLedger.refund_open(order)` (refundable money, or a paid provider
@@ -83,17 +94,27 @@ PENDING → PROCESSING → SHIPPED → DELIVERED → COMPLETED
   REFUNDED.
 - Auto-transitions wired in code:
   - `PENDING → PROCESSING` on COD voucher mint
-    (`AcsOrderStatus._advance_pending_order_to_processing`,
-    `BoxNowTracking._advance_pending_order_to_processing`).
+    (`shipping.parcel_reports.start_processing`, which both carriers call).
   - `PROCESSING → SHIPPED` from carrier events
-    (`_apply_order_status_transition` in both services).
+    (`shipping.parcel_reports.move_order`, which both carriers call). Every
+    carrier event moves the order only while it follows that parcel
+    ([§5.6](replaced-parcel.md)).
   - `SHIPPED → DELIVERED` from carrier events.
   - `DELIVERED → COMPLETED` for paid orders
     (`OrderLifecycleService.maybe_advance_to_completed`), applied inline by the carrier
     poll and the COD reconcile and swept hourly by
     `order.tasks.complete_paid_delivered_orders` for everything that lands
     outside those two moments (a payment entered by hand, a webhook after
-    delivery, an inline attempt that failed once).
+    delivery, an inline attempt that failed once). Paid is
+    `order.lifecycle.confirmation.payment_went_through`, whatever the pay way:
+    COMPLETED, or PARTIALLY_REFUNDED on an order that was marked paid. So an order
+    completes also when part of it went back first: a card payment refunded in part
+    before the delivery, or a gift card given back before the courier's cash came.
+    It earns no points then (`loyalty.services.reversal_due`), unless the refund
+    fails later and nothing else is back: `order_refund_reversed` gives them
+    then, once, to an order that is completed. One refunded in full
+    stays DELIVERED for staff, and so does one whose mismatched charge was refunded
+    in part: that charge never paid it.
   - `PROCESSING → SHIPPED` also from an ACS `attempted` state: a failed
     delivery attempt proves the parcel shipped, even while ACS holds it
     for days. And a shipment the summary still
@@ -114,7 +135,7 @@ PENDING → PROCESSING → SHIPPED → DELIVERED → COMPLETED
     informational line (dry run and `--apply`;
     `AcsOrderStatus.voucher_retired_on_shipped_order`), not as drift.
   - A BoxNow `canceled` parcel event (webhook or poll) **never moves the
-    order** (`BoxNowTracking._apply_order_status_transition`). BoxNow defines it
+    order** (`BoxNowTracking._order_status_for`). BoxNow defines it
     as "Parcel has been canceled by the sender" (Webhook-Based Parcel Tracking
     Guide v1.4.6, p. 2; API Manual v7.2, §6.5.3, p. 49), and the sender is the
     store: the event reports a decision the store already made. The shipment is
@@ -129,7 +150,7 @@ PENDING → PROCESSING → SHIPPED → DELIVERED → COMPLETED
     reached its lock.
   - Carrier bridge: when a carrier reports DELIVERED or RETURNED while the
     order is still PENDING/PROCESSING (state jump between polls / missed
-    webhook), `_apply_order_status_transition` walks the missing SHIPPED step
+    webhook), `move_order` walks the missing SHIPPED step
     first. The SHIPPED hop is customer-silent on the RETURNED path
     (`update_order_status(..., silent_for_customer=True)`) — prod orders 179 &
     189 (2026-07) were stuck because the direct PROCESSING → RETURNED was
@@ -142,10 +163,10 @@ No explicit table — flips are direct assignments. Common paths:
 | From → To | Trigger |
 |---|---|
 | `PENDING → COMPLETED` | `Order.mark_as_paid()` (called by Stripe + Viva success handlers, COD reconcile). For a card order, the path that settles it also confirms it (`OrderLifecycleService.confirm`: `Order.confirmed_at`, claimed once), which is when the customer and the store are told ([§6](emails-and-notifications.md)) |
-| `PENDING → FAILED` | `PaymentSettlementService.handle_payment_failed` (Stripe `payment_intent.payment_failed`), Viva's 1798; a poll that reads the payment failed or canceled (`PaymentPollService._apply_polled_payment_status`, [§4.1](payments.md)). Recorded only: nobody is emailed or notified |
+| `PENDING → FAILED` | `PaymentSettlementService.handle_payment_failed` (Stripe `payment_intent.payment_failed` of the intent the order holds; another's leaves a line on the history, [§4.1](payments.md)), Viva's 1798; a poll that reads the payment failed or canceled (`PaymentPollService._apply_polled_payment_status`, [§4.1](payments.md)). Recorded only: nobody is emailed or notified |
 | `COMPLETED / PARTIALLY_REFUNDED → PARTIALLY_REFUNDED / REFUNDED` | Every refund path writes a `PaymentTransaction` REFUND row and `LedgerEntries.record_refund` derives the status from the ledger's sums in that one place ([§7.3](payment-ledger.md)): `RefundService.refund_order` (the in-app refund, the staff "Refund" action, a cancel), `handle_stripe_refund_made` ([§4.2](payments.md)) and the Viva reversal webhook (`_handle_reversal_created`, event 1797, [§4.3](payments-viva.md)). (continues under the table) |
 | `PENDING / PROCESSING / FAILED → CANCELED` | `Order.save()` on the `status → CANCELED` **or `RETURNED`** transition (`PAYMENT_CLOSING_STATUSES`, `Order.settle_unpaid_payment`, `src/order/models/order.py`) — one save shared by the service, the admin form and any script, never a second save from the cascade (that re-fires the transition). (continues under the table) |
-| `PENDING → COMPLETED` | `AcsCod._mark_cod_order_paid_if_pending` (COD reconcile) |
+| `PENDING → COMPLETED` | `shipping.parcel_reports.record_collected_cash` (ACS's COD reconcile, BoxNow's delivery). After the order closed unpaid the payment stays CANCELED and the money is owed back ([§5.6](replaced-parcel.md), row 12) |
 | `CANCELED → COMPLETED` on a CANCELED order | `PaymentReviewService.record_payment_after_cancel` — a confirmed Stripe (`handle_payment_succeeded`, `checkout.session.completed`) or Viva (`viva_settlement.handle_payment_created`) charge for an order that is already canceled. (continues under the table) |
 
 **Starting a payment.** A FAILED payment stays FAILED until a new attempt
@@ -206,13 +227,14 @@ lines.
 
 A shopper who ordered N calendar days ago and still has no parcel is about
 to write in, and an open order whose parcel was canceled ships nothing
-until someone decides. The admin flags both. It is computed, never stored:
+until someone decides. So may one whose parcel its carrier reports as late.
+The admin flags all three. It is computed, never stored:
 no column, job or email, and the flag disappears by itself when the order
-is delivered, completed, returned, canceled or refunded, or when its
-canceled parcel is replaced.
+is delivered, completed, returned, canceled or refunded, when its canceled
+parcel is replaced, or when its late one is on its way again.
 
 An order needs follow-up when it is not an online order still waiting for
-its payment (below) and **either** of these holds:
+its payment (below) and **any** of these holds:
 
 - **It waited.** It was placed on a store-timezone day at least
   `ORDER_FOLLOW_UP_DAYS` days ago (store setting, default 7, `0` switches
@@ -231,8 +253,13 @@ its payment (below) and **either** of these holds:
   shipment cancels the order (`cancel_for_dead_shipment`). Staff create a
   new parcel ("Create BoxNow parcel now", which moves the shipment back to
   `pending_creation`) or cancel the order; either clears the flag.
+- **Its parcel is late and may still arrive.** Its status is PENDING,
+  PROCESSING or SHIPPED, it follows that parcel, and the carrier says that the
+  parcel was not collected in time or that it is looking for it
+  (`late_parcel_q`, `shipping.enum.MAY_STILL_ARRIVE`; [§5.6](replaced-parcel.md)),
+  whatever the order's age. The customer may need a call.
 
-The unpaid-online exclusion, for both:
+The unpaid-online exclusion, for all three:
 
 - it is not an online order still waiting for its payment
   (`OrderQuerySet.awaiting_online_payment()`: `pay_way.settlement=online`
@@ -249,7 +276,8 @@ change page adds a read-only line with the reason ("Not shipped yet" for
 PENDING/PROCESSING, "In transit" for SHIPPED), since when, and the
 carrier's last event (`AcsShipment` / `BoxNowShipment.last_event_at`); for
 a canceled parcel the line says so and names the two ways out instead of a
-date (`has_canceled_shipment`). The counter is a row of the dashboard's
+date (`has_canceled_shipment`), and for a late one what the carrier says of it
+(`late_parcel`). The counter is a row of the dashboard's
 "Needs attention" list linking to the filtered list; a `BoxNowShipment`
 write refreshes it (`depends_on`). The Orders sidebar badge keeps the
 pending count.

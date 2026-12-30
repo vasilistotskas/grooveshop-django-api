@@ -137,6 +137,7 @@ NOT_PERSONAL: dict[str, str] = {
         "promotion.Promotion",
         "promotion.PromotionTranslation",
         "promotion.CartPromotionCode",
+        "promotion.OfferPeriod",
         "loyalty.LoyaltyPause",
         "giftcard.GiftCardPause",
         "extra_settings.Setting",
@@ -287,6 +288,11 @@ KEPT_COLUMNS: dict[str, str] = {
         "user.UserAccount.uuid",
         "user.UserAddress.uuid",
         "user.UserSubscription.uuid",
+    ),
+    **_exempt(
+        "a random value that ends a staff member's older sessions; it says "
+        "nothing about the person and opens nothing",
+        "user.UserAccount.security_stamp",
     ),
     **_exempt(
         "the path of a private file, named by an id or a document number; "

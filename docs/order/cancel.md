@@ -36,10 +36,11 @@ in [`payment-ledger.md`](payment-ledger.md) (§7.3) and the tax documents in
   shown: one whose status or payment moved meanwhile is named and left alone.
   `cancel_order(only_as_given=True)` asks that again under the order's lock
   (`OrderMovedError`), since a batch waits on a provider for each order. "Mark as
-  returned" and "mark as refunded" ask the same way. The change form's `status` field
-  is **read-only**: a form save wrote the column straight to the row, bypassing
-  both `cancel_order` (so no stock restore) and the transition table in `update_order_status`. Every other transition is
-  an action too (`mark_as_processing` … `mark_as_returned`,
+  returned" and "mark as refunded" ask the same way, and "mark as shipped" does
+  when it would end a voucher's request ([§5](shipping.md)). The change form's
+  `status` field is **read-only**: a form save wrote the column straight to the
+  row, bypassing both `cancel_order` (so no stock restore) and the transition
+  table in `update_order_status`. Every other transition is an action too (`mark_as_processing` … `mark_as_returned`,
   `mark_as_refunded`), routed through `update_order_status`. RETURNED and
   REFUNDED deliberately leave stock alone ([§5.1](shipping-acs.md)).
 - **Auto**: `auto_cancel_stuck_pending_orders` Celery beat (every 15 minutes) —
@@ -333,7 +334,7 @@ locks stock.
   `checkout.session.completed` route it to
   `PaymentReviewService.record_payment_after_cancel` ([§2.2](state-machines.md)): the
   money is booked, the order stays CANCELED, ops is alerted and the order
-  appears in "Canceled orders to refund". Stripe re-delivers a failed webhook
+  appears in "Closed orders to refund". Stripe re-delivers a failed webhook
   for up to three days, and a late success is handled the same way.
 - **Alert.** After each sweep, when `ORDER_UNPAID_ONLINE_ALERT_THRESHOLD`
   (default 25, `0` = off) or more online orders are still unpaid, the task logs

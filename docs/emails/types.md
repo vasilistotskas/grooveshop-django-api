@@ -343,15 +343,15 @@ customer can lift an opt-out, through their own preferences (below).
 
 ### The platform's own mail (`platform.*`)
 
-Eight types with `owner=Owner.PLATFORM`, declared with `platform_email` or
+Nine types with `owner=Owner.PLATFORM`, declared with `platform_email` or
 `operator_alert`. They are sent from `public` whatever store is bound
 (`render.owner_schema`, entered by `send_email` and by `render`, so the
 admin preview shows the mail that is sent): the platform's name, logo,
 contact address and `"{SITE_NAME}" <DEFAULT_FROM_EMAIL>` sender, never a
 store's. They are listed on no store's Settings -> Emails page
 (`switches.switch_groups` reads `Owner.STORE` only). All are `required`:
-the platform has no switch page, and a billing notice, a password reset or
-an alert to the operators must not be mutable. None carries list headers
+the platform has no switch page, and a billing notice, a password reset, a
+changed second factor or an alert to the operators must not be mutable. None carries list headers
 (store staff and operators).
 
 | Key | Declared in | About | Audience, language |
@@ -359,15 +359,16 @@ an alert to the operators must not be mutable. None carries list headers
 | `platform.billing_expiring`, `platform.billing_expired`, `platform.billing_suspended` | `src/tenant/emails.py` | a `BillingNotice` (the `Tenant` row and the grace days), sent by `tenant.billing._send_stage_email` | the owner (`Tenant.owner_email`), in the store's `default_locale` |
 | `platform.billing_stage_copy` | `src/tenant/emails.py` | a `BillingStageCopy` (store, stage), the operators' trail of stages 2 and 3 | `settings.ADMINS` (`platform_operators()`), `settings.LANGUAGE_CODE` |
 | `platform.staff_password_reset` | `src/tenant/emails.py` | a `StaffPasswordReset` (the link, built by `tenant.tasks.send_staff_password_reset_email`) | the staff member's address, in the asked store's language |
+| `platform.staff_mfa_changed` | `src/tenant/emails.py` | a `StaffMfaChanged` (what changed, `StaffMfaChange`, and when; the password reset page), sent by `tenant.tasks.send_staff_mfa_changed_email` for each change `admin.staff_mfa` makes | the staff member's address, in the language of the store whose admin it was changed in |
 | `platform.health_alert` | `src/tenant/emails.py` | a `HealthAlert` (the failed components and their errors), from `monitor_system_health` (`src/tenant/tasks.py`) | `settings.ADMINS`, `settings.LANGUAGE_CODE` |
 | `platform.backup_failed` | `src/tenant/emails.py` | a `BackupFailed` (the error), from `scheduled_database_backup` when the dump cannot be queued and from `alert_failed_database_backup`, the dump's errback, when it fails after its last attempt (`src/tenant/tasks.py`) | `settings.ADMINS`, `settings.LANGUAGE_CODE` |
 | `platform.store_inbox_suppressed` | `src/tenant/emails.py` | a `StoreInboxSuppressed` (the store, its masked inbox, the settings that name it, the holds; built in the store's schema by `emails.tasks.tell_platform_inbox_suppressed`), once per new hold for every email on a store's alert address | `settings.ADMINS`, `settings.LANGUAGE_CODE` |
 
-The staff reset is built under `public`, which knows only the platform, so
-the task reads the store's name in the store's schema first and carries it
+The staff reset and the notice of a changed second factor are built under
+`public`, which knows only the platform, so the task reads the store's name in the store's schema first and carries it
 in the object (`store_name`): the subject and heading name the store, the
-rest of the brand is the platform's, sender included. Its link still points at the host that asked, in the store's
-language.
+rest of the brand is the platform's, sender included. The link still points at
+the host that asked, in the store's language.
 
 A failed health alert send is logged and does not mask the failure the task
 raises, and the backup task re-raises its own error after a failed alert. The

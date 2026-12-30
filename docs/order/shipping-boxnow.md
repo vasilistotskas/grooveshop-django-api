@@ -236,6 +236,10 @@ and says which file holds each § number used here.
   cancelled at BoxNow. It locks the order row first
   (`shipping.locks.lock_with_order`), so an order cancel still in its
   transaction is waited for and then seen.
+- **A parcel that goes another way gets no new one**
+  (`shipping.voucher_requests.may_request`, [§5](shipping.md)). An earlier
+  creation of uncertain outcome is not sent again for it either: the
+  sweep below settles it, and a claim whose worker stopped is handed to the sweep with the same stamp.
 - **A sweep settles creations that stayed uncertain.** The
   creation task's retries back off for about 30 seconds, far inside
   `BOXNOW_CREATION_SETTLE_SECONDS`, and the tracking poll only reads
@@ -349,11 +353,11 @@ and says which file holds each § number used here.
   not. So stage does not apply the documented default and the filter
   itself works; the documents say otherwise, and production was not
   tried, so the poll names the mode.
-- **An expired parcel is still polled**, every `RETURNING_PARCEL_POLL_HOURS`
-  (6) until `RETURNED_PARCEL_WATCH_DAYS` (60) after its last event: it is on
-  its way back to the store, and a lost `returned` webhook would hide its
-  return receipt ([§7.4](fiscal-return-receipts.md)). Every other final state
-  ends the polling.
+- **A parcel that is `expired`, `missing` or `lost` is still polled**, every
+  `RETURNING_PARCEL_POLL_HOURS` (6) until `RETURNED_PARCEL_WATCH_DAYS` (60) after
+  its last event: it may be collected, found or brought back
+  ([§5.6](replaced-parcel.md)), and a lost webhook would leave its order open for
+  good. `delivered`, `returned` and `canceled` end the polling.
 - **One cancel rule**: `BoxNowCancellation.can_cancel_shipment`. A shipment
   with no `parcel_id` can cancel (the paragraph above says how); a parcel
   cancels only while it is `new` (BoxNow answers P420
@@ -441,7 +445,7 @@ and says which file holds each § number used here.
   size** with 400 `pickup_point_too_small` on `boxnowLockerId`, and one
   whose sizes are not known with `pickup_point_size_unknown`
   (`ShippingCarrierInterface.assert_pickup_point_fits` raising a
-  `shipping.interfaces.PickupPointUnfit`, run in the locked quote; the
+  `shipping.exceptions.PickupPointUnfit`, run in the locked quote; the
   quote answers the same codes).
   A locker is unknown only until the catalogue names it: each store keeps
   the last catalogue it applied for `BOXNOW_LOCKER_CATALOGUE_KEEP_SECONDS`

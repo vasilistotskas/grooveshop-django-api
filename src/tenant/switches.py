@@ -13,13 +13,13 @@ writes the default the store already had.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from typing import Any
 
 from django.db import connection
 from django.db.models.signals import post_save, pre_save
 from django.utils.module_loading import import_string
-from django_tenants.utils import get_public_schema_name
+from django_tenants import utils as tenant_utils
 
 from core.store_settings import declared_default
 from tenant.celery import dispatch_on_commit
@@ -31,6 +31,7 @@ def on_switch_change(
     plan_flags: tuple[str, ...],
     task: str,
     plan_countdown: int = 0,
+    noted_by: Callable[[], None] | None = None,
 ) -> None:
     """Queue ``task`` (a dotted path) in the store's schema whenever one
     of the boolean store settings named in ``setting_keys``, or one of the
@@ -39,6 +40,10 @@ def on_switch_change(
     ``plan_countdown`` holds the task that many seconds when a plan flag
     moved, for work that must wait until a copy of the ``Tenant`` row
     cached elsewhere has expired.
+
+    ``noted_by`` is called in the store's schema as the value is saved, inside
+    that transaction, for what has to know the moment of the change: the task
+    runs whenever a worker is free.
     """
     defaults = {key: declared_default(key) for key in setting_keys}
     uid = f"tenant.switch.{task}"
@@ -49,6 +54,14 @@ def on_switch_change(
     def watched_key(instance: Any) -> str | None:
         name = getattr(instance, "name", "")
         return name if name in defaults else None
+
+    def changed(schema_name: str, **options: Any) -> None:
+        if noted_by is not None:
+            with tenant_utils.schema_context(schema_name):
+                noted_by()
+        dispatch_on_commit(
+            import_string(task), schema_name=schema_name, **options
+        )
 
     def remember_setting(
         sender: Any, instance: Any, raw: bool = False, **kwargs: Any
@@ -83,7 +96,7 @@ def on_switch_change(
         # names the store; the platform's own row moves nothing.
         if raw or watched_key(instance) is None:
             return
-        if connection.schema_name == get_public_schema_name():
+        if connection.schema_name == tenant_utils.get_public_schema_name():
             return
         if kwargs.get("created"):
             # extra-settings seeds a missing row with ``get_or_create``,
@@ -99,9 +112,7 @@ def on_switch_change(
         before = getattr(instance, setting_mark, None)
         if before is None or bool(before) == bool(instance.value_bool):
             return
-        dispatch_on_commit(
-            import_string(task), schema_name=connection.schema_name
-        )
+        changed(connection.schema_name)
 
     def remember_plan(
         sender: Any, instance: Any, raw: bool = False, **kwargs: Any
@@ -135,15 +146,13 @@ def on_switch_change(
             before[flag] == getattr(instance, flag) for flag in saved
         ):
             return
-        if instance.schema_name == get_public_schema_name():
+        if instance.schema_name == tenant_utils.get_public_schema_name():
             return
         # Passed only when set, so every other switch queues the very
         # call it always did.
-        options: dict[str, Any] = (
-            {"countdown": plan_countdown} if plan_countdown else {}
-        )
-        dispatch_on_commit(
-            import_string(task), schema_name=instance.schema_name, **options
+        changed(
+            instance.schema_name,
+            **({"countdown": plan_countdown} if plan_countdown else {}),
         )
 
     setting_model = "extra_settings.Setting"

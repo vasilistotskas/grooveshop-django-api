@@ -184,9 +184,8 @@ class ProductRelationInline(TabularInline):
 
     ``fk_name`` is required: ``ProductRelation`` has two FKs to
     ``Product`` and Django cannot pick one (admin.E202). Drag-and-drop
-    ordering is per source product (``ProductRelation
-    .get_ordering_queryset``), which is what the merchant is arranging
-    here.
+    ordering is per source product (``ProductRelation.ordering_scope``),
+    which is what the merchant is arranging here.
     """
 
     model = ProductRelation

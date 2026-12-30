@@ -1,12 +1,12 @@
-{% load i18n %}{% blocktrans %}Payment received for canceled order #{{ order_id }}{% endblocktrans %}
+{% load i18n %}{% blocktrans %}Payment received for closed order #{{ order_id }}{% endblocktrans %}
 
-{% blocktrans %}A confirmed {{ provider }} payment arrived for order #{{ order_id }}, which was already canceled. Nothing will ship.{% endblocktrans %}
+{% blocktrans %}A confirmed {{ provider }} payment arrived for order #{{ order_id }}, which had already closed. The order stays closed and nothing more ships for it.{% endblocktrans %}
 
 {% trans "Order" %}: #{{ order_id }}
 {% trans "Payment method" %}: {{ provider }}
 {% trans "Payment reference" %}: {{ payment_id }}
 
-{% blocktrans %}Refund the customer in the {{ provider }} dashboard; the provider's refund webhook records it on the order.{% endblocktrans %}
+{% if by_courier %}{% blocktrans %}A courier collected this money, so the customer may have kept the goods. If the goods came back to you, refund the money from the order's page. If the customer kept them, do not refund it: they paid for what they have. The order's history says what to do then.{% endblocktrans %}{% else %}{% blocktrans %}The customer is owed this money: refund it from the order's page. The order's history says more.{% endblocktrans %}{% endif %}
 
 {{ SITE_NAME }}
 {{ INFO_EMAIL }}

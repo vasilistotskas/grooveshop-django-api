@@ -23,6 +23,7 @@ from redis.exceptions import ConnectionError as RedisConnectionError
 from rest_framework import status
 
 from admin.forms import PlatformAdminAuthenticationForm
+from core.session_store import SessionStore
 from tenant.models import PlatformStaffToken
 from tests.utils.staff import enrol_staff_mfa
 from user.factories.account import UserAccountFactory
@@ -73,7 +74,7 @@ def _set_password(client, link, password=NEW_PASSWORD):
 
 def _login_form(user, password=NEW_PASSWORD, otp=""):
     request = RequestFactory().post("/admin/login/")
-    request.session = {}
+    request.session = SessionStore()
     form = PlatformAdminAuthenticationForm(
         request,
         data={"username": user.email, "password": password, "otp_code": otp},

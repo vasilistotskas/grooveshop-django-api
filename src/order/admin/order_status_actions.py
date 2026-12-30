@@ -79,11 +79,17 @@ class OrderStatusActionsMixin(OrderAdminHelpers):
         icon="local_shipping",
     )
     def mark_as_shipped(self, request, queryset):
+        answer = bulk_question.ask_first(
+            self, request, queryset, bulk_question.SHIP
+        )
+        if isinstance(answer, HttpResponse):
+            return answer
         self._bulk_update_status(
             request,
-            queryset,
+            answer,
             OrderStatus.SHIPPED,
             _("Order %(order_id)s marked as shipped"),
+            question=bulk_question.SHIP,
         )
 
     @action(
@@ -134,6 +140,7 @@ class OrderStatusActionsMixin(OrderAdminHelpers):
             answer,
             OrderStatus.RETURNED,
             _("Order %(order_id)s marked as returned"),
+            question=bulk_question.RETURN,
         )
 
     @action(
@@ -158,11 +165,14 @@ class OrderStatusActionsMixin(OrderAdminHelpers):
             answer,
             OrderStatus.REFUNDED,
             _("Order %(order_id)s marked as refunded"),
+            question=bulk_question.REFUND,
         )
 
     def _bulk_update_status(
-        self, request, orders, target_status, success_message
+        self, request, orders, target_status, success_message, *, question=None
     ):
+        """*question*: the one staff answered before this change, for a change
+        that asks one."""
         # No outer ``transaction.atomic``: ``update_order_status`` is atomic
         # per row, so a batch-wide rollback would undo successful updates
         # just because one selected row is in a terminal/invalid state.
@@ -175,9 +185,12 @@ class OrderStatusActionsMixin(OrderAdminHelpers):
             try:
                 with transaction.atomic():
                     # The order as it is now, not as the list read it.
-                    refusal = why_not_sent(
-                        Order.objects.select_for_update().get(pk=order.pk)
-                    )
+                    locked = Order.objects.select_for_update().get(pk=order.pk)
+                    refusal = why_not_sent(locked)
+                    if refusal is None and question is not None:
+                        refusal = bulk_question.untold(
+                            request, locked, question
+                        )
                     if refusal is None:
                         OrderLifecycleService.update_order_status(
                             order, target_status
@@ -479,7 +492,8 @@ class OrderStatusActionsMixin(OrderAdminHelpers):
         # The carrier says whether it has booked the shipment
         # (``has_label``). Until it has, the shipment is still in a
         # pre-creation state (``pending_creation``, ``failed_creation``,
-        # etc.) and there is no label to fetch: say so instead of
+        # etc.), and once it is canceled its label is of no parcel: say so
+        # instead of
         # showing the carrier's raw API error in the flash bar.
         if not adapter.has_label(shipment):
             labelled = adapter.shipment_state(shipment)
@@ -489,8 +503,7 @@ class OrderStatusActionsMixin(OrderAdminHelpers):
                 _(
                     "No voucher available for order #%(order_id)s — "
                     "the %(carrier)s shipment is in state "
-                    "'%(state)s'. The carrier has not yet assigned a "
-                    "voucher number."
+                    "'%(state)s'."
                 )
                 % {
                     "order_id": order.id,

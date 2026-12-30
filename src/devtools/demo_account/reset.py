@@ -22,6 +22,7 @@ from blog.models.comment import BlogComment
 from builder import data_purge
 from cart.models import Cart
 from core.cache import invalidation
+from devtools import demo_orders
 from devtools.demo_account.content import (
     B2B_EMAIL,
     GIFT_CARD_CODE,
@@ -225,15 +226,13 @@ def _wipe_guest_checkouts(*, before) -> dict[str, int]:
     ``update()`` for the same reason. What the save would have done for
     the storefront is done by ``_refresh_restocked``.
 
-    Then the rows go with ``hard_delete``: items, history and carrier
+    Then remove the orders. Items, history and carrier
     shipments cascade; the audit trails that ``SET_NULL`` (stock log,
     webhook and analytics events) keep their rows. Coupon redemptions
     are deleted so the demo coupons' usage limits refill, and an invoice
     is removed first because ``Invoice.order`` is ``PROTECT``.
     """
-    guests = Order.objects.all_with_deleted().filter(
-        user__isnull=True, created_at__lt=before
-    )
+    guests = Order.objects.filter(user__isnull=True, created_at__lt=before)
     orders = list(guests.values_list("id", "metadata"))
     if not orders:
         return {}
@@ -297,7 +296,7 @@ def _wipe_guest_checkouts(*, before) -> dict[str, int]:
     PromotionRedemption.objects.filter(order_id__in=order_ids).delete()
     _delete_invoices(order_ids)
     _delete_payment_ledgers(order_ids)
-    guests.hard_delete()
+    demo_orders.delete_demo_orders(guests)
     return {"guest_orders": len(order_ids), "guest_stock_restored": restored}
 
 
@@ -345,7 +344,7 @@ def _delete_invoices(order_ids) -> int:
 def _wipe_visitor_data(user) -> int:
     """Delete what a visitor could have created under this account."""
     removed = 0
-    orders = Order.objects.all_with_deleted().filter(user=user)
+    orders = Order.objects.filter(user=user)
     # Rows that point at the orders go first. Invoices are ``PROTECT``;
     # redemptions would only be orphaned (``SET_NULL``) and keep counting
     # against a coupon's usage limit for ever.
@@ -353,12 +352,8 @@ def _wipe_visitor_data(user) -> int:
     order_ids = list(orders.values_list("pk", flat=True))
     removed += _delete_invoices(order_ids)
     removed += _delete_payment_ledgers(order_ids)
-    # Orders next: points transactions reference them. ``hard_delete``
-    # over ``all_with_deleted``: ``Order``'s queryset ``delete()`` only
-    # soft-deletes, so every reset left the previous night's four
-    # fixtures behind as hidden rows (production demo schema: 12 of 17
-    # orders on 2026-09-25).
-    removed += orders.hard_delete()[0]
+    # Orders next: points transactions reference them.
+    removed += demo_orders.delete_demo_orders(orders)
     removed += PointsTransaction.objects.filter(user=user).delete()[0]
     removed += ProductReview.objects.filter(user=user).delete()[0]
     removed += BlogComment.objects.filter(user=user).delete()[0]

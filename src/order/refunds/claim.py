@@ -108,10 +108,18 @@ class RefundClaim:
         # caller's possibly stale ``order``.
         locked = (
             Order.objects.select_for_update()
-            .values("payment_status", "metadata")
+            .values(
+                "payment_status",
+                "metadata",
+                "closed_unpaid_at",
+                "sale_restored_at",
+            )
             .get(pk=order.pk)
         )
         payment_status = locked["payment_status"]
+        # What the money is judged by from here on (``had_closed_unpaid``).
+        order.closed_unpaid_at = locked["closed_unpaid_at"]
+        order.sale_restored_at = locked["sale_restored_at"]
         # Every older source nobody allocated yet is decided before this
         # claim takes its room (``order.accounting.credit_allocation``).
         credit_allocation.allocate_order(order)

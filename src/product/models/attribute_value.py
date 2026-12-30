@@ -2,9 +2,14 @@ from django.contrib.postgres.indexes import BTreeIndex
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
-from parler.models import TranslatableModel, TranslatedFields
+from parler.models import TranslatedFields
 
-from core.models import SortableModel, TimeStampMixinModel, UUIDModel
+from core.models import (
+    SortableModel,
+    TimeStampMixinModel,
+    TranslatableModel,
+    UUIDModel,
+)
 from product.managers.attribute_value import AttributeValueManager
 
 
@@ -15,6 +20,8 @@ class AttributeValue(
     Defines a specific value for an attribute (e.g., "Large", "Red", "256GB").
     Translatable value allows multi-language support.
     """
+
+    ordering_scope = ("attribute",)
 
     id = models.BigAutoField(primary_key=True)
     attribute = models.ForeignKey(
@@ -35,7 +42,7 @@ class AttributeValue(
     class Meta(TypedModelMeta):
         verbose_name = _("Attribute Value")
         verbose_name_plural = _("Attribute Values")
-        ordering = ["attribute", "sort_order"]
+        ordering = ["attribute", "sort_order", "pk"]
         indexes = [
             *TimeStampMixinModel.Meta.indexes,
             *SortableModel.Meta.indexes,
@@ -47,17 +54,9 @@ class AttributeValue(
 
     def __str__(self):
         value = self.safe_translation_getter("value", any_language=True) or ""
-        attribute_name = (
-            self.attribute.safe_translation_getter("name", any_language=True)
-            if self.attribute_id
-            else ""
-        )
-        return f"{attribute_name}: {value}"
+        attribute = self.attribute if self.attribute_id else ""
+        return f"{attribute}: {value}"
 
     def __repr__(self):
         value = self.safe_translation_getter("value", any_language=True) or ""
         return f"<AttributeValue: {value}>"
-
-    def get_ordering_queryset(self):
-        """Override to scope ordering within the same attribute."""
-        return AttributeValue.objects.filter(attribute=self.attribute)

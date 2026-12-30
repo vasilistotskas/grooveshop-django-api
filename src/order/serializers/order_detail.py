@@ -10,7 +10,7 @@ from ga4_mp.figures import PurchaseFigures, purchase_figures
 from loyalty.services import LoyaltyService
 from order.accounting.invoicing import specimen_available
 from order.checkout.discounts import DiscountSnapshotMismatch
-from order.couriers import tracking_url
+from order.couriers import loaded_parcel_number, tracking_url
 from order.enum.status import OrderStatus, PaymentStatus
 from order.models.order import Order
 from order.payments.payment_hold import (
@@ -65,6 +65,12 @@ class OrderDetailSerializer(OrderSerializer):
     )
     tracking_details = serializers.SerializerMethodField(
         help_text="Tracking and shipping details"
+    )
+    tracking_number = serializers.SerializerMethodField(
+        help_text=(
+            "The number the customer can follow the parcel by; empty before "
+            "there is one, and when it is of a voucher that was canceled."
+        )
     )
     has_invoice = serializers.SerializerMethodField(
         help_text=(
@@ -307,7 +313,7 @@ class OrderDetailSerializer(OrderSerializer):
 
     @extend_schema_field({"type": "boolean"})
     def get_has_invoice(self, obj: Order) -> bool:
-        invoice = getattr(obj, "invoice", None)
+        invoice = obj.invoice
         return bool(invoice and invoice.is_deliverable())
 
     @extend_schema_field({"type": "boolean"})
@@ -317,6 +323,7 @@ class OrderDetailSerializer(OrderSerializer):
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
         self._shipments: dict[int, dict | None] = {}
+        self._parcel_numbers: dict[int, str] = {}
 
     def serialized_shipment(self, obj: Order) -> dict | None:
         """The carrier shipment payload of ``obj``, computed once per order
@@ -327,6 +334,15 @@ class OrderDetailSerializer(OrderSerializer):
                 obj, context=self.context
             )
         return self._shipments[obj.pk]
+
+    def parcel_number(self, obj: Order) -> str:
+        """The number the customer follows, of the same moment as the shipment
+        beside it (``order.couriers.loaded_parcel_number``), worked out once per
+        order this serializer renders: ``tracking_number`` and
+        ``tracking_details`` both give it."""
+        if obj.pk not in self._parcel_numbers:
+            self._parcel_numbers[obj.pk] = loaded_parcel_number(obj)
+        return self._parcel_numbers[obj.pk]
 
     def get_fields(self):
         """The declared fields, and before the generic ``shipment`` each
@@ -665,19 +681,27 @@ class OrderDetailSerializer(OrderSerializer):
         }
     )
     def get_tracking_details(self, obj) -> dict | None:
+        number = self.parcel_number(obj)
         return {
-            "tracking_number": obj.tracking_number,
+            "tracking_number": number,
             "shipping_carrier": obj.shipping_carrier,
-            "has_tracking": bool(obj.tracking_number),
+            "has_tracking": bool(number),
             "estimated_delivery": (
                 obj.estimated_delivery.isoformat()
                 if obj.estimated_delivery
                 else None
             ),
-            "tracking_url": tracking_url(
-                obj.shipping_carrier, obj.tracking_number
-            ),
+            "tracking_url": tracking_url(obj.shipping_carrier, number),
         }
+
+    @extend_schema_field(
+        {
+            "type": "string",
+            "maxLength": Order.tracking_number.field.max_length,
+        }
+    )
+    def get_tracking_number(self, obj: Order) -> str:
+        return self.parcel_number(obj)
 
     class Meta(OrderSerializer.Meta):
         fields = (

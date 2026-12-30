@@ -40,6 +40,12 @@ order_refunded = Signal()
 # (``PaymentLedger.refund_status``), and its settlement document follows the
 # move to CANCELED.
 order_stored_value_returned = Signal()
+# Dispatched once per REFUND_REVERSAL row recorded on the payment ledger
+# (``RefundBooking.book_refund_reversal``): the provider reported that a refund
+# the ledger counted failed, so the money is held again. Keyword argument:
+# ``order``, whose ``payment_status`` is already derived. What was given back on
+# the strength of the refund stays given (``order.webhooks.stripe.refunds``).
+order_refund_reversed = Signal()
 # Dispatched once per CHARGEBACK row recorded on the payment ledger
 # (``LedgerEntries.record_chargeback``): a lost dispute took ``amount``
 # (``Money``) back. Deliberately not ``order_refunded``: nothing was paid
@@ -65,6 +71,11 @@ payment_without_order_found = Signal()
 # and ``payment_method``. The receiver queues the staff alert after the
 # commit. A signal and not a call, because the order services import no task.
 payment_after_cancel_recorded = Signal()
+# Dispatched when the sale of an order that had closed unpaid was put back,
+# because its customer kept the goods and paid
+# (``order.lifecycle.kept_goods``), inside that transaction. Keyword argument:
+# ``order``. The receiver asks for the receipt and the credits it owes.
+order_sale_restored = Signal()
 # Dispatched when a confirmed charge was flagged as not matching its order
 # (``PaymentReviewService.flag_payment_mismatch``), inside the settlement's
 # transaction. Keyword arguments: ``order_id``, ``payment_id``, ``provider``,
@@ -84,9 +95,8 @@ order_shipment_dispatched = Signal()
 order_shipment_cancel_answered = Signal()
 # Dispatched when a carrier reports that an order's undelivered parcel is back
 # at the store (``ParcelOutcome.RETURNED``), inside the transaction that
-# records it, whatever the order's status is then: BOX NOW marks an order
-# RETURNED when its parcel expires at the locker, days before the store has
-# it. A signal and not a call, because a carrier knows nothing of receipts.
+# records it, whatever the order's status is then: it is RETURNED once the
+# parcel is on its way back, days before the store has it. A signal and not a call, because a carrier knows nothing of receipts.
 order_parcel_returned = Signal()
 # Dispatched when a refund attempt settles: its money moved
 # (``LedgerEntries.settle_attempt``, the stored-value return in

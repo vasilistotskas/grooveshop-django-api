@@ -36,6 +36,7 @@ from order.payments.payment_ledger import (
     MANUAL_REFUND_PROVIDER,
 )
 from order.signals import (
+    order_refund_reversed,
     order_refunded,
 )
 
@@ -170,8 +171,9 @@ class RefundBooking:
             attempt=attempt,
         )
 
-    @staticmethod
+    @classmethod
     def book_refund_reversal(
+        cls,
         order: Order,
         *,
         charge: PaymentTransaction,
@@ -181,7 +183,8 @@ class RefundBooking:
     ) -> tuple[PaymentTransaction, bool]:
         """Book that a refund the ledger counted was reported failed by the
         provider (``LedgerEntries.record_refund_reversal``), then free its
-        allocation and re-derive the overcharge flag."""
+        allocation, re-derive the overcharge flag and send
+        ``order_refund_reversed``."""
         row, created = LedgerEntries.record_refund_reversal(
             order,
             charge=charge,
@@ -198,6 +201,7 @@ class RefundBooking:
             if refunded is not None:
                 credit_reversals.free_reversed(refunded)
             Overcharge.sync_overcharge(order, row)
+            order_refund_reversed.send(sender=cls, order=order)
         return row, created
 
     @staticmethod

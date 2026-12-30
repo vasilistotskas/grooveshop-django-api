@@ -35,6 +35,7 @@ from order.models.invoice import Invoice, InvoiceCounter, MyDataStatus
 from order.models.order import Order
 from order.models.retail_credit import CreditReason, RetailCredit
 from order.models.return_receipt import ReturnReceipt
+from order.tasks.returns import issue_return_receipt
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tenant.enum import TenantMembershipRole
 from tests.utils.mydata import issuable, mydata_enabled, registered
@@ -204,6 +205,36 @@ class TestRecordReturnedParcel:
         delay, _shown = self._press(order_admin, staff_user, order)
 
         delay.assert_called_once_with(order.pk, by_staff=True)
+
+    @pytest.mark.parametrize("held", [True, False])
+    def test_one_left_to_staff_is_scheduled_though_its_movement_is_closed(
+        self, order_admin, staff_user, held
+    ):
+        """The order's note tells staff to press this when it stands
+        (``open_cancel.hold_for_staff``)."""
+        order, invoice = self._order()
+        now = timezone.now()
+        returned = ReturnReceipt.objects.create(
+            order=order,
+            invoice=invoice,
+            return_number="RET-2027-000001",
+            issue_date=now.date(),
+            mydata_mark=9,
+            mydata_status=MyDataStatus.CONFIRMED,
+            movement_closed_at=now,
+            mydata_cancel_unanswered_at=now if held else None,
+            cancel_held_for_staff_at=now if held else None,
+        )
+
+        delay, messages = self._press(order_admin, staff_user, order)
+
+        assert delay.called is held
+        assert ("There is nothing left to do." in messages[0]) is not held
+
+        with mydata_enabled(auto_submit=False):
+            assert issue_return_receipt(order.pk, by_staff=True) == returned.pk
+        returned.refresh_from_db()
+        assert returned.has_open_cancel() is False
 
     def test_an_order_not_marked_as_returned_is_refused(
         self, order_admin, staff_user
@@ -768,7 +799,10 @@ class TestCancelAReceiptInMyData:
             response = self._client(tenant).get(self._url(order))
 
         assert response.status_code == 200
-        assert "It cannot be undone" in response.content.decode()
+        page = response.content.decode()
+        assert "It cannot be undone" in page
+        assert f"Receipt {order.invoice.invoice_number}, " in page
+        assert response.context["form"]["receipt"].value() == order.invoice.pk
         cancel.assert_not_called()
 
     def test_the_confirmed_post_queues_exactly_one_cancel(self, tenant):
@@ -779,13 +813,15 @@ class TestCancelAReceiptInMyData:
             mydata_enabled(),
             patch("order.tasks.mydata.cancel_mydata_invoice.delay") as cancel,
         ):
-            response = self._client(tenant).post(self._url(order), CONFIRMED)
+            response = self._client(tenant).post(
+                self._url(order), {**CONFIRMED, "receipt": order.invoice.pk}
+            )
 
         assert response.status_code == 200
         assert response["HX-Redirect"] == reverse(
             "admin:order_order_change", args=[order.pk]
         )
-        cancel.assert_called_once_with(order.pk)
+        cancel.assert_called_once_with(receipt_id=order.invoice.pk)
 
     def test_a_live_return_receipt_is_canceled_first(self, tenant):
         order = self._order()
@@ -801,14 +837,15 @@ class TestCancelAReceiptInMyData:
             mydata_enabled(),
             patch("order.tasks.mydata.cancel_mydata_invoice.delay") as cancel,
         ):
-            response = self._client(tenant).post(self._url(order), CONFIRMED)
+            response = self._client(tenant).post(
+                self._url(order), {**CONFIRMED, "receipt": order.invoice.pk}
+            )
 
         cancel.assert_not_called()
         assert _messages(response.wsgi_request) == [
             (
-                "Return receipt RET-2027-000001 names this receipt. Cancel it "
-                "in myDATA first, from its own page under Return Receipts, "
-                "then cancel the receipt."
+                "In force in myDATA for the receipt: return receipt "
+                "RET-2027-000001. Cancel that there first, from its own page."
             )
         ]
 

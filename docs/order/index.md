@@ -26,6 +26,7 @@ is `payment-ledger.md`. Read the file for what you are changing, then
 | 5.1 | [`shipping-acs.md`](shipping-acs.md) | `src/shipping_acs/`: vouchers, the voucher hold, pickup lists, tracking polls, COD payouts, the concurrency cap |
 | 5.2 | [`shipping-boxnow.md`](shipping-boxnow.md) | `src/shipping_boxnow/`: parcels, the webhook, the cancel rule, compartment sizes |
 | 5.5 | [`shipping-zones.md`](shipping-zones.md) | where a store delivers: `ShippingZone` (a whole country or some regions), which zone prices a destination, the served regions and the refusals, the admin rules |
+| 5.6 | [`replaced-parcel.md`](replaced-parcel.md) | which reports of a courier end a parcel's way and what each does to its order; an order whose number is another parcel's: what each report on the first parcel does to it, what the cash collected with it means, the table of cases |
 | 6 | [`emails-and-notifications.md`](emails-and-notifications.md) | an order email or a live toast: triggers, locale, suppression, marketing unsubscribe, account emails |
 | 6 | [`email-claim.md`](email-claim.md) | which task sends an order email: sent once, given back, a killed worker, a refused address |
 | 6 | [`email-again.md`](email-again.md) | "Send an email again" on the order's page: which emails an order offers, what a second one says, the press and the claim, the record of each send in the order's history |
@@ -33,11 +34,14 @@ is `payment-ledger.md`. Read the file for what you are changing, then
 | 7, 7.1, 7.1.0 to 7.1.2 | [`cancel.md`](cancel.md) | cancelling an order: every path, the payment hold and its sweep, asking the courier first (a customer) or after the commit (staff) |
 | 7.2, first half | [`refunds.md`](refunds.md) | what a refund returns: the paths, value-based refunds, refund by lines, restock, cash on delivery |
 | 7.2, second half | [`refund-execution.md`](refund-execution.md) | how `refund_order` runs: the plan from the ledger, attempts and idempotency keys, reconciliation, provider statuses, the `order_refunded` contract |
+| 7.2, another courier | [`other-couriers-cash.md`](other-couriers-cash.md) | cash on delivery that a courier company we do not talk to collected: when staff record it, under which key, the table of cases, and the one list of cash the store has not got |
 | 7.3 | [`payment-ledger.md`](payment-ledger.md) | `PaymentTransaction` and `PaymentLedger`: recording money, what is refundable, `amount_due`, an order paid twice |
 | 7.4 | [`fiscal-mydata.md`](fiscal-mydata.md) | myDATA: the receipt at shipment, credit documents, who may issue, the settings |
 | 7.4, movement | [`fiscal-movement-receipts.md`](fiscal-movement-receipts.md) | a courier or locker sale's receipt: issued when the carrier holds the parcel, its movement block, an unanswered send, an order canceled before the pickup (canceled in myDATA, credited, or held for staff) |
 | 7.4, parcels back | [`fiscal-return-receipts.md`](fiscal-return-receipts.md) | a receipt's parcel that comes back undelivered: the return receipt (10.2), which returns owe one, closing the movement in myDATA |
+| 7.4, a canceled receipt | [`fiscal-receipt-canceled.md`](fiscal-receipt-canceled.md) | canceling a receipt that has a credit or a return receipt, what is canceled first, and the receipt staff issue in its place: both tables of cases and the law's words |
 | 7.4, VAT split | [`fiscal-credit-vat-split.md`](fiscal-credit-vat-split.md) | how a credit document is split over VAT rates (`CreditAllocation`), decided and undecided claims |
+| 7.4, kept goods | [`kept-goods.md`](kept-goods.md) | an order that closed unpaid while its customer kept the goods and paid: the new receipt, the turnover, the order's way back, the table of cases and the law's words |
 | 7.5 | [`withdrawal.md`](withdrawal.md) | the EU withdrawal function: who may withdraw, until when, which units, the statement's API, emails and admin |
 | 8 | [`invariants.md`](invariants.md) | anything: the rules that must not be undone, each with where it is explained |
 | 9 | [`playbook.md`](playbook.md) | step lists: a new order email, a new status, a new API field, after a manual fix in production, a wrong email subject |
@@ -46,8 +50,12 @@ Keep each file well under 40,000 characters and its lines short: wrap
 prose, and put a paragraph under its table, never in a cell. A file that
 outgrows the limit is split on a subject, and this table gains a row.
 
-Last refresh: 2026-12-26 (staff send an order's email again,
-[§6](email-again.md)). Before that, 2026-12-22 (a changed checkout replaces its cart's unpaid
+Last refresh: 2026-12-28 (staff record the cash another courier company
+collected, [its file](other-couriers-cash.md); a receipt is not canceled in myDATA while a credit of it is in
+force, and staff issue another after it, [§7.4](fiscal-receipt-canceled.md)). Before that,
+2026-12-27 (an order goes by the parcel it follows, and only a
+report that ends the parcel's way returns it, [§5.6](replaced-parcel.md)). Before that, 2026-12-26 (staff send an order's
+email again, [§6](email-again.md)). Before that, 2026-12-22 (a changed checkout replaces its cart's unpaid
 order, [§3.2](creation-repeats.md); a parcel that comes back undelivered gets a return
 receipt in myDATA, [§7.4](fiscal-return-receipts.md)). Before that,
 2026-12-18 (a placed order's delivery address is locked once it has a live

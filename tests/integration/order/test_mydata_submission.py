@@ -62,6 +62,7 @@ from product.factories.product import ProductFactory
 from tenant.models import DeferredDispatch
 from tests.utils.dispatch import assert_published_once
 from tests.utils.mydata import issuable, mydata_enabled
+from tests.utils.mydata_lifecycle import cancel_receipt_of
 from vat.factories import VatFactory
 
 
@@ -212,7 +213,7 @@ class GenerateOrderInvoiceChainTestCase(TestCase):
         self.assertFalse(generate_order_invoice(order.id))
         mock_email.assert_not_called()
         mock_submit.assert_not_called()
-        self.assertFalse(hasattr(order, "invoice"))
+        self.assertIsNone(order.invoice)
 
     @patch(
         "order.accounting.receipt_render.render_pdf_bytes",
@@ -661,7 +662,7 @@ class CancelMydataInvoiceTestCase(TestCase):
         send_invoice_to_mydata(order.id)
 
         mock_cancel.return_value = _CANCELLATION_XML
-        result = cancel_mydata_invoice(order.id)
+        result = cancel_receipt_of(order)
 
         self.assertTrue(result)
         invoice.refresh_from_db()
@@ -702,7 +703,7 @@ class CancelMydataInvoiceTestCase(TestCase):
                 b'<RequestedDoc xmlns="http://www.aade.gr/myDATA/invoice/v1.0"/>'
             ),
         ) as listing:
-            result = cancel_mydata_invoice(order.id)
+            result = cancel_receipt_of(order)
 
         listing.assert_called_once()
         self.assertFalse(result)
@@ -737,7 +738,7 @@ class CancelMydataInvoiceTestCase(TestCase):
             ) as retry,
             self.assertRaises(Retry),
         ):
-            cancel_mydata_invoice(order.id)
+            cancel_receipt_of(order)
 
         retry.assert_called_once()
         invoice.refresh_from_db()
@@ -764,7 +765,7 @@ class CancelMydataInvoiceTestCase(TestCase):
         ):
             generate_invoice(issuable(order))
 
-        result = cancel_mydata_invoice(order.id)
+        result = cancel_receipt_of(order)
         self.assertFalse(result)
 
 

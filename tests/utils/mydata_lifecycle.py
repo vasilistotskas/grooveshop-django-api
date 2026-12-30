@@ -16,6 +16,7 @@ from order.factories.item import OrderItemFactory
 from order.models import Invoice, Order, RetailCredit
 from order.models.invoice import MyDataStatus
 from order.tasks.mydata import (
+    cancel_mydata_invoice,
     send_invoice_to_mydata,
 )
 from pay_way.factories import PayWayFactory
@@ -75,7 +76,9 @@ def paid_receipt_order(
         )
     if paid_online:
         PaymentTransactionFactory(
-            order=order, amount=eur(str(total)), provider_reference=PI
+            order=order,
+            amount=eur(str(total)),
+            provider_reference=order.payment_id,
         )
     order.refresh_from_db()
     return order
@@ -98,6 +101,12 @@ def registered_receipt_of(order) -> Invoice:
     invoice = Invoice.objects.get(order=order)
     assert invoice.mydata_status == MyDataStatus.CONFIRMED
     return invoice
+
+
+def cancel_receipt_of(order) -> bool:
+    """The task that staff queue for the order's receipt as it is now."""
+    receipt = Invoice.objects.in_force().get(order=order)
+    return cancel_mydata_invoice(receipt_id=receipt.pk)
 
 
 def credits_of(order):

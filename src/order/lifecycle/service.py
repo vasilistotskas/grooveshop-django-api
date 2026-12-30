@@ -15,15 +15,15 @@ from django.db.models import QuerySet
 from django.utils import timezone
 
 from order.enum.attribution import OrderSourceType
-from order.enum.status import (
-    OrderStatus,
-    PaymentStatus,
-)
+from order.enum.status import OrderStatus
 from order.exceptions import (
     InvalidStatusTransitionError,
     RefundOutstandingError,
 )
-from order.lifecycle.confirmation import due_for_confirmation
+from order.lifecycle.confirmation import (
+    due_for_confirmation,
+    payment_went_through,
+)
 from order.models.order import (
     Order,
     status_update_reservation_key,
@@ -249,7 +249,11 @@ class OrderLifecycleService:
     def maybe_advance_to_completed(
         cls, order: Order, *, silent_for_customer: bool = False
     ) -> Order:
-        """Auto-advance ``order`` from DELIVERED to COMPLETED when paid.
+        """Auto-advance ``order`` from DELIVERED to COMPLETED when paid
+        (``order.lifecycle.confirmation.payment_went_through``): also one part
+        of whose payment went back, before the rest was paid or since. The
+        goods are with the customer and nothing is left to pay, so nothing
+        else would ever move it.
 
         The canonical state-machine table allows DELIVERED → COMPLETED,
         but nothing in the wild was actually invoking it: online orders
@@ -263,7 +267,7 @@ class OrderLifecycleService:
           Pass ``silent_for_customer=True`` here — the customer just
           got the DELIVERED email + toast and a COMPLETED message ~ms
           later would feel like a duplicate.
-        * COD reconcile, after flipping payment_status to COMPLETED.
+        * COD reconcile, after booking the cash.
           Also passes ``silent_for_customer=True`` — the customer paid
           the courier in person and already received the DELIVERED
           notification; the reconcile is internal bookkeeping
@@ -277,14 +281,14 @@ class OrderLifecycleService:
         """
         try:
             order.refresh_from_db(
-                fields=["status", "payment_status"],
+                fields=["status", "payment_status", "payment_method"],
                 from_queryset=Order.objects.select_for_update(),
             )
         except Order.DoesNotExist:
             return order
         if order.status != OrderStatus.DELIVERED:
             return order
-        if order.payment_status != PaymentStatus.COMPLETED:
+        if not payment_went_through(order):
             return order
         # The suppression writes the whole of it back: from the row as it is,
         # not as the caller read it, or a mark written since is undone (an

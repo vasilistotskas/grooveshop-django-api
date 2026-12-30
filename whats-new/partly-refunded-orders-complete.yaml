@@ -1,0 +1,11 @@
+kind: fixed
+area: sales
+audience: staff
+feature: null
+guide: /admin/sales/orders
+el:
+  title: "Ολοκληρώνονται μόνες τους και με μερική επιστροφή"
+  body: "Παραγγελία που παραδόθηκε και πληρώθηκε, αλλά ένα μέρος της είχε επιστραφεί πριν, έμενε στην κατάσταση «Παραδόθηκε». Τώρα ολοκληρώνεται μόνη της, και όσες είχαν μείνει έτσι ολοκληρώνονται μέσα στην επόμενη ώρα."
+en:
+  title: "Partly refunded orders complete by themselves"
+  body: "An order that was delivered and paid, part of which had been given back before, stayed “Delivered”. It now completes by itself, and the ones left that way complete within the next hour."

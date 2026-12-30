@@ -27,7 +27,7 @@ Error handling:
 from __future__ import annotations
 
 import logging
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from django.conf import settings
@@ -49,11 +49,14 @@ from order.accounting.mydata.config import resolve_issuer_vat
 from order.accounting.mydata.exceptions import (
     MyDataAuthError,
     MyDataDuplicateError,
+    MyDataNotListedError,
+    MyDataReceiptCanceling,
     MyDataSendInFlight,
     MyDataTransportError,
     MyDataValidationError,
 )
 from order.accounting.mydata.lookup import (
+    find_cancellation_mark,
     held_under_its_uid,
     look_up_before_sending,
     recover_mark_for_document,
@@ -62,19 +65,28 @@ from order.accounting.mydata.parser import ResponseRow, parse_response_doc
 from order.accounting.mydata.persistence import (
     SendClaim,
     in_flight_error,
+    persist_cancel_intent,
+    persist_cancel_question_answered,
+    persist_cancel_refused,
     persist_error_only,
     persist_failure,
+    persist_not_canceled,
     persist_send_error,
     persist_submission_intent,
     persist_success,
     record_cancellation,
 )
 from order.accounting.mydata.types import (
+    ERROR_ALREADY_CANCELED,
     ERROR_DUPLICATE_UID,
     ERROR_MARK_NOT_FOUND,
     ERROR_NO_ANSWER,
     ERROR_PICKUP_POINT_UNKNOWN,
+    Canceled,
+    CancelNotKnown,
+    CancelVerdict,
     MarkLookup,
+    NotCanceled,
 )
 from order.accounting.mydata.validator import validate_invoice_doc
 from order.models.invoice import Invoice, MyDataStatus
@@ -218,6 +230,11 @@ def submit_document(invoice: Any) -> ResponseRow | None:
             break
         if claim is SendClaim.IN_FLIGHT:
             raise in_flight_error(invoice)
+        if claim is SendClaim.RECEIPT_CANCELING:
+            raise MyDataReceiptCanceling(
+                f"The receipt that {invoice.document_number} names is "
+                "canceled in myDATA, or a cancel of it is open."
+            )
         if claim is SendClaim.ADVANCED:
             # Another sender began a send since this one read the row: its
             # lookup said nothing of that send, so the row is read again
@@ -230,7 +247,7 @@ def submit_document(invoice: Any) -> ResponseRow | None:
         # The stamp is set once, so it is built again at most once.
 
     client = MyDataClient(config)
-    if timezone.now() - invoice.mydata_sent_at > config.request_window:
+    if _began_too_late(invoice.mydata_sent_at, config):
         # This sender stalled between its claim and here. Its deadline
         # counts from the claim, and once it passed another sender may find
         # nothing registered and send the document anew, a return receipt
@@ -306,6 +323,13 @@ def submit_document(invoice: Any) -> ResponseRow | None:
     raise MyDataValidationError(message, code=code)
 
 
+def _began_too_late(claimed_at: datetime, config: Any) -> bool:
+    """Whether the sender that claimed a request at *claimed_at* stalled past
+    the time the request may take (``MyDataConfig.request_window``): what is
+    concluded of it after ``send_window`` counts on its having ended."""
+    return timezone.now() - claimed_at > config.request_window
+
+
 def _registered_row(invoice: Any) -> ResponseRow:
     """A synthetic Success for a document that holds its MARK already (a
     send before this one registered it, or the 228 recovery found it), so
@@ -324,6 +348,15 @@ def cancel_document(invoice: Any) -> ResponseRow | None:
     Only valid when the invoice has an ``mydata_mark`` — we don't
     support cancelling a document that was never transmitted. Returns
     ``None`` when myDATA is off; raises on AADE failure.
+
+    That it was sent is on the row before it leaves
+    (``mydata_cancel_unanswered_at``), and stays there while no answer decided
+    it: a timeout, a gateway fault, a process that stopped, and error 251,
+    which says that an earlier cancel was made. :func:`decide_cancel` finds
+    out. The caller holds the document's claim (``cancel_claim``).
+
+    A receipt is not canceled while a credit or a return receipt of it is in
+    force (``MyDataDocumentInForce``, :func:`persist_cancel_intent`).
     """
     if not invoice.mydata_mark:
         raise MyDataValidationError(
@@ -334,9 +367,28 @@ def cancel_document(invoice: Any) -> ResponseRow | None:
     config = mydata_config.load_config()
     if not config.is_ready():
         return None
+    if _aade_said_canceled(invoice):
+        # It would say it again, and when it was first asked would be lost.
+        raise MyDataValidationError(
+            invoice.mydata_error_message, code=ERROR_ALREADY_CANCELED
+        )
 
     client = MyDataClient(config)
-    response_bytes = client.cancel_invoice(invoice.mydata_mark)
+    earlier = persist_cancel_intent(invoice)
+    if _began_too_late(invoice.mydata_cancel_unanswered_at, config):
+        # Once its window passed the sweep may have found no cancel and let
+        # everything that waited for that go on. Not sent, the row stays as a
+        # stopped sender leaves it, and the retry judges the document again.
+        raise MyDataTransportError(
+            f"The cancel of {invoice.document_number} stalled before it was "
+            "sent; nothing is sent this late."
+        )
+    try:
+        response_bytes = client.cancel_invoice(invoice.mydata_mark)
+    except MyDataAuthError:
+        # Refused at the door: the cancel was not taken in.
+        persist_cancel_refused(invoice, earlier=earlier)
+        raise
     response = parse_response_doc(response_bytes)
     row = response.first()
 
@@ -345,6 +397,8 @@ def cancel_document(invoice: Any) -> ResponseRow | None:
         return row
 
     code, message = row.refusal
+    if row.status_code != "TechnicalError" and code != ERROR_ALREADY_CANCELED:
+        persist_cancel_refused(invoice, earlier=earlier)
 
     if row.status_code == "TechnicalError" or (
         code == ERROR_MARK_NOT_FOUND and _registered_moments_ago(invoice)
@@ -360,6 +414,56 @@ def cancel_document(invoice: Any) -> ResponseRow | None:
     # attempt failed. Record the error without touching mydata_status (G0262).
     persist_error_only(invoice, code=code, message=message)
     raise MyDataValidationError(message, code=code)
+
+
+def decide_cancel(document: Any) -> CancelVerdict:
+    """Ask AADE what became of the cancels of *document*, record it, and say
+    it. Not known, with nothing recorded, while
+
+    - a cancel was sent within ``MyDataConfig.send_window``: it can still land;
+    - AADE answered that the document is canceled already (error 251) and lists
+      no cancellation: it comes later. After ``MYDATA_CANCEL_ASK_HOURS`` its
+      word is enough.
+
+    Raises as :func:`find_cancellation_mark`, with nothing decided. The caller
+    holds the document's claim."""
+    sent_at = document.mydata_cancel_unanswered_at
+    asked_at = timezone.now()
+    aade_said_canceled = _aade_said_canceled(document)
+    asked_long_enough = sent_at is not None and asked_at - sent_at > timedelta(
+        hours=settings.MYDATA_CANCEL_ASK_HOURS
+    )
+    try:
+        cancellation_mark = find_cancellation_mark(document)
+    except MyDataNotListedError:
+        if not (aade_said_canceled and asked_long_enough):
+            raise
+        cancellation_mark = None
+    else:
+        persist_cancel_question_answered(document)
+    if cancellation_mark is not None or (
+        aade_said_canceled and asked_long_enough
+    ):
+        record_cancellation(document, cancellation_mark=cancellation_mark)
+        return Canceled(cancellation_mark)
+    if sent_at is None:
+        return NotCanceled()
+    if (
+        aade_said_canceled
+        or asked_at - sent_at <= mydata_config.load_config().send_window
+    ):
+        return CancelNotKnown()
+    persist_not_canceled(document)
+    return NotCanceled()
+
+
+def _aade_said_canceled(document: Any) -> bool:
+    """Whether AADE's last word on a cancel of *document* was that it is
+    canceled already, with its MARK still to be found."""
+    return (
+        document.mydata_cancel_unanswered_at is not None
+        and document.mydata_error_code == ERROR_ALREADY_CANCELED
+    )
 
 
 def _registered_moments_ago(document: Any) -> bool:

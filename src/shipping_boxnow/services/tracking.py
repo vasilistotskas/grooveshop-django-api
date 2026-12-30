@@ -8,7 +8,7 @@ from typing import Any
 
 from django.conf import settings
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q, QuerySet
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
@@ -19,13 +19,25 @@ from notification.enum import (
     NotificationTypeEnum,
 )
 from notification.services import create_user_notification
-from order.exceptions import InvalidStatusTransitionError
-from order.lifecycle.service import OrderLifecycleService
+from order.enum.status import (
+    NOT_SHIPPED_STATUSES,
+    STATUSES_NO_REPORT_MOVES,
+    OrderStatus,
+)
+from order.models.history import OrderHistory
 from order.models.order import Order
 from order.payments.offline_settlement import OfflineSettlementService
-from order.signals import order_paid, order_parcel_returned
+from order.signals import order_parcel_returned
 from order.storefront_links import account_order_path
+from shipping.enum import ParcelOutcome
+from shipping.followed_parcel import order_follows
+from shipping.interfaces import CollectedCash
 from shipping.locks import lock_with_order
+from shipping.parcel_reports import (
+    ORDER_STATUS_OF_OUTCOME,
+    move_order,
+    record_collected_cash,
+)
 from shipping_boxnow import client as boxnow_client
 from shipping_boxnow.enum import (
     BoxNowParcelState,
@@ -34,6 +46,10 @@ from shipping_boxnow.enum import (
 from shipping_boxnow.models import (
     BoxNowParcelEvent,
     BoxNowShipment,
+)
+from shipping_boxnow.services.outcomes import (
+    MAY_STILL_ARRIVE_STATES,
+    outcome_of,
 )
 from tenant import celery as tenant_celery
 lazy from shipping_boxnow import tasks as boxnow_tasks
@@ -52,18 +68,9 @@ _SHIPPED_EVENTS: frozenset[str] = frozenset(
     {
         BoxNowParcelState.FINAL_DESTINATION,
         BoxNowParcelState.ACCEPTED_TO_LOCKER,
+        # Out of time at the locker, so it was there.
+        BoxNowParcelState.EXPIRED,
     }
-)
-
-
-# Order statuses that are "earlier" than SHIPPED — the only ones from which
-# we are allowed to advance forward to SHIPPED.
-_PRE_SHIPPED_STATUSES: frozenset[str] = frozenset({"PENDING", "PROCESSING"})
-
-
-# Terminal Order statuses — never move backwards from these.
-_TERMINAL_ORDER_STATUSES: frozenset[str] = frozenset(
-    {"DELIVERED", "COMPLETED", "CANCELED", "RETURNED", "REFUNDED"}
 )
 
 
@@ -300,34 +307,37 @@ class BoxNowTracking:
             cls._apply_order_status_transition(shipment, mapped_state)
             cls._announce_return(shipment, mapped_state)
 
-            # --- Enqueue arrival notification for final-destination -------
-            # Wrap ``.delay`` in ``transaction.on_commit`` so the Celery
-            # worker only sees the BoxNowParcelEvent row AFTER this
-            # atomic block commits. Without the wrapper the worker can
-            # dequeue before commit and crash on ``DoesNotExist`` (same
-            # class of bug as ACS order 47 — see project memory
-            # ``project_shipping_dispatch_on_commit``).
-            if mapped_state == BoxNowParcelState.FINAL_DESTINATION:
-                # Deferred to on_commit — we're inside ``transaction.atomic``
-                # and Celery dispatched mid-transaction can deliver to a
-                # worker that races the COMMIT, causing
-                # ``BoxNowParcelEvent.DoesNotExist``. The schema is stamped
-                # at registration for the same reason it is everywhere
-                # else: this webhook loops over tenants, so by the time the
-                # hook fires the connection may be on another one.
-                tenant_celery.dispatch_on_commit(
-                    boxnow_tasks.boxnow_send_arrival_notification, [event.id]
-                )
-
-            # --- Inline WebSocket notification on parcel delivery ---------
-            # No email here — the customer already gets order-status emails
-            # from the order app. This single Notification row + its post-save
-            # signal fan-out is enough for the BOXNOW_PARCEL_DELIVERED toast
-            # the Nuxt websocket plugin wires up.
-            elif mapped_state == BoxNowParcelState.DELIVERED:
-                cls._dispatch_delivered_notification(shipment)
+            cls._tell_customer(shipment, event)
 
         return event
+
+    @classmethod
+    def _tell_customer(
+        cls, shipment: BoxNowShipment, event: BoxNowParcelEvent
+    ) -> None:
+        """What the customer hears of *event*: the parcel is at its locker, or
+        was picked up. Nothing of a parcel the order does not follow: they wait
+        for another. Nor of one on its way back, whose locker is the store's.
+
+        Nothing of one out of time or being looked for either: BOX NOW reminds
+        them itself, and whether it still arrives is not known."""
+        if (
+            not order_follows(shipment)
+            or outcome_of(shipment, event.event_type)
+            is ParcelOutcome.COMING_BACK
+        ):
+            return
+        if event.event_type == BoxNowParcelState.FINAL_DESTINATION:
+            # After the commit, or the worker can look for the event before it
+            # is there; the schema is pinned now, because a webhook loops over
+            # tenants.
+            tenant_celery.dispatch_on_commit(
+                boxnow_tasks.boxnow_send_arrival_notification, [event.id]
+            )
+        elif event.event_type == BoxNowParcelState.DELIVERED:
+            # No email: the order's status emails say it. The notification row
+            # and its post-save fan-out are the BOXNOW_PARCEL_DELIVERED toast.
+            cls._dispatch_delivered_notification(shipment)
 
     @staticmethod
     def _dispatch_delivered_notification(shipment: BoxNowShipment) -> None:
@@ -592,13 +602,7 @@ class BoxNowTracking:
             cls._apply_order_status_transition(locked, mapped_state)
             cls._announce_return(locked, mapped_state)
 
-            if mapped_state == BoxNowParcelState.FINAL_DESTINATION:
-                tenant_celery.dispatch_on_commit(
-                    boxnow_tasks.boxnow_send_arrival_notification,
-                    [new_event.id],
-                )
-            elif mapped_state == BoxNowParcelState.DELIVERED:
-                cls._dispatch_delivered_notification(locked)
+            cls._tell_customer(locked, new_event)
 
         return new_event
 
@@ -607,8 +611,8 @@ class BoxNowTracking:
         shipment: BoxNowShipment, mapped_state: BoxNowParcelState | str
     ) -> None:
         """Say that the store has the undelivered parcel again. Apart from
-        the order's status, which is RETURNED since the parcel expired, days
-        before BOX NOW brings it back."""
+        the order's status, which is RETURNED since the parcel turned around,
+        days before BOX NOW brings it back."""
         if mapped_state == BoxNowParcelState.RETURNED:
             order_parcel_returned.send(sender=Order, order=shipment.order)
 
@@ -618,13 +622,8 @@ class BoxNowTracking:
         shipment: BoxNowShipment,
         mapped_state: BoxNowParcelState | str,
     ) -> None:
-        """
-        Advance the Order's status based on the BoxNow parcel event.
-
-        Uses ``OrderLifecycleService.update_order_status`` so signals and history
-        logging fire correctly.  Swallows ``InvalidStatusTransitionError``
-        with a warning so that an out-of-order or duplicate webhook event
-        cannot roll back the already-recorded ``BoxNowParcelEvent``.
+        """Do to the order of *shipment*, locked with it by the caller, what a
+        BoxNow parcel event means for it (``shipping.parcel_reports``).
 
         A ``canceled`` parcel moves no order. BoxNow defines it as
         "Parcel has been canceled by the sender" (Webhook Tracking Guide
@@ -635,218 +634,119 @@ class BoxNowTracking:
         by the caller, and the open order behind it needs follow-up
         (``order.lifecycle.follow_up``) until staff re-issue the parcel or cancel
         the order.
-
-        Safety rules:
-        - Never move a terminal order (DELIVERED, COMPLETED, CANCELED,
-          RETURNED, REFUNDED) backwards.
-        - Only advance to SHIPPED if the order is still PENDING or
-          PROCESSING.
-        - Only advance to DELIVERED/RETURNED from non-terminal
-          states (or states before the target).
-
-        Args:
-            shipment:     The ``BoxNowShipment`` whose parcel event fired
-                          (must have ``order`` loaded/loadable).
-            mapped_state: The ``BoxNowParcelState`` (or raw string for
-                          unknown events).
         """
-        order: Order = shipment.order
-        current_status: str = order.status
-
-        # Never touch a terminal order.
-        if current_status in _TERMINAL_ORDER_STATUSES:
-            logger.info(
-                "_apply_order_status_transition: order=%s already in "
-                "terminal state %r — skipping",
-                order.id,
-                current_status,
-            )
-            return
-
-        new_status: str | None = None
-
-        if mapped_state in _SHIPPED_EVENTS:
-            # final-destination / accepted-to-locker → SHIPPED
-            if current_status in _PRE_SHIPPED_STATUSES:
-                new_status = "SHIPPED"
-
-        elif mapped_state == BoxNowParcelState.DELIVERED:
-            new_status = "DELIVERED"
-
-        elif mapped_state in (
-            BoxNowParcelState.RETURNED,
-            BoxNowParcelState.EXPIRED,
-            BoxNowParcelState.MISSING,
-            BoxNowParcelState.LOST,
-            BoxNowParcelState.ACCEPTED_FOR_RETURN,
-        ):
-            new_status = "RETURNED"
-
-        elif mapped_state == BoxNowParcelState.CANCELED:
-            # Never the order's status (see the docstring).
-            logger.info(
-                "BoxNow: parcel canceled for order=%s in status %r — the "
-                "order is left as it is",
-                order.id,
-                current_status,
-            )
-            return
-
-        # new / in-depot / pending-creation events → no order status change.
-
-        if new_status is None or new_status == current_status:
-            return
-
-        # BoxNow can deliver a parcel between two polls / webhook
-        # deliveries without us ever observing an intermediate
-        # final_destination event (especially if the customer picks
-        # up immediately). The order state machine requires
-        # PROCESSING → SHIPPED → DELIVERED, so a direct jump is
-        # rejected. Walk the missing SHIPPED step first. Mirrors
-        # ``AcsOrderStatus._apply_order_status_transition`` — same gap.
-        #
-        # RETURNED-family events (returned / expired / missing / lost /
-        # accepted-for-return) share the gap: the parcel physically
-        # left us before it could come back, but the SHIPPED-mapping
-        # event may never have been observed (missed webhook, or the
-        # jump happened between polls) — verified for the ACS twin
-        # against prod orders 179 & 189 (2026-07). The SHIPPED hop is
-        # silent on this path: "your order is on the way" moments
-        # before "your order was returned" would mislead; the RETURNED
-        # transition sends its own status-update email.
-        if (
-            new_status in ("DELIVERED", "RETURNED")
-            and current_status in _PRE_SHIPPED_STATUSES
-        ):
-            try:
-                OrderLifecycleService.update_order_status(
-                    order,
-                    "SHIPPED",
-                    silent_for_customer=new_status == "RETURNED",
-                )
-            except InvalidStatusTransitionError as exc:
-                logger.warning(
-                    "BoxNow: cannot bridge order=%s through SHIPPED "
-                    "before %s (%r → SHIPPED): %s",
-                    order.id,
-                    new_status,
-                    current_status,
-                    exc,
-                )
-                return
-            logger.info(
-                "BoxNow: bridged order=%s through SHIPPED "
-                "(%r → SHIPPED → %r; parcel event %r arrived without an "
-                "observed shipped-mapping event)",
-                order.id,
-                current_status,
-                new_status,
-                str(mapped_state),
-            )
-
-        logger.info(
-            "_apply_order_status_transition: order=%s %r → %r "
-            "(boxnow_event=%r)",
-            order.id,
-            current_status,
-            new_status,
-            mapped_state,
+        move_order(
+            shipment,
+            cls._order_status_for(shipment, mapped_state),
         )
-        try:
-            OrderLifecycleService.update_order_status(order, new_status)
-        except InvalidStatusTransitionError as exc:
-            logger.warning(
-                "_apply_order_status_transition: invalid transition for "
-                "order=%s (%r → %r): %s — ignoring",
-                order.id,
-                current_status,
-                new_status,
-                exc,
-            )
-            return
-
         # BoxNow COD is paid at the locker: the customer must pay at
         # the APM terminal before the compartment opens, so a parcel
         # can only reach ``delivered`` after the money was collected.
         # (Unlike ACS, where the courier remits later and the nightly
-        # COD reconcile confirms the payout — BoxNow's API has no
-        # payout endpoint, and none is needed.)
-        #
-        # Then mirror AcsOrderStatus: auto-complete paid orders when the
-        # carrier hands them DELIVERED. ``silent_for_customer=True``
-        # because the customer just got the DELIVERED notifications in
-        # this same transition.
-        if new_status == "DELIVERED":
-            if shipment.payment_mode == BoxNowPaymentMode.COD:
-                cls._mark_cod_order_paid_on_delivery(shipment)
-            OrderLifecycleService.maybe_advance_to_completed(
-                order, silent_for_customer=True
-            )
+        # COD reconcile confirms the payout: BoxNow's API has no
+        # payout endpoint, and none is needed.) So the event is the proof,
+        # whether or not it moved the order.
+        if (
+            mapped_state == BoxNowParcelState.DELIVERED
+            and shipment.payment_mode == BoxNowPaymentMode.COD
+        ):
+            cls._record_collection(shipment)
 
     @classmethod
-    def _mark_cod_order_paid_on_delivery(cls, shipment: BoxNowShipment) -> None:
-        """Flip a COD order's payment from PENDING to COMPLETED.
+    def apply_last_report(cls, shipment: BoxNowShipment) -> None:
+        """Do to the order of *shipment*, locked with it by the caller, what
+        BoxNow last reported on its parcel."""
+        cls._apply_order_status_transition(shipment, shipment.parcel_state)
 
-        BoxNow collects COD at the locker terminal *before* the
-        compartment opens, so a ``delivered`` parcel event is proof of
-        payment — no later remittance-reconcile step exists (or is
-        offered by the BoxNow API). Mirrors
-        ``AcsCod._mark_cod_order_paid_if_pending``: idempotent on
-        ``payment_status == PENDING`` and fires ``order_paid`` so the
-        Meta CAPI Purchase dispatch runs (COD orders are past the
-        PENDING → PROCESSING transition that normally emits it).
-        """
-        order = shipment.order
-        # BoxNow reports a delivery by the parcel id, so a delivered
-        # parcel has one; the collection is recorded under it.
+    @staticmethod
+    def unbooked_collections() -> QuerySet[BoxNowShipment]:
+        """The shipments delivered for cash whose collection
+        :meth:`_record_collection` would still book."""
+        return BoxNowShipment.objects.real().filter(
+            OfflineSettlementService.is_unbooked_q(
+                _COD_PAYMENT_METHOD, "parcel_id"
+            ),
+            parcel_id__isnull=False,
+            parcel_state=BoxNowParcelState.DELIVERED,
+            payment_mode=BoxNowPaymentMode.COD,
+            amount_to_be_collected__gt=0,
+        )
+
+    @staticmethod
+    def early_returns() -> QuerySet[BoxNowShipment]:
+        """The shipments delivered after BoxNow had said that they were out of
+        time, missing or lost, whose orders that report returned until #1482;
+        not the demo store's invented ones."""
+        late = BoxNowParcelEvent.objects.filter(
+            shipment=OuterRef("pk"), event_type__in=MAY_STILL_ARRIVE_STATES
+        )
+        delivered = OrderHistory.objects.deliveries().filter(
+            order=OuterRef("order")
+        )
+        return BoxNowShipment.objects.real().filter(
+            Exists(late),
+            ~Exists(delivered),
+            parcel_state=BoxNowParcelState.DELIVERED,
+            order__status=OrderStatus.RETURNED,
+        )
+
+    @staticmethod
+    def _order_status_for(
+        shipment: BoxNowShipment, mapped_state: BoxNowParcelState | str
+    ) -> OrderStatus | None:
+        """The order status a parcel event, recorded for *shipment*, means for
+        its order, or ``None``: the order is over already, or the event says
+        nothing about it (new, in-depot, canceled, an unknown one, a scan of an
+        order that is SHIPPED, a parcel that may still arrive)."""
+        current_status = shipment.order.status
+        if current_status in STATUSES_NO_REPORT_MOVES:
+            return None
+        # The shipment's own state first: a parcel that was delivered or is
+        # coming back is not changed by an older report (``in-depot`` or
+        # ``returned`` from before the delivery, ``delivered`` from before the
+        # return). One that is late, missing, lost or canceled still is, and a
+        # late event that explains the current state (``expired`` after the
+        # scan that followed it) is already seen by ``outcome_of`` on
+        # ``shipment.parcel_state``.
+        for state in (shipment.parcel_state, mapped_state):
+            outcome = outcome_of(shipment, state)
+            if outcome in ORDER_STATUS_OF_OUTCOME:
+                return ORDER_STATUS_OF_OUTCOME[outcome]
+        if (
+            mapped_state in _SHIPPED_EVENTS
+            and current_status in NOT_SHIPPED_STATUSES
+        ):
+            return OrderStatus.SHIPPED
+        return None
+
+    @classmethod
+    def _record_collection(cls, shipment: BoxNowShipment) -> None:
+        """Book the cash the locker took for *shipment* on its order
+        (``shipping.parcel_reports.record_collected_cash``). BoxNow reports a
+        delivery by the parcel id, so a delivered parcel has one; the
+        collection is recorded under it."""
         parcel_id = shipment.parcel_id
         if not parcel_id:
             logger.error(
                 "BoxNow COD delivered without a parcel id: shipment=%s "
                 "order=%s not settled",
                 shipment.pk,
-                order.pk,
+                shipment.order_id,
             )
             return
-        # The status flip and the ledger row are one atomic step under the
-        # order lock (``settle_cod_payment``); ``order_paid`` is only sent
-        # by the call that settled it.
-        if not OfflineSettlementService.settle_cod_payment(
-            order,
+        record_collected_cash(
+            shipment,
+            cls.collected_cash(shipment, parcel_id=parcel_id),
+            silent_for_customer=True,
+        )
+
+    @staticmethod
+    def collected_cash(
+        shipment: BoxNowShipment, *, parcel_id: str
+    ) -> CollectedCash:
+        """The cash the locker takes for *shipment*, under its *parcel_id*."""
+        return CollectedCash(
             amount=shipment.amount_to_be_collected,
             provider=_COD_PAYMENT_METHOD,
             reference=parcel_id,
-        ):
-            return
-        logger.info(
-            "BoxNow COD delivered: order=%s payment_status PENDING -> "
-            "COMPLETED (parcel=%s)",
-            order.id,
-            shipment.parcel_id,
         )
-        order_paid.send(sender=type(order), order=order)
-
-    @classmethod
-    def _advance_pending_order_to_processing(cls, order: Order) -> None:
-        """Bump a PENDING order to PROCESSING after voucher mint.
-
-        See AcsOrderStatus._advance_pending_order_to_processing for the
-        rationale — same UX guarantee for COD shoppers on the BoxNow
-        path.
-        """
-        current_status = (
-            Order.objects.filter(pk=order.pk)
-            .values_list("status", flat=True)
-            .first()
-        )
-        if current_status != "PENDING":
-            return
-        try:
-            OrderLifecycleService.update_order_status(order, "PROCESSING")
-        except InvalidStatusTransitionError as exc:
-            logger.warning(
-                "BoxNow voucher mint: could not advance order=%s PENDING -> "
-                "PROCESSING: %s",
-                order.id,
-                exc,
-            )

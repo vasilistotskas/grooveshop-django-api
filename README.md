@@ -59,7 +59,8 @@ for how the services fit together. The developer docs are behind basic auth.
 
 ## Getting started
 
-Prerequisites: Python 3.15, [uv](https://docs.astral.sh/uv/) and Docker.
+Prerequisites: Python 3.15, [uv](https://docs.astral.sh/uv/), Docker, and
+Node.js for the admin's stylesheet.
 
 ```bash
 # Backing services: PostgreSQL, Redis, RabbitMQ, Meilisearch, Mailpit,
@@ -71,6 +72,13 @@ uv sync --locked --all-extras --dev
 uv run python manage.py migrate # django-tenants: migrates every schema
 ```
 
+The admin's stylesheet is built, not committed. With Node.js installed:
+
+```bash
+npm ci
+npm run build   # after a pull too; `npm run dev` rebuilds it while you edit
+```
+
 Every request needs a tenant, resolved from its host. Create the platform row
 and a local store:
 
@@ -80,6 +88,19 @@ uv run python manage.py tenant_create --name "Local store" --slug local \
   --schema local --domain localhost --owner-email you@example.com
 uv run python manage.py seed_all --schema local   # optional sample data
 ```
+
+To clear sample data first, use `seed_all --schema local --reset` or name
+apps with `--reset-apps tag,product,order`. A reset deletes rows permanently,
+including rows you added yourself. It empties this project's own apps that
+live in store schemas alone. Accounts and how they sign in, the tables all
+stores share, and every installed package's rows stay. The command refuses
+before it deletes anything: the public schema, an app that stays, a list
+without an app whose rows depend on a named one (it says which to add), and a
+store with [orders the demo tools must keep](docs/order/creation-records.md).
+What belongs to a deleted row goes with it, in other apps too: an order takes
+its shipments.
+Use `--apps` to select which factories run after the reset; answering "no" to
+`--reset` runs none.
 
 Run the API (HTTP and WebSocket on port 8000), and the Celery worker and beat
 when you need background jobs:
@@ -94,7 +115,8 @@ uv run celery --app core beat --loglevel=info
 `manage.py runserver` is not the dev server: it serves no WebSocket; use
 `PYTHONPATH=src uv run uvicorn asgi:application --reload`.
 `docker compose up -d --build` runs the whole stack in containers instead
-(`docker-compose.yml` includes `infra.compose.yml` and `app.compose.yml`).
+(`docker-compose.yml` includes `infra.compose.yml` and `app.compose.yml`), and
+builds the stylesheet each time it starts.
 
 Fill the search indexes for a store with
 `uv run python manage.py meilisearch_sync_all_indexes --tenant local`. Every

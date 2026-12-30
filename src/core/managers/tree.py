@@ -33,6 +33,7 @@ from __future__ import annotations
 
 from typing import Any, Self
 
+from django.db import transaction
 from mptt.managers import TreeManager
 from mptt.querysets import TreeQuerySet
 from parler.managers import TranslatableManager, TranslatableQuerySet
@@ -71,6 +72,22 @@ class TreeTranslatableQuerySet(TranslatableQuerySet, TreeQuerySet):
     def with_parent(self) -> Self:
         """Select related parent for tree navigation."""
         return self.select_related("parent")
+
+    def delete(self) -> tuple[int, dict[str, int]]:
+        """Delete the nodes and all below them, and number again the trees
+        that lost one: Django removes the rows and MPTT, which closes the gap
+        of one ``instance.delete()``, is not asked."""
+        with transaction.atomic(using=self.db):
+            self.model.lock_tree()
+            trees = list(
+                self.order_by().values_list("tree_id", flat=True).distinct()
+            )
+            deleted = super().delete()
+            for tree_id in trees:
+                self.model._tree_manager.partial_rebuild(tree_id)
+        return deleted
+
+    vars(delete).update(alters_data=True, queryset_only=True)
 
     def for_list(self) -> Self:
         """

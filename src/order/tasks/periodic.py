@@ -33,19 +33,18 @@ from order.accounting.credit_allocation import allocation as credit_allocation
 from order.accounting.credit_allocation_backfill import (
     backfill_credit_allocations,
 )
+from order.accounting.receipt_rules import clear_receipt_deferral
 from order.communications.review_request import (
     awaiting_review_request,
     delivery_window,
 )
 from order.emails.customer import unreviewed_products
 from order.enum.landed_payment import LandedPayment
-from order.enum.status import (
-    OrderStatus,
-    PaymentStatus,
-)
+from order.enum.status import OrderStatus
 from order.exceptions import PaymentStatusUnavailableError
 from order.inventory.reservations import StockReservations
 from order.lifecycle.cancel import OrderCancellation
+from order.lifecycle.confirmation import payment_went_through_q
 from order.lifecycle.service import OrderLifecycleService
 from order.lifecycle.shipment_cancel import (
     SHIPMENT_CANCEL_PENDING_FLAG,
@@ -60,11 +59,7 @@ from order.payments import payment_hold, settlement
 from order.payments.payment import get_payment_provider_class
 from order.payments.provider import OpenPayment
 from order.refunds import refund_reconciliation
-from order.tasks.receipts import (
-    RECEIPT_DEFERRED_FLAG,
-    generate_order_invoice,
-    set_receipt_deferred,
-)
+from order.tasks.receipts import generate_order_invoice
 from tenant.celery import dispatch_on_commit
 
 logger = logging.getLogger(__name__)
@@ -121,7 +116,8 @@ def cleanup_expired_stock_reservations() -> int:
     retry_jitter=True,
 )
 def complete_paid_delivered_orders() -> dict[str, int]:
-    """Advance every DELIVERED order that is paid to COMPLETED.
+    """Advance every DELIVERED order that is paid to COMPLETED
+    (``order.lifecycle.confirmation.payment_went_through_q``).
 
     ``OrderLifecycleService.maybe_advance_to_completed`` runs inline at exactly
     two moments — the carrier reporting DELIVERED and the COD reconcile
@@ -133,7 +129,7 @@ def complete_paid_delivered_orders() -> dict[str, int]:
     payout matched on 09-07 and were still DELIVERED; 73 and 92 were
     paid by hand and never moved.
 
-    Idempotent and cheap (two indexed equality filters). Silent for the
+    Idempotent and cheap (both statuses are indexed). Silent for the
     customer, like every automatic COMPLETED: the shopper already has the
     DELIVERED message and this is bookkeeping.
 
@@ -142,8 +138,7 @@ def complete_paid_delivered_orders() -> dict[str, int]:
     """
     candidate_ids = list(
         Order.objects.filter(
-            status=OrderStatus.DELIVERED,
-            payment_status=PaymentStatus.COMPLETED,
+            payment_went_through_q(), status=OrderStatus.DELIVERED
         ).values_list("id", flat=True)
     )
     advanced = 0
@@ -227,16 +222,14 @@ def allocate_credit_sources() -> int:
     done = backfill_credit_allocations()
     if done:
         logger.info("allocate_credit_sources: allocated %s sources", done)
-    for order in Order.objects.filter(
-        **{f"metadata__{RECEIPT_DEFERRED_FLAG}": True}
-    ):
-        if hasattr(order, "invoice"):
-            set_receipt_deferred(order.pk, False)
+    for order in Order.objects.receipt_deferred():
+        if order.invoice is not None:
+            clear_receipt_deferral(order.pk)
         elif not credit_allocation.undecided(order):
             # The flag means "waiting for undecided sources", nothing more:
             # they are decided, so from here the receipt follows the normal
-            # failure path (a failure record, retries) like any other.
-            set_receipt_deferred(order.pk, False)
+            # retries. A last failure leaves it on the missing receipts list.
+            clear_receipt_deferral(order.pk)
             dispatch_on_commit(generate_order_invoice, [order.pk])
     return done
 

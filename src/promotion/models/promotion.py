@@ -10,9 +10,9 @@ from django_stubs_ext.db.models import TypedModelMeta
 from django_stubs_ext.db.models.manager import RelatedManager
 from djmoney.models.fields import MoneyField
 from parler.fields import TranslationsForeignKey
-from parler.models import TranslatableModel, TranslatedFieldsModel
+from parler.models import TranslatedFieldsModel
 
-from core.models import TimeStampMixinModel, UUIDModel
+from core.models import TimeStampMixinModel, TranslatableModel, UUIDModel
 from promotion.enum import (
     BenefitType,
     PromotionState,
@@ -20,6 +20,7 @@ from promotion.enum import (
     TargetScope,
 )
 from promotion.managers.promotion import PromotionManager
+lazy from product.pricing.offer_prices import OfferOfOnePiece
 lazy from promotion.enum import ProductPromotionRelation
 lazy from promotion.models.code import PromotionCode
 
@@ -225,9 +226,15 @@ class Promotion(TranslatableModel, TimeStampMixinModel, UUIDModel):
     #: Annotated by ``offers.load_offered_promotions``: whether the page's
     #: price holds it.
     is_shown: bool
+    #: By ``offers.load_listed_promotions``, beside that: whether it can be a
+    #: price of one piece, and its codes a shopper may be told of.
+    offers_price: bool
+    publishable_codes: list[PromotionCode]
     #: How the product a serializer answers for relates to this promotion
     #: (``views.ProductOffersView``).
     _product_relation: ProductPromotionRelation
+    #: What it is for one piece of that product, set beside the relation.
+    _offer_of_one_piece: OfferOfOnePiece
 
     class Meta(TypedModelMeta):
         verbose_name = _("Promotion")
@@ -244,7 +251,7 @@ class Promotion(TranslatableModel, TimeStampMixinModel, UUIDModel):
         ]
 
     def __str__(self):
-        name = self.safe_translation_getter("name")
+        name = self.safe_translation_getter("name", any_language=True)
         if name:
             return name
         if self.pk is None:

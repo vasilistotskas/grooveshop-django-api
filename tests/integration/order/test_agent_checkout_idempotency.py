@@ -33,7 +33,6 @@ import pytest
 from django.db import IntegrityError, transaction
 from django.test import override_settings
 from django.urls import reverse
-from django.utils import timezone
 from djmoney.money import Money
 from rest_framework import status
 from rest_framework.test import APIClient
@@ -415,21 +414,6 @@ class TestThroughTheEndpoint:
         assert second.status_code == status.HTTP_201_CREATED, second.json()
         assert second.json()["id"] == first.json()["id"]
         assert Order.objects.count() == 1
-
-    def test_a_repeat_whose_order_was_deleted_is_answered_with_it(self):
-        """The checkout placed it: deleting it does not let the checkout
-        place another."""
-        checkout = uuid4()
-        first = self._post(self.cod, checkout).json()
-        Order.objects.filter(pk=first["id"]).update(
-            is_deleted=True, deleted_at=timezone.now()
-        )
-
-        second = self._post(self.cod, checkout)
-
-        assert second.status_code == status.HTTP_201_CREATED, second.json()
-        assert second.json()["id"] == first["id"]
-        assert Order.objects.all_with_deleted().count() == 1
 
     def test_a_call_the_index_refused_is_answered_with_the_first_order(self):
         """Two carts of one checkout: the second call misses both lookups

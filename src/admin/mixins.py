@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import functools
-from collections.abc import Generator
+from collections.abc import Callable, Generator, Iterable
 from contextlib import contextmanager
-from typing import ClassVar
+from typing import Any, ClassVar
 
 from django.apps import apps
 from django.conf import settings
@@ -34,8 +34,10 @@ from admin.features import (
     Gate,
     Kind,
     Placement,
+    StoreFeatures,
     store_features,
 )
+from core.models import lock_trees_of
 from tenant.app_labels import shared_only_app_labels
 from tenant.membership import is_platform_superuser
 from tenant.role_scopes import REFERENCE_DATA_APP_LABELS
@@ -99,7 +101,15 @@ class RowLockedOnSaveAdmin(DjangoModelAdmin):
     """
 
     def lock_first(self, request: HttpRequest, pk: str) -> None:
-        """Take the locks that the row's other writers take before its own."""
+        """Take the locks that the row's other writers take before its own.
+        Those of the trees on the page are taken before these."""
+
+    def possible_inlines(self) -> Iterable[type[InlineModelAdmin]]:
+        """Every section a page of this model may show, for one that was
+        opened earlier (``admin.gone_sections``) and for the locks of a save.
+        An admin whose ``get_inlines`` adds sections to ``inlines`` names them
+        here too."""
+        return self.inlines
 
     @contextmanager
     def row_locked(
@@ -108,6 +118,10 @@ class RowLockedOnSaveAdmin(DjangoModelAdmin):
         # The forms write in it what a page opened now would post.
         request.POST = request.POST.copy()
         with transaction.atomic():
+            lock_trees_of(
+                self.model,
+                *(inline.model for inline in self.possible_inlines()),
+            )
             pk = unquote(object_id)
             try:
                 self.lock_first(request, pk)
@@ -557,6 +571,11 @@ class FeatureInline(InlineModelAdmin):
 
     feature: str
 
+    #: Its permissions are the person's own, whatever became of the feature:
+    #: for a section that left a page somebody has open
+    #: (``admin.gone_sections``).
+    apart_from_its_feature = False
+
     def _inline_shown(self, request, obj) -> bool:
         features = store_features(request)
 
@@ -576,28 +595,39 @@ class FeatureInline(InlineModelAdmin):
             ),
         )
 
+    def _feature_lets(
+        self,
+        request: HttpRequest,
+        obj: Any,
+        allows: Callable[[StoreFeatures], bool] = lambda _features: True,
+    ) -> bool:
+        """Whether the feature shows the section and *allows* this."""
+        return self.apart_from_its_feature or (
+            self._inline_shown(request, obj) and allows(store_features(request))
+        )
+
+    def _may_modify(self, features: StoreFeatures) -> bool:
+        return features.may_modify(self.feature)
+
+    def _may_create(self, features: StoreFeatures) -> bool:
+        return features.may_create(self.feature, Kind.RECORD)
+
     def has_view_permission(self, request, obj=None) -> bool:
-        return self._inline_shown(request, obj) and super().has_view_permission(
+        return self._feature_lets(request, obj) and super().has_view_permission(
             request, obj
         )
 
     def has_add_permission(self, request, obj=None) -> bool:
-        return (
-            self._inline_shown(request, obj)
-            and store_features(request).may_create(self.feature, Kind.RECORD)
-            and super().has_add_permission(request, obj)
-        )
+        return self._feature_lets(
+            request, obj, self._may_create
+        ) and super().has_add_permission(request, obj)
 
     def has_change_permission(self, request, obj=None) -> bool:
-        return (
-            self._inline_shown(request, obj)
-            and store_features(request).may_modify(self.feature)
-            and super().has_change_permission(request, obj)
-        )
+        return self._feature_lets(
+            request, obj, self._may_modify
+        ) and super().has_change_permission(request, obj)
 
     def has_delete_permission(self, request, obj=None) -> bool:
-        return (
-            self._inline_shown(request, obj)
-            and store_features(request).may_modify(self.feature)
-            and super().has_delete_permission(request, obj)
-        )
+        return self._feature_lets(
+            request, obj, self._may_modify
+        ) and super().has_delete_permission(request, obj)

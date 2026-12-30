@@ -5,6 +5,7 @@ cannot see the receipt.
 
 from __future__ import annotations
 
+import logging
 from datetime import timedelta
 from unittest.mock import patch
 
@@ -89,13 +90,48 @@ _NOT_FOUND = (
 
 
 def _out_of_sight(order) -> list[str]:
-    return [note for note in order_notes(order) if "cannot see receipt" in note]
+    return [
+        note
+        for note in order_notes(order)
+        if "It is not known whether INV-" in note and "does not list" in note
+    ]
 
 
-def _admin_request(data=None):
-    request = RequestFactory().post(
-        "/admin/order/order/", data or {"_form_submitted": "on"}
+def _errors(caplog) -> list[str]:
+    return [
+        record.message
+        for record in caplog.records
+        if record.levelno >= logging.ERROR
+    ]
+
+
+def _about(order, why: str) -> list[str]:
+    return [note for note in order_notes(order) if why in note]
+
+
+def _failing_for(invoice, **how_long: int) -> None:
+    """The first question about its cancel failed *how_long* ago: the row the
+    sweep wrote then."""
+    invoice.refresh_from_db()
+    assert invoice.cancel_asks_failed_since is not None
+    Invoice.objects.filter(pk=invoice.pk).update(
+        cancel_asks_failed_since=timezone.now() - timedelta(**how_long)
     )
+
+
+def _answer(answer):
+    if isinstance(answer, Exception):
+        raise answer
+    return answer
+
+
+def _admin_request(data=None, *, shows: Order | None = None):
+    """The POST of a dialog; of one that names a receipt, it is the one that
+    the order *shows* had when it opened."""
+    data = {**(data or {}), "_form_submitted": "on"}
+    if shows is not None and shows.invoice is not None:
+        data["receipt"] = shows.invoice.pk
+    request = RequestFactory().post("/admin/order/order/", data)
     request.user = UserAccountFactory(is_staff=True, is_superuser=True)
     request.session = {}
     request._messages = FallbackStorage(request)
@@ -288,6 +324,93 @@ class TestCanceledBeforeThePickup:
         )
         assert aade.credits == []
 
+    @pytest.fixture
+    def canceled_unseen(self, django_capture_on_commit_callbacks):
+        """AADE canceled it, the answer was lost, and its listing does not show
+        the cancellation yet; the retry got error 251, already canceled."""
+        with mydata_enabled(), FakeAade() as aade:
+            order, invoice = registered_cod_receipt(
+                django_capture_on_commit_callbacks
+            )
+            aade.lose_cancel_answers = True
+            aade.lists_cancellations = False
+            staff_cancel(
+                order,
+                django_capture_on_commit_callbacks,
+                settle=False,
+                return_value=True,
+            )
+            with pytest.raises(MyDataTransportError):
+                settle_canceled_receipt(order.id)
+            with django_capture_on_commit_callbacks(execute=True):
+                assert settle_canceled_receipt(order.id) == "cancel_not_known"
+            yield aade, order, invoice
+
+    def test_not_known_yet_is_not_that_it_stands(
+        self, canceled_unseen, django_capture_on_commit_callbacks, mailoutbox
+    ):
+        """It stays set aside, and the next sweep finds the cancellation: one
+        canceled receipt, no credit, and nothing to the customer."""
+        aade, order, invoice = canceled_unseen
+        invoice.refresh_from_db()
+        assert invoice.cancel_requested_at is not None
+        assert invoice.mydata_status == MyDataStatus.CONFIRMED
+        asked_at = invoice.mydata_cancel_unanswered_at
+
+        untouched_for_a_while(invoice)
+        aade.lists_cancellations = True
+        with django_capture_on_commit_callbacks(execute=True):
+            assert retry_receipts_with_mydata() == 1
+
+        invoice.refresh_from_db()
+        assert asked_at is not None
+        assert (
+            invoice.mydata_status,
+            invoice.mydata_cancellation_mark,
+            invoice.mydata_cancel_unanswered_at,
+        ) == (
+            MyDataStatus.CANCELED,
+            aade.cancellations[invoice.mydata_mark],
+            None,
+        )
+        assert aade.cancelled == [invoice.mydata_mark]
+        assert not RetailCredit.objects.filter(order=order).exists()
+        assert not emailed(mailoutbox, invoice)
+
+    def test_aades_word_is_enough_after_a_day(
+        self,
+        canceled_unseen,
+        django_capture_on_commit_callbacks,
+        settings,
+        caplog,
+    ):
+        """It said twice that the receipt is canceled and never lists the
+        mark. However often it is asked, the day counts from the first 251."""
+        aade, order, invoice = canceled_unseen
+        first_asked = Invoice.objects.get(
+            pk=invoice.pk
+        ).mydata_cancel_unanswered_at
+        with caplog.at_level(logging.ERROR):
+            assert settle_canceled_receipt(order.id) == "cancel_not_known"
+        assert caplog.records == []
+        invoice.refresh_from_db()
+        assert invoice.mydata_cancel_unanswered_at == first_asked
+
+        Invoice.objects.filter(pk=invoice.pk).update(
+            mydata_cancel_unanswered_at=timezone.now()
+            - timedelta(hours=settings.MYDATA_CANCEL_ASK_HOURS, minutes=1)
+        )
+        with django_capture_on_commit_callbacks(execute=True):
+            assert settle_canceled_receipt(order.id) == "canceled"
+
+        invoice.refresh_from_db()
+        assert (invoice.mydata_status, invoice.mydata_cancellation_mark) == (
+            MyDataStatus.CANCELED,
+            None,
+        )
+        assert aade.credits == []
+        assert any("error 251" in note for note in order_notes(order))
+
     def test_credentials_aade_refuses_keep_it_set_aside_and_tell_staff(
         self, django_capture_on_commit_callbacks
     ):
@@ -309,7 +432,110 @@ class TestCanceledBeforeThePickup:
         assert invoice.cancel_requested_at is not None
         assert invoice.mydata_status == MyDataStatus.CONFIRMED
         assert aade.credits == []
-        assert any("credentials" in note for note in order_notes(order))
+        # Asked again by the sweep, for a day in silence.
+        assert not any("credentials" in note for note in order_notes(order))
+
+    @pytest.mark.parametrize(
+        ("courier", "answers", "why"),
+        [
+            (
+                {"return_value": True},
+                {"cancel_invoice": MyDataAuthError("subscription rejected")},
+                "refuses the store's current credentials",
+            ),
+            (
+                {"side_effect": CarrierError("voucher on a pickup list")},
+                {"request_transmitted_docs": listing()},
+                "does not list it for the store's current credentials",
+            ),
+        ],
+        ids=["credentials refused", "not stopped and not listed"],
+    )
+    def test_one_nobody_can_settle_is_left_to_staff_after_a_day(
+        self,
+        django_capture_on_commit_callbacks,
+        settings,
+        caplog,
+        courier,
+        answers,
+        why,
+    ):
+        """One note and one line in the log, whatever the sweeps before it. The
+        day counts from the first question that failed: the courier may have
+        answered long after the order was canceled."""
+        with mydata_enabled(), FakeAade() as aade:
+            order, invoice = registered_cod_receipt(
+                django_capture_on_commit_callbacks
+            )
+            staff_cancel(
+                order,
+                django_capture_on_commit_callbacks,
+                settle=False,
+                **courier,
+            )
+            Invoice.objects.filter(pk=invoice.pk).update(
+                cancel_requested_at=timezone.now() - timedelta(hours=30)
+            )
+            [(call, answer)] = answers.items()
+            with (
+                patch(
+                    f"order.accounting.mydata.client.MyDataClient.{call}",
+                    side_effect=lambda *args, **kwargs: _answer(answer),
+                ),
+                caplog.at_level(logging.ERROR, logger="order"),
+            ):
+                assert [
+                    settle_canceled_receipt(order.id) for _ in range(3)
+                ] == ["not_known"] * 3
+                assert (_errors(caplog), _about(order, why)) == ([], [])
+
+                _failing_for(
+                    invoice, hours=settings.MYDATA_CANCEL_ASK_HOURS, minutes=1
+                )
+                assert [
+                    settle_canceled_receipt(order.id) for _ in range(3)
+                ] == ["held_for_staff"] * 3
+
+        assert len(_errors(caplog)) == 1
+        assert len(_about(order, why)) == 1
+        assert aade.credits == []
+
+    def test_an_answer_ends_the_failed_questions(
+        self, canceled_unseen, settings
+    ):
+        """The credentials were refused for a while, and work again: a refusal
+        after that is the first of its own."""
+        _aade, order, invoice = canceled_unseen
+        Invoice.objects.filter(pk=invoice.pk).update(
+            cancel_asks_failed_since=timezone.now()
+            - timedelta(hours=settings.MYDATA_CANCEL_ASK_HOURS - 1)
+        )
+
+        assert settle_canceled_receipt(order.id) == "cancel_not_known"
+
+        invoice.refresh_from_db()
+        assert invoice.cancel_asks_failed_since is None
+
+    def test_one_left_to_staff_is_settled_when_its_order_is_canceled(
+        self, django_capture_on_commit_callbacks
+    ):
+        """Staff's own cancel of the receipt had been left to them. The order's
+        cancel asks anew, and by then myDATA shows the receipt."""
+        with mydata_enabled(), FakeAade() as aade:
+            order, invoice = registered_cod_receipt(
+                django_capture_on_commit_callbacks
+            )
+            Invoice.objects.filter(pk=invoice.pk).update(
+                mydata_cancel_unanswered_at=timezone.now() - timedelta(days=2),
+                cancel_held_for_staff_at=timezone.now() - timedelta(days=1),
+            )
+            staff_cancel(
+                order, django_capture_on_commit_callbacks, return_value=True
+            )
+
+        invoice.refresh_from_db()
+        assert invoice.mydata_status == MyDataStatus.CANCELED
+        assert aade.cancelled == [invoice.mydata_mark]
 
     def test_a_refused_cancel_is_noted_and_credited(
         self, django_capture_on_commit_callbacks
@@ -659,7 +885,7 @@ class TestAReceiptMyDataCannotSee:
             with django_capture_on_commit_callbacks(execute=True):
                 OrderAdmin(Order, AdminSite()).cancel_mydata_invoice_now(
                     # The confirmation dialog's POST.
-                    _admin_request({"_form_submitted": "on"}),
+                    _admin_request(shows=order),
                     object_id=order.pk,
                 )
 
@@ -675,7 +901,7 @@ class TestAReceiptMyDataCannotSee:
             order, invoice = self._held(django_capture_on_commit_callbacks)
             with django_capture_on_commit_callbacks(execute=True):
                 OrderAdmin(Order, AdminSite()).issue_credit_documents_now(
-                    _admin_request(), object_id=order.pk
+                    _admin_request(shows=order), object_id=order.pk
                 )
 
         invoice.refresh_from_db()

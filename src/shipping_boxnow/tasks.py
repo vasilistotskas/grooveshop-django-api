@@ -32,7 +32,9 @@ from shipping import alerts as shipping_alerts
 from shipping.exceptions import (
     ShipmentAwaitingPaymentError,
     ShipmentNotNeededError,
+    VoucherNotRequestedError,
 )
+from shipping.voucher_requests import remedy_with_a_button
 from shipping_boxnow import catalogue as boxnow_catalogue
 from shipping_boxnow import client as boxnow_client
 from shipping_boxnow.enum.parcel_state import BoxNowParcelState
@@ -49,6 +51,7 @@ from shipping_boxnow.models.shipment import TERMINAL_STATES
 from shipping_boxnow.services import common
 from shipping_boxnow.services.creation import BoxNowShipmentCreation
 from shipping_boxnow.services.lockers import BoxNowLockers
+from shipping_boxnow.services.outcomes import MAY_STILL_ARRIVE_STATES
 from shipping_boxnow.services.tracking import BoxNowTracking
 from shipping_boxnow.services.uncertain import BoxNowUncertainCreation
 from tenant.celery import TenantTask, run_for_all_tenants
@@ -159,6 +162,21 @@ def create_boxnow_shipment_for_order(self, order_id: int) -> dict[str, Any]:
             extra={"order_id": order_id},
         )
         return {"status": "not_needed", "order_id": order_id}
+    except VoucherNotRequestedError as exc:
+        # Not a failure: staff sent the order another way while the request
+        # waited. No retry and no alert, only a note on the order; and none
+        # of a request BoxNow may have taken, whose parcel can still come.
+        logger.warning(
+            "BoxNow shipment not created for order %s: %s",
+            order_id,
+            exc,
+            extra={"order_id": order_id},
+        )
+        if not exc.asked_before:
+            shipping_alerts.note_voucher_not_requested(
+                order_id, carrier="BoxNow", why=exc.why
+            )
+        return {"status": "not_requested", "order_id": order_id}
     except BoxNowConfigError as exc:
         # The tenant has no BoxNow credentials. BoxNowConfigError is a
         # SIBLING of BoxNowAPIError, not a subclass, so it matched
@@ -183,9 +201,13 @@ def create_boxnow_shipment_for_order(self, order_id: int) -> dict[str, Any]:
                 _("BoxNow credentials missing for this store: {error}"),
                 error=exc,
             ),
-            remedy=_(
-                "Add the store's BoxNow credentials, then press “Create "
-                "BoxNow parcel now” on the order's BoxNow shipment."
+            remedy=remedy_with_a_button(
+                order_id,
+                _(
+                    "Add the store's BoxNow credentials, then press “Create "
+                    "BoxNow parcel now” on the order's BoxNow shipment."
+                ),
+                anyway=_("Add the store's BoxNow credentials."),
             ),
         )
         return {
@@ -207,10 +229,18 @@ def create_boxnow_shipment_for_order(self, order_id: int) -> dict[str, Any]:
             order_id=order_id,
             carrier="BoxNow",
             error=str(exc),
-            remedy=_(
-                "Check with BOX NOW for the parcel, cancel it there, then "
-                "press “Release the order's delivery lock” on the BoxNow "
-                "shipment and “Create BoxNow parcel now”."
+            remedy=remedy_with_a_button(
+                order_id,
+                _(
+                    "Check with BOX NOW for the parcel, cancel it there, then "
+                    "press “Release the order's delivery lock” on the BoxNow "
+                    "shipment and “Create BoxNow parcel now”."
+                ),
+                anyway=_(
+                    "Check with BOX NOW for the parcel, cancel it there, then "
+                    "press “Release the order's delivery lock” on the BoxNow "
+                    "shipment."
+                ),
             ),
         )
         BoxNowUncertainCreation.record_staff_alerted(order_id)
@@ -271,10 +301,13 @@ def create_boxnow_shipment_for_order(self, order_id: int) -> dict[str, Any]:
             order_id=order_id,
             carrier="BoxNow",
             error=str(exc),
-            remedy=_(
-                "Fix the locker on the BoxNow shipment or the contact "
-                "details on the order, then press “Create BoxNow parcel "
-                "now” on that shipment."
+            remedy=remedy_with_a_button(
+                order_id,
+                _(
+                    "Fix the locker on the BoxNow shipment or the contact "
+                    "details on the order, then press “Create BoxNow parcel "
+                    "now” on that shipment."
+                ),
             ),
         )
         # What the sweep reads before alerting about the same failure.
@@ -605,11 +638,12 @@ def poll_boxnow_tracking_batch(
         due = Q(last_polled_at__isnull=True) | Q(
             last_polled_at__lt=now - timedelta(minutes=15)
         )
-        # An expired parcel is on its way back to the store, and only its
-        # "returned" event says when it gets there. Asked now and then, for
-        # a bounded time, so a lost webhook does not hide it.
-        coming_back = Q(
-            parcel_state=BoxNowParcelState.EXPIRED,
+        # A parcel out of time, missing or lost is delivered, found or
+        # brought back some day, and one event says which. Asked now and
+        # then, for a bounded time, so a lost webhook does not hide it.
+        late = Q(parcel_state__in=MAY_STILL_ARRIVE_STATES)
+        asked_now_and_then = Q(
+            late,
             last_event_at__gte=now
             - timedelta(days=settings.RETURNED_PARCEL_WATCH_DAYS),
         ) & (
@@ -628,13 +662,9 @@ def poll_boxnow_tracking_batch(
                     BoxNowParcelState.DELIVERED,
                     BoxNowParcelState.RETURNED,
                     BoxNowParcelState.CANCELED,
-                    BoxNowParcelState.LOST,
-                    BoxNowParcelState.MISSING,
                 ]
             )
-            .filter(
-                (due & ~Q(parcel_state=BoxNowParcelState.EXPIRED)) | coming_back
-            )
+            .filter((due & ~late) | asked_now_and_then)
             .order_by("last_polled_at")
             .values_list("id", flat=True)[:max_per_run]
         )

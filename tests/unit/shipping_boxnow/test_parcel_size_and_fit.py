@@ -10,7 +10,7 @@ from extra_settings.models import Setting
 from measurement.measures import Distance
 
 from shipping.enum import ShippingKind
-from shipping.interfaces import PickupPointSizeUnknown, PickupPointTooSmall
+from shipping.exceptions import PickupPointSizeUnknown, PickupPointTooSmall
 from shipping_boxnow.carrier import BoxNowCarrier
 from shipping_boxnow.factories import BoxNowLockerFactory
 

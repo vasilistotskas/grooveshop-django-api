@@ -551,7 +551,7 @@ class OrderTasksSimpleTestCase(DjangoTestCase):
         self.assertTrue(result)
         mock_render_pdf.assert_called_once()
         self.order.refresh_from_db()
-        self.assertTrue(hasattr(self.order, "invoice"))
+        self.assertIsNotNone(self.order.invoice)
         # The submission to AADE is chained once the PDF is ready; the
         # customer's email follows the MARK, not the PDF.
         assert_published_once(mock_submit, [self.order.id])
@@ -572,12 +572,14 @@ class OrderTasksSimpleTestCase(DjangoTestCase):
             result = generate_order_invoice.apply(
                 args=[self.order.id],
                 retries=generate_order_invoice.max_retries,
-            ).get()
+                throw=False,
+            )
 
-        self.assertFalse(result)
+        self.assertTrue(result.failed())
+        self.assertIsInstance(result.result, ValueError)
         mock_render_pdf.assert_not_called()
         self.order.refresh_from_db()
-        self.assertFalse(hasattr(self.order, "invoice"))
+        self.assertIsNone(self.order.invoice)
 
     @patch("order.tasks.receipts.logger.error")
     def test_generate_order_invoice_order_not_found(self, mock_logger):

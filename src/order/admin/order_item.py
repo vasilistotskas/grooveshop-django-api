@@ -159,9 +159,9 @@ class OrderItemAdmin(BaseModelAdmin):
         # print on a regenerated PDF beside totals that no longer match.
         if (
             obj is not None
-            and Invoice.objects.filter(
-                order_id=obj.order_id, mydata_mark__isnull=False
-            ).exists()
+            and Invoice.objects.in_force()
+            .filter(order_id=obj.order_id, mydata_mark__isnull=False)
+            .exists()
         ):
             return (*readonly_fields, "vat_rate")
         return readonly_fields

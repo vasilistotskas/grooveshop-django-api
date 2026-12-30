@@ -37,11 +37,12 @@ from builder.services.access import (
 from builder.services.drafts import check_reviewed, locked, new_version
 from builder.services.releases import published_versions
 from builder.services.review import (
-    anchor_catalogue,
-    anchor_refusals,
-    anchored_versions,
     current_catalogue,
     issues_of,
+    stored_catalogue,
+    stored_issues,
+    stored_refusals,
+    stored_versions,
 )
 from builder.stored import kept_of
 from core.utils.i18n import store_language
@@ -74,7 +75,7 @@ def create_release(
         rolled_back_from=rolled_back_from,
     )
     references.rebuild_index(versions)
-    page_text.rebuild(versions)
+    page_text.rebuild(release)
     return release
 
 
@@ -346,10 +347,10 @@ def publish_version(
 
     The version was valid when it was made (a checkpoint is validated, a
     published one was released), and the storefront upgrades old blocks
-    when it renders, so it is not checked against the catalogue again; its
-    references are, as for any publish, and so are its forms, which a
-    checkpoint may hold unfinished (``forms.form_issues``), and its page's
-    anchor (``review.anchor_refusals``)."""
+    when it renders, so it is not validated again; its references are, as for
+    any publish, and so are its forms, which a checkpoint may hold unfinished
+    (``forms.form_issues``), its page's anchor and that the storefront still
+    has its blocks (``review.stored_issues``)."""
     require_permission(user, PUBLISH_PERMISSION)
     # A version never changes: what it names, and so whether the catalogue
     # is needed, is known before the lock.
@@ -358,8 +359,8 @@ def publish_version(
         .values_list("pk", "refs")
         .first()
     ) or (0, {})
-    catalogue = references.catalogue_for(stored_refs) or anchor_catalogue(
-        anchored_versions({key: stored_id})
+    catalogue = references.catalogue_for(stored_refs) or stored_catalogue(
+        stored_versions({key: stored_id}), stored_issues
     )
     with transaction.atomic():
         lock_release_sequence()
@@ -387,7 +388,9 @@ def publish_version(
                 *validation.check_references(version.refs, catalogue),
                 *form_issues(version.data),
             )
-        ] + anchor_refusals(anchored_versions({key: version.pk}), catalogue)
+        ] + stored_refusals(
+            stored_versions({key: version.pk}), catalogue, stored_issues
+        )
         if problems:
             raise DocumentInvalid(problems)
         release = create_release(
@@ -414,17 +417,19 @@ def _repointed(
 def rollback(user: Any, *, release_id: int, note: str = "") -> BuilderRelease:
     """A new release pointing at the versions of an older one. History is
     never rewritten, and the older versions need no validation: they were
-    valid when they were released. One thing is asked of each document the
-    rollback changes: a version from before its page had an anchor would
-    publish the page without its working part (``review.anchor_refusals``)."""
+    valid when they were released. Two things are asked of each document the
+    rollback changes (``review.stored_issues``): a version from before its page
+    had an anchor would publish the page without its working part, and one with
+    a block the storefront has no more would publish it without that."""
     require_permission(user, PUBLISH_PERMISSION)
     older = (
         BuilderRelease.objects.filter(pk=release_id)
         .values_list("versions", flat=True)
         .first()
     )
-    catalogue = anchor_catalogue(
-        anchored_versions(_repointed(older or {}, published_versions()))
+    catalogue = stored_catalogue(
+        stored_versions(_repointed(older or {}, published_versions())),
+        stored_issues,
     )
     with transaction.atomic():
         lock_release_sequence()
@@ -442,8 +447,10 @@ def rollback(user: Any, *, release_id: int, note: str = "") -> BuilderRelease:
                     )
                 ]
             )
-        if refused := anchor_refusals(
-            anchored_versions(_repointed(target.versions, served)), catalogue
+        if refused := stored_refusals(
+            stored_versions(_repointed(target.versions, served)),
+            catalogue,
+            stored_issues,
         ):
             raise DocumentInvalid(refused)
         release = create_release(

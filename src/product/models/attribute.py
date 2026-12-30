@@ -3,9 +3,14 @@ from django.db import models
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
 from django_stubs_ext.db.models.manager import RelatedManager
-from parler.models import TranslatableModel, TranslatedFields
+from parler.models import TranslatedFields
 
-from core.models import SortableModel, TimeStampMixinModel, UUIDModel
+from core.models import (
+    SortableModel,
+    TimeStampMixinModel,
+    TranslatableModel,
+    UUIDModel,
+)
 from product.enum.attribute import SchemaProperty
 from product.managers.attribute import AttributeManager
 lazy from product.models.attribute_value import AttributeValue
@@ -56,7 +61,7 @@ class Attribute(
     class Meta(TypedModelMeta):
         verbose_name = _("Attribute")
         verbose_name_plural = _("Attributes")
-        ordering = ["sort_order"]
+        ordering = ["sort_order", "pk"]
         indexes = [
             *TimeStampMixinModel.Meta.indexes,
             *SortableModel.Meta.indexes,

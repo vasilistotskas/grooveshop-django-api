@@ -14,9 +14,8 @@ from unittest.mock import patch
 
 import pytest
 from celery.exceptions import Retry
-from django.conf import settings
-from django.core.cache import cache
 
+from order.accounting.cancel_claim import document_claim, receipt_claim
 from order.accounting.invoicing import (
     generate_invoice,
 )
@@ -29,15 +28,11 @@ from order.factories import OrderFactory
 from order.models.history import OrderHistory
 from order.models.invoice import MyDataStatus
 from order.models.retail_credit import CreditReason, RetailCredit
-from order.tasks.credit_receipts import (
-    receipt_claim_key,
-)
 from order.tasks.mydata import (
-    _cancel_claim_key,
     cancel_mydata_credit,
-    cancel_mydata_invoice,
 )
 from tests.utils.mydata import FakeAade, issuable, mydata_enabled, registered
+from tests.utils.mydata_lifecycle import cancel_receipt_of
 
 pytestmark = pytest.mark.django_db
 
@@ -65,8 +60,7 @@ def _credit(*, status=None):
     return credit
 
 
-def _held(key: str):
-    claim = cache.lock(key, timeout=settings.MYDATA_SETTLE_CLAIM_SECONDS)
+def _held(claim):
     assert claim.acquire()
     return claim
 
@@ -128,7 +122,7 @@ class TestTheClaim:
 
     def test_a_second_run_while_the_claim_is_held_sends_nothing(self):
         credit = _credit()
-        claim = _held(_cancel_claim_key(credit.order, credit))
+        claim = _held(document_claim(credit))
 
         try:
             with mydata_enabled(), FakeAade() as aade:
@@ -154,12 +148,12 @@ class TestTheClaim:
 
     def test_the_receipt_cancel_and_the_settle_share_the_claim(self):
         order, invoice = _receipt()
-        assert _cancel_claim_key(order, invoice) == receipt_claim_key(order.id)
-        claim = _held(receipt_claim_key(order.id))
+        assert document_claim(invoice).name == receipt_claim(order.id).name
+        claim = _held(receipt_claim(order.id))
 
         try:
             with mydata_enabled(), FakeAade() as aade:
-                result = cancel_mydata_invoice(order.id)
+                result = cancel_receipt_of(order)
         finally:
             claim.release()
 
@@ -169,8 +163,8 @@ class TestTheClaim:
     def test_a_credit_has_a_claim_of_its_own(self):
         credit = _credit()
 
-        assert _cancel_claim_key(credit.order, credit) != receipt_claim_key(
-            credit.order.id
+        assert (
+            document_claim(credit).name != receipt_claim(credit.order_id).name
         )
 
     def test_a_retry_releases_the_claim(self):
@@ -188,9 +182,4 @@ class TestTheClaim:
         ):
             cancel_mydata_credit(credit.pk)
 
-        claim = cache.lock(
-            _cancel_claim_key(credit.order, credit),
-            timeout=settings.MYDATA_SETTLE_CLAIM_SECONDS,
-        )
-        assert claim.acquire()
-        claim.release()
+        _held(document_claim(credit)).release()

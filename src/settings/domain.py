@@ -173,8 +173,13 @@ BUILDER_AGENT_PREVIEW_LINK_TTL_SECONDS = int(
     getenv("BUILDER_AGENT_PREVIEW_LINK_TTL_SECONDS", "3600")
 )
 # Who else has a document open (``builder/presence``): how long a heartbeat
-# keeps someone listed, and how many documents one heartbeat may name.
+# keeps someone listed, how long an AI app stays listed after a draft write
+# or a heartbeat (an app need not send a heartbeat, though one it sends
+# counts too), and how many documents one heartbeat may name.
 BUILDER_PRESENCE_TTL_SECONDS = int(getenv("BUILDER_PRESENCE_TTL_SECONDS", "45"))
+BUILDER_AGENT_PRESENCE_TTL_SECONDS = int(
+    getenv("BUILDER_AGENT_PRESENCE_TTL_SECONDS", "180")
+)
 BUILDER_PRESENCE_MAX_DOCUMENTS = int(
     getenv("BUILDER_PRESENCE_MAX_DOCUMENTS", "20")
 )
@@ -202,6 +207,12 @@ MYDATA_RETRY_SWEEP_BATCH = int(getenv("MYDATA_RETRY_SWEEP_BATCH", "100"))
 MYDATA_CANCEL_NOT_FOUND_RETRY_MINUTES = int(
     getenv("MYDATA_CANCEL_NOT_FOUND_RETRY_MINUTES", "10")
 )
+# How long the platform asks AADE by itself about a cancel that got no answer
+# (``order.tasks.decide_unanswered_cancel``). One whose document AADE does not
+# show the store is held for staff that long after the first question that
+# failed, and one that AADE answered 251 for ("already cancelled") counts as
+# canceled without its mark that long after the cancel was sent.
+MYDATA_CANCEL_ASK_HOURS = int(getenv("MYDATA_CANCEL_ASK_HOURS", "24"))
 # How long a claim that keeps two AADE calls about one document apart is
 # held: the settle of a canceled order's receipt, the staff cancel of any
 # document, the send of a return receipt and closing its movement. Each makes

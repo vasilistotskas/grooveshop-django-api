@@ -512,22 +512,6 @@ class TestWhatIsCompared:
         with mydata_enabled():
             assert _listed(FEBRUARY) == {}
 
-    def test_an_order_removed_from_the_store_is_in_no_list(self):
-        _receipt(_order(LAST_OF_FEBRUARY), date(2026, 2, 1))
-        removed = _order(FIRST_OF_MARCH)
-        receipt = _receipt(removed, date(2026, 2, 27))
-        _credit(
-            receipt,
-            date(2026, 2, 28),
-            "10.00",
-            refund=_ledger(
-                removed, PaymentTransactionKind.REFUND, "10.00", FIRST_OF_MARCH
-            ),
-        )
-        Order.objects.filter(pk=removed.pk).update(is_deleted=True)
-
-        assert _listed(FEBRUARY) == {}
-
     def test_an_order_is_in_the_lists_of_both_its_months(self):
         order = _order(FIRST_OF_MARCH)
         _receipt(order, date(2026, 2, 27))
@@ -584,6 +568,23 @@ def _in_mydata(start: date, end: date) -> Decimal:
     return total(Invoice) - total(RetailCredit)
 
 
+def explained(start: date, end: date) -> Decimal:
+    """myDATA's total of these days, less what only it counts, plus what only
+    the report counts: the report's total, when the lists name every
+    difference."""
+    mydata_only = {Edge.NOT_LEFT: 1, Edge.LATE_RECEIPT: 1, Edge.CREDIT: -1}
+    report_only = {
+        Edge.EARLIER_RECEIPT: 1,
+        Edge.NO_RECEIPT: 1,
+        Edge.RETURN: -1,
+    }
+    total = _in_mydata(start, end)
+    for each in month_edges(start, end) or []:
+        total -= mydata_only.get(each.edge, 0) * each.gross
+        total += report_only.get(each.edge, 0) * each.gross
+    return total
+
+
 def test_the_lists_account_for_the_whole_difference_of_every_month():
     """myDATA's month, less what only it counts, plus what only the report
     counts, is the report's month."""
@@ -625,12 +626,6 @@ def test_the_lists_account_for_the_whole_difference_of_every_month():
     _returned_before_a_receipt(
         _order(LAST_OF_FEBRUARY, "37.20"), "37.20", LAST_OF_FEBRUARY
     )
-    mydata_only = {Edge.NOT_LEFT: 1, Edge.LATE_RECEIPT: 1, Edge.CREDIT: -1}
-    report_only = {
-        Edge.EARLIER_RECEIPT: 1,
-        Edge.NO_RECEIPT: 1,
-        Edge.RETURN: -1,
-    }
 
     spans = [
         (date(2026, 1, 1), date(2026, 1, 31)),
@@ -642,12 +637,12 @@ def test_the_lists_account_for_the_whole_difference_of_every_month():
     ]
     with mydata_enabled():
         for start, end in spans:
-            expected = _in_mydata(start, end)
-            for each in month_edges(start, end) or []:
-                expected -= mydata_only.get(each.edge, 0) * each.gross
-                expected += report_only.get(each.edge, 0) * each.gross
             [report] = figures(start, end, None)
-            assert (start, end, report.gross) == (start, end, expected)
+            assert (start, end, report.gross) == (
+                start,
+                end,
+                explained(start, end),
+            )
 
 
 def test_the_query_count_does_not_grow_with_the_orders(
@@ -670,11 +665,11 @@ def test_the_query_count_does_not_grow_with_the_orders(
 
     with mydata_enabled():
         one_of_each()
-        with django_assert_num_queries(4):
+        with django_assert_num_queries(5):
             month_edges(*YEAR)
         for _ in range(4):
             one_of_each()
-        with django_assert_num_queries(4):
+        with django_assert_num_queries(5):
             lists = month_edges(*YEAR)
 
     assert [each.count for each in lists] == [5, 5, 5, 5, 0, 5, 5]

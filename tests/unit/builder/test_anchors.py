@@ -679,6 +679,8 @@ class TestTheCatalogue:
             "blog-category": "blog_listing",
             "blog-post": "article",
             "cart": "cart_main",
+            "checkout": "checkout_main",
+            "checkout-success": "order_confirmation",
             "contact": "contact_form",
             "content-page": "content_text",
             "feedback": "feedback_form",
@@ -693,6 +695,8 @@ class TestTheCatalogue:
             "products": "product_listing",
             "products-category": "product_listing",
             "search": "search_results",
+            "sign-in": "auth_form",
+            "sign-up": "auth_form",
             "withdrawal": "withdrawal_form",
         }
         assert catalogue.template_defaults.keys() == catalogue.anchors.keys()
@@ -700,11 +704,15 @@ class TestTheCatalogue:
             "account",
             "account-page",
             "cart",
+            "checkout",
+            "checkout-success",
             "blog-post",
             "content-page",
             "message",
             "not-found",
             "product",
+            "sign-in",
+            "sign-up",
         }
 
     @pytest.mark.parametrize("design", DESIGNS)

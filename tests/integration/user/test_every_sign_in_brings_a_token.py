@@ -11,8 +11,11 @@ from __future__ import annotations
 
 import json
 import secrets
+import threading
 from collections.abc import Callable
+from datetime import timedelta
 from typing import Any
+from unittest.mock import patch
 
 import pytest
 from allauth.account.models import EmailAddress
@@ -21,14 +24,21 @@ from allauth.mfa.totp.internal.auth import TOTP, generate_totp_secret
 from allauth.mfa.webauthn import forms as passkey_forms
 from allauth.socialaccount.models import SocialAccount
 from allauth.socialaccount.providers.google.provider import GoogleProvider
+from django.contrib.sessions.models import Session
 from django.core import mail
 from django.core.cache import cache
 from django.test import Client
 from django.urls import reverse
+from django.utils import timezone
+from knox.models import get_token_model
+from knox.settings import knox_settings
 from rest_framework import status
 
+from core.api.tokens import SessionTokenStrategy
+from core.tasks import clear_expired_sessions_task
 from settings.security import SESSION_ENGINE
 from tests.utils.authenticators import PASSKEY, add_passkey
+from tests.utils.concurrency import in_thread
 from tests.utils.login import stored_session
 from tests.utils.totp import frozen_totp_clock, totp_code
 from user.factories.account import UserAccountFactory
@@ -379,3 +389,161 @@ def test_an_answer_that_does_not_say_who_is_signed_in_gives_no_token():
     assert addresses.status_code == status.HTTP_200_OK
     assert "access_token" not in (addresses.json().get("meta") or {})
     assert not LoginToken.objects.exists()
+
+
+def _token_rows() -> int:
+    return get_token_model().objects.count()
+
+
+def test_the_oldest_login_gets_another_token_when_the_limit_took_its_own():
+    account, oldest = _account(), Visitor()
+    oldest.sign_in(account)
+    others = [Visitor() for _ in range(knox_settings.TOKEN_LIMIT_PER_USER)]
+    for visitor in others:
+        visitor.sign_in(account)
+    assert not oldest.token_works_for(account.pk)
+
+    assert oldest.signed_in_as() == account.pk
+
+    assert oldest.token_works_for(account.pk)
+    # In nobody's place: else each would push out the next.
+    assert all(visitor.token_works_for(account.pk) for visitor in others)
+
+
+def _days_later(monkeypatch, days: float) -> None:
+    now = timezone.now
+    monkeypatch.setattr(timezone, "now", lambda: now() + timedelta(days=days))
+    # Redis' clock does not move with it.
+    cache.clear()
+    clear_expired_sessions_task()
+
+
+def test_a_customer_who_stayed_away_goes_on_as_long_as_the_session(monkeypatch):
+    account, visitor = _account(), Visitor()
+    visitor.sign_in(account)
+
+    _days_later(monkeypatch, 8)
+
+    assert not visitor.token_works_for(account.pk)
+    assert visitor.signed_in_as() == account.pk
+    assert visitor.token_works_for(account.pk)
+
+
+def test_a_token_that_ran_out_is_not_there_before_it_is_cleaned_up_either():
+    account, visitor = _account(), Visitor()
+    visitor.sign_in(account)
+    get_token_model().objects.update(
+        expiry=timezone.now() - timedelta(minutes=1)
+    )
+
+    assert visitor.signed_in_as() == account.pk
+
+    assert visitor.token_works_for(account.pk)
+
+
+def test_a_login_ends_at_the_cap_whatever_tokens_it_had(monkeypatch):
+    """Counted from the sign-in, not from its latest token."""
+    account, visitor = _account(), Visitor()
+    visitor.sign_in(account)
+    _days_later(monkeypatch, 8)
+    visitor.signed_in_as()
+    Session.objects.update(expire_date=timezone.now() + timedelta(days=60))
+    get_token_model().objects.update(expiry=timezone.now() + timedelta(days=60))
+
+    _days_later(monkeypatch, 21.9)
+    assert visitor.token_works_for(account.pk)
+    _days_later(monkeypatch, 0.2)
+    assert not visitor.token_works_for(account.pk)
+    token = visitor.token
+    assert visitor.signed_in_as() == account.pk
+    assert visitor.token == token, "none in its place"
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("had", ["none", "one that is gone"])
+def test_of_two_answers_at_once_one_brings_the_token(had, monkeypatch):
+    account, visitor = _account(), Visitor()
+    if had == "none":
+        visitor.session = stored_session(account).session_key
+        # allauth's row of the session, which its first request adds.
+        visitor.call("get", "/account/email")
+    else:
+        visitor.sign_in(account)
+        get_token_model().objects.all().delete()
+    both = threading.Barrier(2)
+    give = SessionTokenStrategy._token_in_place_of
+
+    def together(*args):
+        both.wait(30)
+        return give(*args)
+
+    monkeypatch.setattr(
+        SessionTokenStrategy, "_token_in_place_of", staticmethod(together)
+    )
+    failures: list[BaseException] = []
+    answers: list[Any] = []
+
+    def read() -> None:
+        reader = Visitor()
+        reader.session = visitor.session
+        answers.append(reader.call("get", "/auth/session"))
+        brought.append(reader.token)
+
+    brought: list[str | None] = []
+    workers = [in_thread(read, failures) for _ in range(2)]
+    for worker in workers:
+        worker.finish(30)
+
+    assert failures == []
+    assert [answer.status_code for answer in answers] == [200, 200]
+    [visitor.token] = [token for token in brought if token is not None]
+    assert visitor.token_works_for(account.pk)
+    assert _token_rows() == 1
+
+
+@pytest.mark.parametrize("first", ["the list", "the page"])
+def test_the_list_of_sessions_as_the_first_request_after_a_new_secret_key(
+    settings, first
+):
+    """Reading the list restores each session, this one too."""
+    account, visitor = _account(), Visitor()
+    visitor.sign_in(account)
+    former = visitor.session
+    settings.SECRET_KEY_FALLBACKS = [settings.SECRET_KEY]
+    settings.SECRET_KEY = "a-new-secret-key-for-this-test-alone"
+
+    if first == "the list":
+        answer = visitor.call("get", "/auth/sessions")
+        assert [row["is_current"] for row in answer.json()["data"]] == [True]
+    else:
+        browser = Client()
+        browser.cookies[settings.SESSION_COOKIE_NAME] = former
+        answer = browser.get(reverse("usersessions_list"))
+        visitor.session = browser.cookies[settings.SESSION_COOKIE_NAME].value
+
+    assert answer.status_code == status.HTTP_200_OK
+    assert visitor.session != former
+    assert visitor.token_works_for(account.pk)
+    assert visitor.signed_in_as() == account.pk
+
+
+def test_an_account_being_deleted_is_given_no_other_token():
+    account, visitor = _account(), Visitor()
+    visitor.sign_in(account)
+    visitor.call("post", "/auth/reauthenticate", {"password": PASSWORD})
+
+    with patch("user.tasks.delete_user_account_task.apply_async"):
+        deleted = Client().post(
+            reverse("user-account-delete-account", kwargs={"pk": account.pk}),
+            json.dumps({"confirmation": "DELETE"}),
+            content_type="application/json",
+            headers={
+                "Authorization": f"Bearer {visitor.token}",
+                "X-Session-Token": visitor.session,
+            },
+        )
+
+    assert deleted.status_code == status.HTTP_202_ACCEPTED, deleted.json()
+    assert not visitor.token_works_for(account.pk)
+    assert visitor.signed_in_as() is None
+    assert _token_rows() == 0

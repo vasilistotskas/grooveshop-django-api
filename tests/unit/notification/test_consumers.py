@@ -218,7 +218,7 @@ class TestNotificationConsumer(SimpleTestCase):
 
     @patch("notification.consumers.logger")
     async def test_send_notification_with_logging(self, mock_logger):
-        consumer = NotificationConsumer()
+        consumer = await _connected()
         consumer.send = AsyncMock()
 
         event = {"type": "test", "message": "Test notification"}
@@ -327,6 +327,35 @@ class TestASocketClosesWithItsLogin(SimpleTestCase):
         await consumer.receive(text_data=HEARTBEAT_PING)
         consumer.close.assert_awaited_once_with(code=4003)
 
+    async def test_a_message_is_not_passed_on_to_an_ended_login(self):
+        consumer = await _connected()
+        consumer.send = AsyncMock()
+        await consumer.send_notification({"message": "first"})
+        consumer.send.assert_awaited_once()
+
+        self.login_goes_on.return_value = False
+        for _ in range(2):
+            await consumer.send_notification({"message": "later"})
+
+        consumer.send.assert_awaited_once()
+        consumer.close.assert_awaited_once_with(code=4003)
+        consumer.channel_layer.group_discard.assert_awaited_once()
+        assert self.login_goes_on.await_count == 3, "closed once, for good"
+
+    async def test_messages_and_pings_share_one_look_in_a_period(self):
+        self.settings_.NOTIFICATION_LOGIN_LOOK_SECONDS = 20
+        consumer = await _connected()
+        consumer.send = AsyncMock()
+
+        await consumer.send_notification({"message": "at once"})
+        self.login_goes_on.assert_awaited_once()
+        consumer.looked_at -= 20
+        await consumer.send_notification({"message": "due"})
+        await consumer.receive(text_data=HEARTBEAT_PING)
+
+        assert consumer.send.await_count == 3
+        assert self.login_goes_on.await_count == 2
+
     @patch("notification.consumers.logger")
     async def test_a_look_that_fails_keeps_the_socket_and_is_logged_once(
         self, logger
@@ -338,12 +367,14 @@ class TestASocketClosesWithItsLogin(SimpleTestCase):
         await consumer.receive(text_data=HEARTBEAT_PING)
         await consumer.receive(text_data=HEARTBEAT_PING)
         await consumer.force_logout({"type": "force.logout", "revoked_at": 0})
+        await consumer.send_notification({})
 
         consumer.close.assert_not_called()
-        assert (
-            consumer.send.await_args_list
-            == [call(text_data=HEARTBEAT_PONG)] * 2
-        )
+        assert consumer.send.await_args_list == [
+            call(text_data=HEARTBEAT_PONG),
+            call(text_data=HEARTBEAT_PONG),
+            call(text_data="{}"),
+        ]
         logger.exception.assert_called_once()
 
         self.login_goes_on.side_effect = None

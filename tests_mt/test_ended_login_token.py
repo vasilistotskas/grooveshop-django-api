@@ -197,6 +197,11 @@ def test_a_replaced_secret_key_signs_no_staff_out_of_a_stores_admin(
         _, token = PlatformStaffToken.objects.create(
             staff, scope=StaffTokenScope.BUILDER, session_key=former
         )
+        [listed] = UserSession.objects.filter(session_key=former) or [
+            UserSession.objects.create(
+                user=staff, session_key=former, ip="203.0.113.7", user_agent=""
+            )
+        ]
     settings.SECRET_KEY_FALLBACKS = [settings.SECRET_KEY]
     settings.SECRET_KEY = "a-new-secret-key-for-this-test-alone"
 
@@ -210,7 +215,10 @@ def test_a_replaced_secret_key_signs_no_staff_out_of_a_stores_admin(
     assert session_key != former
     with schema_context(get_public_schema_name()):
         assert not Session.objects.filter(session_key=session_key).exists()
-        assert UserSession.objects.filter(session_key=session_key).exists()
+        # The same row in the list, with the time of the sign-in.
+        assert list(UserSession.objects.values_list("pk", "session_key")) == [
+            (listed.pk, session_key)
+        ]
     editor = TenantClient(mt_tenant).get(
         reverse("builder:staff-session"),
         HTTP_AUTHORIZATION=f"StaffBearer {token}",

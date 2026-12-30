@@ -98,30 +98,45 @@ however the session ended:
 A token with no link is refused too.
 
 **Every sign-in brings a token.** An answer that says the customer is signed in
-(`meta.is_authenticated`) carries `meta.access_token` when the session has no link
-yet (`TenantHeadlessAdapter.populate_response_meta`): also where the same customer
-signed in once more, by a provider for one, which makes a new session and ends the
-one before. Clients read tokens from these answers alone, so no other brings one, the
+(`meta.is_authenticated`) carries `meta.access_token` when the session has no token
+that is there (`TenantHeadlessAdapter.populate_response_meta`): where the same
+customer signed in once more, by a provider for one, which makes a new session and
+ends the one before; where the customer's eleventh sign-in took the oldest login's
+token (`TOKEN_LIMIT_PER_USER`); and where it ran out while the session goes on. Of two
+answers at once one brings it. Such a token takes no other login's place and counts its
+age from the sign-in. Clients read tokens from these answers alone, so no other brings one, the
 changed email address below excepted.
 
 **How long.** The token is renewed by use, once a day at most, to seven days from
 then and to thirty from the sign-in, and the session's row is moved with it
 (`BoundedTokenAuthentication.renew_token`). knox skips a renewal that adds less than
 a day, so a customer who comes every day signs in again in the course of the
-thirtieth day; one who stays away for seven days does then.
+thirtieth day. One who stays away goes on with a new token as long as the session's
+row lasts, fourteen days from the last time it was saved, and never past thirty days
+from the sign-in.
 
 **A new key for the same session.** When the secret key was replaced, Django gives a
 signed-in session a new key. Whatever names a session by its key moves with it, in
 the same transaction, in a receiver of `core.session_store.session_key_changed`; a
 new field that holds such a key fails `tests/unit/core/test_session_key_fields.py`
-until that is decided.
+until that is decided. A session ended from another one while it is getting its new key
+ends under that key; when the ending is the first of the two, by milliseconds, it does
+not reach the new key, and that session goes on until it is ended again.
 
 The shopping assistant's cart token ([`docs/cart-agent-token.md`](cart-agent-token.md))
-asks the same. An open socket asks it when it has joined its group, when a sign-out
-or another ending tells the customer's sockets to look (`push_force_logout`), and at
-a heartbeat, at most once in `NOTIFICATION_LOGIN_LOOK_SECONDS`, and closes with 4003.
-A look that fails says nothing of the login: the socket stays, and a later heartbeat
-looks again.
+asks the same. An open socket asks it when it has joined its group and when a sign-out
+or another ending tells the customer's sockets to look (`push_force_logout`), and closes
+with 4003. After an ending that tells nobody (a session that ran out, a deactivated
+customer) it asks at the next ping or before the next message, at most once in
+`NOTIFICATION_LOGIN_LOOK_SECONDS` (20):
+
+* a message reaches the socket at most 20 seconds after such an ending;
+* a socket that pings, every 30 seconds as the storefront's does, is closed at most 50
+  seconds after it; one that sends no ping stays open until the next message for it,
+  which it does not get.
+
+A look that fails (the database is away) says nothing of the login: the socket stays and
+goes on, and the next look due asks again.
 
 `UserSessionsAdapter` and the `user_logged_out` receiver delete the token of a
 session that ends (`user.services.logins.clear_up`), so that ended ones do not use

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import runpy
 
+import psycopg
 import pytest
 from django.apps import apps
 from django.conf import settings
@@ -113,14 +114,17 @@ def test_a_fault_of_the_database_is_not_a_session_that_is_gone(monkeypatch):
     """Django makes ``UpdateError`` of both."""
     session = stored_session(UserAccountFactory())
 
+    driver = psycopg.OperationalError("the server closed the connection")
+
     def away(*args, **kwargs):
-        raise OperationalError("away")
+        raise OperationalError("away") from driver
 
     session["later"] = True
     with monkeypatch.context() as patched:
         patched.setattr(Session, "save", away)
-        with pytest.raises(OperationalError, match="away"):
+        with pytest.raises(OperationalError, match="away") as raised:
             session.save()
+    assert raised.value.__cause__ is driver, "for the log"
 
     session.save()
     assert SessionStore(session.session_key)["later"] is True

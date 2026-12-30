@@ -379,6 +379,7 @@ class TestSmtpFailuresHoldNoAddress:
             )
         )
 
+        assert isinstance(error, SMTPRecipientsRefused)
         assert error.recipients == {"c***@e***.test": (code, b"")}
         assert ADDRESS not in self._text(error)
         assert smtp_codes(error) == [code]
@@ -400,6 +401,7 @@ class TestSmtpFailuresHoldNoAddress:
 
         raised = self._raised(error)
 
+        assert isinstance(raised, (SMTPDataError, SMTPSenderRefused))
         assert type(raised) is type(error)
         assert raised.smtp_code == error.smtp_code
         assert raised.smtp_error == b""

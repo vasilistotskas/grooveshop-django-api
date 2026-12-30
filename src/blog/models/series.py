@@ -17,6 +17,7 @@ class BlogSeries(TranslatableModel, TimeStampMixinModel, UUIDModel):
             _("Name"), max_length=255, blank=True, default="", db_default=""
         )
     )
+    name: str
 
     class Meta(TypedModelMeta):
         verbose_name = _("Series")

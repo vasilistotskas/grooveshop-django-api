@@ -58,6 +58,19 @@ def _connected(settings):
     _pending_codes(connection.schema_name).clear()
 
 
+class _Purged:
+    def __init__(self, purge: mock.Mock) -> None:
+        self._purge = purge
+
+    def __call__(self) -> set[str]:
+        return {
+            code for call in self._purge.call_args_list for code in call.args[0]
+        }
+
+    def reset(self) -> None:
+        self._purge.reset_mock()
+
+
 @pytest.fixture
 def purged():
     """The surface codes handed to ``CacheService.purge``, flattened."""
@@ -65,15 +78,7 @@ def purged():
         purge.return_value = mock.Mock(
             failed_surfaces=[], django_headline=0, nuxt_headline=0
         )
-
-        def codes() -> set[str]:
-            return {
-                code for call in purge.call_args_list for code in call.args[0]
-            }
-
-        # Building the fixture rows purged too; only the change counts.
-        codes.reset = purge.reset_mock
-        yield codes
+        yield _Purged(purge)
 
 
 def _admin_call(admin_class, model, name, *args):

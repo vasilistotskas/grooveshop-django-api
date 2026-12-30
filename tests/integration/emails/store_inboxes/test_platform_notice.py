@@ -27,6 +27,8 @@ from tenant.models import Tenant, TenantDomain
 from tests.integration.emails.conftest import STORE_INBOX
 from tests.utils.dispatch import apply_in
 from tests.utils.emails import fails_for
+from tests.utils.mail import multipart_email
+from tests.utils.model_fields import model_field
 from tests.utils.store_inboxes import (
     PLATFORM_OPERATOR,
     SHOPPER,
@@ -73,7 +75,7 @@ class TestTheOperatorsAreTold:
                 "[{site}] {store}: the store's alerts are not reaching "
                 "{address}"
             )
-            setting = str(Tenant._meta.get_field("contact_email").verbose_name)
+            setting = str(model_field(Tenant, "contact_email").verbose_name)
             team = gettext("The platform's team at the email provider")
         assert notice.subject.endswith(
             subject.split("] ", 1)[1].format(
@@ -89,7 +91,7 @@ class TestTheOperatorsAreTold:
         hold_page = _link(
             "admin:emails_emailsuppression_change", row.pk, ROOT_URLCONF
         )
-        html = notice.alternatives[0].content
+        [(html, _mimetype)] = multipart_email(notice).alternatives
         for part in (notice.body, html):
             assert f"https://api.shop.example{store_page}" in part
             assert f"https://api.acme.example{hold_page}" in part

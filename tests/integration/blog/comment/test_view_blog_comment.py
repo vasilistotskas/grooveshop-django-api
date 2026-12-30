@@ -1,6 +1,7 @@
 import threading
 from unittest.mock import patch
 
+import psycopg
 import pytest
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -796,5 +797,6 @@ def test_a_comment_committed_after_the_lock_query_is_locked_when_liked():
     assert writer_failures == []
     assert response.status_code == status.HTTP_200_OK
     assert [type(probe) for probe in probes] == [OperationalError]
+    assert isinstance(probes[0].__cause__, psycopg.Error)
     assert probes[0].__cause__.sqlstate == LOCK_NOT_AVAILABLE
     assert list(comments[0].likes.all()) == [reader]

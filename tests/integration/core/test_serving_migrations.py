@@ -46,6 +46,7 @@ from django.db.migrations.recorder import MigrationRecorder
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from django_tenants.utils import get_public_schema_name
+lazy from django.db import TenantDatabaseWrapper
 
 from core.db.serving_migrations import (
     LOCK_KEY,
@@ -291,7 +292,7 @@ class TestTheRecords(TestCase):
         store.save()
 
         class RecorderDuringTheDestroy(MigrationRecorder):
-            def __init__(self, connection: BaseDatabaseWrapper) -> None:
+            def __init__(self, connection: TenantDatabaseWrapper) -> None:
                 if connection.schema_name == "dropped_store":
                     _drop_schema(destroyer, "dropped_store")
                 super().__init__(connection)
@@ -324,7 +325,7 @@ class TestTheRecords(TestCase):
         before = _in_public(read_record)
 
         def fails_in_the_store(
-            connection: BaseDatabaseWrapper, keys: Keys
+            connection: TenantDatabaseWrapper, keys: Keys
         ) -> None:
             if connection.schema_name == "live_store":
                 with connection.cursor() as cursor:
@@ -604,7 +605,7 @@ class TestJudgedFromTheServingRelease(TestCase):
         written: list[str] = []
 
         def postsync_meanwhile(
-            connection: BaseDatabaseWrapper,
+            connection: TenantDatabaseWrapper,
         ) -> tuple[Keys | None, list[Keys]]:
             seen = read(connection)
             if not written:

@@ -38,6 +38,7 @@ class AttributeValue(
     )
 
     objects: AttributeValueManager = AttributeValueManager()
+    value: str
 
     class Meta(TypedModelMeta):
         verbose_name = _("Attribute Value")

@@ -56,6 +56,7 @@ class Attribute(
     )
 
     objects: AttributeManager = AttributeManager()
+    name: str
     values: RelatedManager[AttributeValue]
 
     class Meta(TypedModelMeta):

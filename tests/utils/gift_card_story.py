@@ -64,9 +64,11 @@ class Story:
             payment_id=INTENT,
             language_code="en",
         )
-        self.card = GiftCardService.complete_purchase(
+        card = GiftCardService.complete_purchase(
             self.purchase, payment_id=INTENT
         )
+        assert card is not None
+        self.card: GiftCard = card
         self.order = None
         self.refused = False
         mail.outbox.clear()

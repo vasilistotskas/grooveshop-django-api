@@ -227,16 +227,24 @@ COPIES = {
     "celery-stubs/app/base.pyi": (
         "celery-stubs",
         [
+            "Celery: def backend(self):\n    ...",
             "Celery: def control(self):\n    ...",
             "Celery: def tasks(self):\n    ...",
         ],
         [
             "from celery.app.amqp import AMQP",
             "from celery.app.control import Control",
+            "from celery.backends.base import Backend",
+            "Celery: @property\ndef backend(self) -> Backend:\n    ...",
             "Celery: @property\ndef amqp(self) -> AMQP:\n    ...",
             "Celery: @property\ndef control(self) -> Control:\n    ...",
             "Celery: @property\ndef tasks(self) -> dict[str, Task]:\n    ...",
         ],
+    ),
+    "celery-stubs/exceptions.pyi": (
+        "celery-stubs",
+        [],
+        ["Retry: sig: Any = ..."],
     ),
     "celery-stubs/app/__init__.pyi": (
         "celery-stubs",

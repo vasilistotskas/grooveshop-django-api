@@ -138,7 +138,7 @@ class TestAgentPresence:
         cache.touch(_app_key(HOME, member), 0)
         assert _beat(api_as(admin), HOME).json()["documents"][HOME] == []
 
-    def test_person_keys_and_record_match_origin_main_and_stay_apart_from_apps(
+    def test_a_persons_keys_and_record_hold_nothing_of_an_app(
         self, admin, staff, app, django_capture_on_commit_callbacks
     ):
         assert _beat(api_as(admin), HOME).status_code == status.HTTP_200_OK
@@ -159,9 +159,8 @@ class TestAgentPresence:
             if e["id"] == admin.pk and e["agent"] == "Claude"
         )
 
-        # Person keys and record shape are byte for byte what origin/main
-        # writes: integer-string staff ids in the set, {name, since} in the
-        # record, and no app members mixed in.
+        # A pod of another release reads these keys as staff ids and
+        # {name, since}: nothing of an app may be among them.
         assert cache.set_members(f"builder:presence:on:{HOME}") == {
             str(admin.pk),
             str(staff.pk),

@@ -23,15 +23,16 @@ from django_tenants.test.client import TenantClient
 from django_tenants.utils import get_public_schema_name, schema_context
 
 from admin.staff_mfa import Step
-from core.authenticator_secrets import AuthenticatorUnreadable, is_encrypted
+from core.authenticator_secrets import AuthenticatorUnreadable
+from core.db.encrypted_fields import decrypt_value
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tests.utils.authenticators import (
     APP,
     CODES,
-    in_the_form_before,
     raw_rows,
     row_of,
     under_another_key,
+    unencrypted,
 )
 from tests.utils.migrations import migrate
 from tests.utils.totp import frozen_totp_clock, totp_code
@@ -55,7 +56,8 @@ class Person:
                 email="mt-authenticator@example.com",
                 password=PASSWORD,
             )
-            TOTP.activate(self.user, generate_totp_secret())
+            self.secret = generate_totp_secret()
+            TOTP.activate(self.user, self.secret)
             codes = RecoveryCodes.activate(self.user)
             self.codes = codes.generate_codes()
             assert codes.validate_code(self.codes[0])
@@ -65,9 +67,8 @@ class Person:
 
     def assert_encrypted_with_the_code_spent(self) -> None:
         with self.bound():
-            assert is_encrypted(row_of(self.user, APP).data["secret"])
-            codes = row_of(self.user, CODES)
-            assert is_encrypted(codes.data["seed"])
+            app, codes = row_of(self.user, APP), row_of(self.user, CODES)
+            assert decrypt_value(app.data["secret"]) == self.secret
             assert not codes.wrap().validate_code(self.codes[0])
             assert codes.wrap().get_unused_codes() == self.codes[1:]
 
@@ -87,7 +88,7 @@ def people(mt_tenant, mt_tenant_b) -> list[Person]:
 def test_the_migration_converts_the_rows_of_the_schema_it_runs_in(people):
     for person in people:
         with person.bound():
-            in_the_form_before(person.user)
+            unencrypted(person.user, APP, CODES)
             stored = raw_rows(person.user)
             # Backwards it leaves the rows as they are.
             migrate(("user", "0047_security_stamp"))
@@ -102,15 +103,15 @@ def test_the_command_reaches_the_rows_of_every_schema(people):
     with staff.bound():
         keys.append(under_another_key(staff.user, APP))
     with customer.bound():
-        in_the_form_before(customer.user)
+        keys.append(under_another_key(customer.user, APP, CODES))
     out = StringIO()
 
     with override_settings(FIELD_ENCRYPTION_KEYS=keys):
         call_command("rotate_tenant_secrets", stdout=out)
 
     assert (
-        "schema(s): re-encrypted 1, encrypted 2 that were not yet; 3 already "
-        "under the primary key." in out.getvalue()
+        "schema(s): re-encrypted 3; 3 already under the primary key."
+        in out.getvalue()
     )
     for person in people:
         person.assert_encrypted_with_the_code_spent()
@@ -119,13 +120,18 @@ def test_the_command_reaches_the_rows_of_every_schema(people):
 def test_the_command_names_the_schema_of_a_row_no_key_opens(people):
     _staff, customer, other = people
     with customer.bound():
-        in_the_form_before(customer.user)
+        older = under_another_key(customer.user, APP, CODES)
         stored = raw_rows(customer.user)
     with other.bound():
         under_another_key(other.user, CODES)
         pk = row_of(other.user, CODES).pk
 
-    with pytest.raises(CommandError) as refused:
+    with (
+        override_settings(
+            FIELD_ENCRYPTION_KEYS=[*settings.FIELD_ENCRYPTION_KEYS, older]
+        ),
+        pytest.raises(CommandError) as refused,
+    ):
         call_command("rotate_tenant_secrets", stdout=StringIO())
 
     assert str(refused.value).startswith(

@@ -1,6 +1,5 @@
 """The secrets of a staff member's second factor are encrypted where they are
-stored, every form that is stored signs in, and one that no key opens signs
-nobody in.
+stored, and one that no key opens signs nobody in.
 
 The sign-in's own steps are in ``test_staff_mfa.py``, a customer's rows in
 ``tests/integration/user/test_authenticator_secrets.py``.
@@ -22,10 +21,10 @@ from tests.utils.authenticators import (
     APP,
     CODES,
     add_passkey,
-    in_the_form_before,
     raw_rows,
     row_of,
     under_another_key,
+    unencrypted,
 )
 from tests.utils.staff_mfa_page import (
     PASSWORD,
@@ -106,17 +105,26 @@ def test_a_spent_code_leaves_the_seed_encrypted(person):
 
 
 @pytest.mark.parametrize("kind", [APP, CODES])
-@pytest.mark.parametrize("before", [False, True], ids=["encrypted", "before"])
-def test_either_stored_form_signs_in(person, kind, before):
-    if before:
-        plain = in_the_form_before(person.user)
-        assert plain["secret"] == person.secret
-        assert all(value in raw_rows(person.user) for value in plain.values())
-
+def test_what_is_stored_signs_in(person, kind):
     client, answer = _sign_in(person, _good_code(person, kind))
 
     assert answer.status_code == 302
     assert SESSION_KEY in client.session
+
+
+def test_an_empty_secret_accepts_no_code(person):
+    """An empty value is no secret; the codes that can be worked out from it
+    are nobody's."""
+    app = row_of(person.user, APP)
+    app.data = {"secret": ""}
+    app.save()
+
+    client, answer = _sign_in(person, totp_code(""))
+
+    assert [str(e) for e in answer.context["form"].non_field_errors()] == [
+        UNAVAILABLE
+    ]
+    assert SESSION_KEY not in client.session
 
 
 class TestNoKeyOpensTheOther:
@@ -157,9 +165,13 @@ class TestNoKeyOpensTheOther:
 
 
 class TestNoKeyOpensIt:
-    @pytest.fixture(autouse=True)
-    def _lost(self, person):
-        under_another_key(person.user, APP, CODES)
+    @pytest.fixture(
+        autouse=True,
+        params=[under_another_key, unencrypted],
+        ids=["another key", "not encrypted"],
+    )
+    def _unreadable(self, person, request):
+        request.param(person.user, APP, CODES)
 
     @pytest.mark.parametrize("kind", [APP, CODES])
     def test_the_sign_in_is_refused_and_says_so(self, person, kind):

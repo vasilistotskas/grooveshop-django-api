@@ -1,6 +1,5 @@
-"""Authenticator rows as the database holds them, and in the forms a release
-meets: the one written now, the one the release before writes, and one whose
-key is gone.
+"""Authenticator rows as the database holds them, and rows that cannot be
+read: under a key the settings do not hold, or not encrypted at all.
 """
 
 from __future__ import annotations
@@ -33,11 +32,12 @@ def raw_rows(user) -> str:
         return "\n".join(data for (data,) in cursor.fetchall())
 
 
-def in_the_form_before(user) -> dict[str, str]:
-    """Store *user*'s secrets as the release before writes them, and return
+def unencrypted(user, *kinds: str) -> dict[str, str]:
+    """Store the secrets of *user*'s rows of *kinds* as they are, and return
     them by the name they are stored under."""
     plain = {}
-    for row in Authenticator.objects.filter(user_id=user.pk):
+    for kind in kinds:
+        row = row_of(user, kind)
         row.data = with_secrets(row.data, decrypt_value)
         row.save(update_fields=["data"])
         plain |= {

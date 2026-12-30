@@ -94,23 +94,31 @@ class MFAAdapter(DefaultMFAAdapter):
         return encrypt_value(text)
 
     def decrypt(self, encrypted_text: str) -> str:
-        """Reads both stored forms (``docs/secret-encryption.md``).
+        """The secret ``encrypt`` stored.
 
         Every check of a code and every list of recovery codes comes through
         here, staff's and customers', so this is the one place that names a
-        row no key opens. ``AuthenticatorUnreadable`` then refuses whatever
-        asked (``core.middleware.strict_cache``, ``admin.staff_mfa``)."""
-        if not authenticator_secrets.is_encrypted(encrypted_text):
-            return encrypted_text
+        row whose secret no key opens, whatever is stored there.
+        ``AuthenticatorUnreadable`` then refuses whatever asked
+        (``core.middleware.strict_cache``, ``admin.staff_mfa``)."""
         try:
-            return decrypt_value(encrypted_text)
+            secret = decrypt_value(encrypted_text)
         except DecryptionError as exc:
-            row = authenticator_secrets.rows_holding(encrypted_text).first()
-            logger.error(
-                "Authenticator %s of schema %s cannot be decrypted with any "
-                "key in FIELD_ENCRYPTION_KEYS: its owner cannot use it to "
-                "sign in",
-                row.pk if row else None,
-                db.connection.schema_name,
-            )
-            raise AuthenticatorUnreadable(str(exc)) from None
+            raise self._unreadable(encrypted_text, str(exc)) from None
+        # An empty field is an unset one to ``decrypt_value``; an
+        # authenticator always has a secret.
+        if not secret:
+            raise self._unreadable(encrypted_text, "The secret is empty.")
+        return secret
+
+    @staticmethod
+    def _unreadable(stored: str, reason: str) -> AuthenticatorUnreadable:
+        row = authenticator_secrets.rows_holding(stored).first()
+        logger.error(
+            "Authenticator %s of schema %s cannot be decrypted with any "
+            "key in FIELD_ENCRYPTION_KEYS: its owner cannot use it to "
+            "sign in",
+            row.pk if row else None,
+            db.connection.schema_name,
+        )
+        return AuthenticatorUnreadable(reason)

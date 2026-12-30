@@ -101,16 +101,15 @@ derived from `SECRET_KEY`, so rotating one does not touch the other.
 
    ```text
    Re-encrypted N value(s) across M tenant(s); K already under the primary key.
-   Authenticators in S schema(s): re-encrypted N, encrypted M that were not yet; K already under the primary key.
+   Authenticators in S schema(s): re-encrypted N; K already under the primary key.
    ```
 
    It is idempotent. Go on to step 4 only after a run that reports nothing
-   re-encrypted and nothing encrypted. A token no configured key opens aborts
-   the run, naming the tenant and the field, or the schema and the
-   authenticator's id, never a value. All of them are read before anything is
-   written, so an aborted run has changed nothing. Put the missing key back,
-   or remove that authenticator ("When no key opens one" below), and run it
-   again.
+   re-encrypted. A token no configured key opens aborts the run, naming the
+   tenant and the field, or the schema and the authenticator's id, never a
+   value. All of them are read before anything is written, so an aborted run
+   has changed nothing. Put the missing key back, or remove that authenticator
+   ("When no key opens one" below), and run it again.
 4. Remove `<old>` from `FIELD_ENCRYPTION_KEYS` and deploy again. Never
    before step 3 has finished: whatever only `<old>` opens is lost with it.
 
@@ -135,9 +134,9 @@ row, which holds a public key.
   a code does, and so does showing or counting recovery codes, for that row
   alone.
 - `src/core/authenticator_secrets.py` is the one place that knows which values
-  are secrets. What rewrites stored rows (a migration,
-  `rotate_tenant_secrets`) goes through its `rewrite`: one row at a time, read
-  under its lock, the secrets changed and nothing else.
+  are secrets. `rotate_tenant_secrets` moves them to another key through its
+  `rotate`: one row at a time, read under its lock, the secrets changed and
+  nothing else.
 - A tenant export (`dumpdata`) carries these rows encrypted, so they work
   nowhere else: a store that moves away has its customers set up their second
   factor again. The staging refresh deletes them
@@ -146,12 +145,17 @@ row, which holds a public key.
 - allauth's "trust this browser" (`MFA_TRUST_ENABLED`, off) recognises a
   browser by the stored seed. Were it switched on, every rotation would make
   those browsers ask for a code again.
+- **A rollback goes to v3.389.1 at the furthest.** What an older release stores
+  for an authenticator, this one does not read. After a rollback past it,
+  deploy v3.389.1 and run its `rotate_tenant_secrets` before any newer
+  release.
 
 ### When no key opens one
 
-No code can be checked against that row, so none is accepted for it: the
-sign-in is never let through on the password alone. One ERROR line of
-`core.adapter` names the schema and the row's id at each try.
+Its key is gone, or what is stored is no token of ours. No code can be checked
+against that row, so none is accepted for it: the sign-in is never let through
+on the password alone. One ERROR line of `core.adapter` names the schema and
+the row's id at each try.
 
 - **Staff**: the app and the recovery codes are two rows, and a right code for
   the one that can be read signs in. Any other code is answered "Sign-in is
@@ -183,21 +187,6 @@ one. If the key is lost:
   app and the recovery codes both (recovery codes left behind would be kept,
   unreadable, by the next app). The customer then signs in with the password
   alone and sets up a new app. Be sure first that it is the customer who asks.
-
-### Where this stands
-
-The rows became encrypted in three releases, because each release has to read
-what the one after it writes, for its rollout and for a rollback:
-
-1. (Shipped.) `decrypt` reads both forms.
-2. (This release.) `encrypt` writes the encrypted form, `user` migration
-   `0048` converts the rows of every schema, and `rotate_tenant_secrets`
-   covers them. A rollback may go to release 1, not to one before it. The pods
-   of release 1 go on writing their form until the rollout ends, so run
-   `rotate_tenant_secrets` once after it: "encrypted M that were not yet"
-   counts what it found.
-3. (Next.) A migration converts whatever is left, and `decrypt` stops reading
-   the other form.
 
 ## Not covered
 

@@ -161,8 +161,10 @@ class StaffMfaChangeForm(SecondFactorForm):
                     self.user.get_session_auth_hash()
                 )
             case Step.NEW_CODES:
-                staff_mfa.make_recovery_codes(self.request, self.user)
-                self._show_recovery_codes(self.user)
+                self._show_recovery_codes(
+                    self.user,
+                    staff_mfa.make_recovery_codes(self.request, self.user),
+                )
             case Step.RECOVERY:
                 staff_mfa.clear_pending(
                     self.request, staff_mfa.CHANGE_SESSION_KEY
@@ -224,13 +226,14 @@ class StaffMfaView(UnfoldSiteViewMixin, TemplateView):
                 return here
             if StaffMfaChangeForm.CANCEL_FIELD in request.POST:
                 staff_mfa.clear_pending(request, staff_mfa.CHANGE_SESSION_KEY)
+                session.save()
                 return here
             form = self._form(
                 data=request.POST, action=request.POST.get("action") or None
             )
             answered = form.is_valid()
-            # With the change, not after it: what waits for the account's row
-            # reads this session next.
+            # With the change, not after it, as above: what waits for the
+            # account's row reads this session next.
             session.save()
         if not answered:
             return self.render_to_response(self.get_context_data(form=form))

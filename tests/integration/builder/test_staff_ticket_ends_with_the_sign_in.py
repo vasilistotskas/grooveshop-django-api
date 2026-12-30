@@ -20,6 +20,7 @@ from django.test import Client
 from django.urls import reverse
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
+from rest_framework import status
 
 from admin import staff_mfa
 from builder import staff_session
@@ -82,7 +83,7 @@ def _change_the_password(user) -> None:
             "new_password2": NEW_PASSWORD,
         },
     )
-    assert response.status_code == 302
+    assert response.status_code == status.HTTP_302_FOUND
 
 
 def _reset_the_password(user) -> None:
@@ -98,7 +99,7 @@ def _reset_the_password(user) -> None:
         client.get(link)["Location"],
         {"new_password1": NEW_PASSWORD, "new_password2": NEW_PASSWORD},
     )
-    assert response.status_code == 302
+    assert response.status_code == status.HTTP_302_FOUND
 
 
 @pytest.mark.parametrize(

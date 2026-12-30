@@ -354,9 +354,13 @@ def begin_enrolment(request, user) -> Enrolment:
     )
 
 
-def complete_enrolment(request, user, code: str, pending: Pending) -> None:
+def complete_enrolment(
+    request, user, code: str, pending: Pending
+) -> tuple[int, ...]:
     """Connect the app of the enrolment in progress when *code* is its code,
-    with new recovery codes, or raise ``SecondFactorRefused``.
+    with new recovery codes, or raise ``SecondFactorRefused``. Answers with
+    the rows it made, read while the account is held: another change may
+    follow at once (``show_recovery_codes``).
 
     The app and the recovery codes the account had stop here, in the same
     transaction and not before, and with them every sign-in they opened
@@ -390,6 +394,7 @@ def complete_enrolment(request, user, code: str, pending: Pending) -> None:
         # Here, so that a cache that fails takes the activation back too:
         # after it, the codes of a set-up authenticator were never shown.
         clear_failures(user)
+        made = _authenticator_ids(user)
     user.security_stamp = stamp
     request.session.pop(ENROLMENT_SESSION_KEY, None)
     _record(
@@ -397,14 +402,18 @@ def complete_enrolment(request, user, code: str, pending: Pending) -> None:
         StaffMfaChange.REPLACED if replaced else StaffMfaChange.CONNECTED,
         address.of_request(request),
     )
+    return made
 
 
-def make_recovery_codes(request, user) -> None:
-    """Ten new recovery codes in place of the ones *user* had, which end. The
-    caller holds the account and has read, since, a proof that stands."""
+def make_recovery_codes(request, user) -> tuple[int, ...]:
+    """Ten new recovery codes in place of the ones *user* had, which end;
+    answers with the account's rows. The caller holds the account and has
+    read, since, a proof that stands."""
     with _public(), transaction.atomic():
         _renew_recovery_codes(user)
+        made = _authenticator_ids(user)
     _record(user, StaffMfaChange.NEW_CODES, address.of_request(request))
+    return made
 
 
 def _renew_recovery_codes(user) -> None:
@@ -539,9 +548,11 @@ def _begin(request, session_key: str, user, step: Step) -> Pending:
     )
 
 
-def show_recovery_codes(request, pending: Pending, user) -> Pending:
-    """Move to the ``recovery`` step after a change, on what the account has
-    now, and restart the time limit. The session holds that the codes may be
+def show_recovery_codes(
+    request, pending: Pending, user, made: tuple[int, ...]
+) -> Pending:
+    """Move to the ``recovery`` step after a change, on the rows it *made*,
+    and restart the time limit. The session holds that the codes may be
     shown, never the codes."""
     return _store_pending(
         request,
@@ -549,7 +560,7 @@ def show_recovery_codes(request, pending: Pending, user) -> Pending:
             pending,
             step=Step.RECOVERY,
             auth_hash=user.get_session_auth_hash(),
-            authenticators=_authenticator_ids(user),
+            authenticators=made,
         ),
     )
 

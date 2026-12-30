@@ -91,15 +91,15 @@ class SecondFactorForm(forms.Form):
         """Connect the app whose code was typed, and show its recovery
         codes."""
         assert self.pending is not None
-        staff_mfa.complete_enrolment(
+        made = staff_mfa.complete_enrolment(
             self.request, user, self.cleaned_data["otp_code"], self.pending
         )
-        self._show_recovery_codes(user)
+        self._show_recovery_codes(user, made)
 
-    def _show_recovery_codes(self, user) -> None:
+    def _show_recovery_codes(self, user, made: tuple[int, ...]) -> None:
         assert self.pending is not None
         self.pending = staff_mfa.show_recovery_codes(
-            self.request, self.pending, user
+            self.request, self.pending, user, made
         )
         self.step = Step.RECOVERY
 

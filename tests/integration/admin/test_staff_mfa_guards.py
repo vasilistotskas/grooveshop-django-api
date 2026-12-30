@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 from allauth.mfa.models import Authenticator
 from django.conf import settings
+from django.contrib.sessions.middleware import SessionMiddleware
 from django.contrib.sessions.models import Session
 from django.core import mail
 from django.core.cache import cache
@@ -169,7 +170,9 @@ class TestWhereTheRecoveryCodesAre:
             pending = staff_mfa.begin_change(
                 request, person.user, Step.NEW_CODES
             )
-        staff_mfa.show_recovery_codes(request, pending, person.user)
+        staff_mfa.show_recovery_codes(
+            request, pending, person.user, pending.authenticators
+        )
         form = (
             PlatformAdminAuthenticationForm(request)
             if page == "the sign-in"
@@ -181,6 +184,41 @@ class TestWhereTheRecoveryCodesAre:
         staff_mfa._renew_recovery_codes(person.user)
 
         assert len(person.unused_codes()) == 10
+        assert form.recovery_codes == ()
+
+    def test_codes_made_right_after_the_change_are_not_shown(self, monkeypatch):
+        """The sign-in holds the account while it connects the app, not while
+        it goes on to the codes."""
+        user = UserAccountFactory(
+            num_addresses=0, is_staff=True, is_superuser=True
+        )
+        user.set_password(PASSWORD)
+        user.save()
+        client, login = Client(), reverse("admin:login")
+        secret = form_of(
+            client.post(
+                login,
+                {
+                    "step": "password",
+                    "username": user.email,
+                    "password": PASSWORD,
+                },
+            )
+        ).enrolment.secret
+        show = staff_mfa.show_recovery_codes
+
+        def another_browser_first(request, pending, user, made):
+            staff_mfa._renew_recovery_codes(user)
+            return show(request, pending, user, made)
+
+        monkeypatch.setattr(
+            staff_mfa, "show_recovery_codes", another_browser_first
+        )
+        form = form_of(
+            client.post(login, {"step": "enrol", "otp_code": totp_code(secret)})
+        )
+
+        assert form.step is Step.RECOVERY
         assert form.recovery_codes == ()
 
 
@@ -204,6 +242,26 @@ def test_a_state_of_another_shape_has_another_name(person):
             "staff_mfa.pending_change.2",
         )
     }
+
+
+def test_a_change_given_up_is_over_before_the_account_is_let_go(
+    person, monkeypatch
+):
+    """A submit may wait for the account's row: it reads the session the
+    moment the row is free, before the answer's own save of it."""
+    client = person.browser()
+    secret = new_app(client, person.codes[0])
+
+    with monkeypatch.context() as late:
+        late.setattr(
+            SessionMiddleware,
+            "process_response",
+            lambda self, request, response: response,
+        )
+        client.post(page_url(), {StaffMfaChangeForm.CANCEL_FIELD: "1"})
+    post_step(client, "enrol", otp_code=totp_code(secret))
+
+    assert person.app_secret() == person.secret
 
 
 @pytest.mark.django_db(transaction=True)

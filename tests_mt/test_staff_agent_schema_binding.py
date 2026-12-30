@@ -453,7 +453,9 @@ def test_a_set_up_begun_in_the_admin_is_not_taken_up_here(
         pending = staff_mfa.begin_pending(request, owner)
         secret = staff_mfa.begin_enrolment(request, owner).secret
         if step is Step.RECOVERY:
-            staff_mfa.show_recovery_codes(request, pending, owner)
+            staff_mfa.show_recovery_codes(
+                request, pending, owner, pending.authenticators
+            )
         request.session.save()
     client = _connect_client()
     client.cookies[settings.SESSION_COOKIE_NAME] = request.session.session_key

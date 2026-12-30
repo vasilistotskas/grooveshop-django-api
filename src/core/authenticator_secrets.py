@@ -1,16 +1,15 @@
-"""The secrets inside allauth's authenticator rows, and rewriting them where
-they are.
+"""The secrets inside allauth's authenticator rows, and moving them to
+another key where they are.
 
 Three values of ``Authenticator.data`` are encrypted with the project's keys
 (``core.db.encrypted_fields``): the ``secret`` of an authenticator app, the
 ``seed`` of its recovery codes, and ``migrated_codes``, a list in place of the
 seed for codes that came from another system. ``core.adapter.MFAAdapter``
-encrypts and decrypts them for allauth. What rewrites rows that are stored goes
-through ``rewrite``: the migration that converts them and ``manage.py
-rotate_tenant_secrets``.
+encrypts and decrypts them for allauth; ``manage.py rotate_tenant_secrets``
+goes through ``rotate``.
 
-**A rewrite changes the secrets and nothing else** of the JSON, which also
-says which recovery codes are spent (``used_mask``). ``rewrite`` reads the row
+**A rotation changes the secrets and nothing else** of the JSON, which also
+says which recovery codes are spent (``used_mask``). ``rotate`` reads the row
 under its lock, the one allauth takes to spend a code, and holds that lock for
 one row at a time: a sign-in waits for one short write at most.
 
@@ -27,15 +26,7 @@ from allauth.mfa.models import Authenticator
 from django.db import transaction
 from django.db.models import Q, QuerySet
 
-from core.db.encrypted_fields import (
-    DecryptionError,
-    encrypt_value,
-    rotate_value,
-)
-
-#: How every Fernet token begins (its version byte and the high bytes of its
-#: time, in base64); neither a base32 secret nor a hexadecimal seed can.
-_FERNET_TOKEN_PREFIX = "gAAAAA"
+from core.db.encrypted_fields import DecryptionError, rotate_value
 
 _TYPES = (Authenticator.Type.TOTP, Authenticator.Type.RECOVERY_CODES)
 _SECRETS = ("secret", "seed")
@@ -43,41 +34,37 @@ _SECRET_LIST = "migrated_codes"
 
 
 class AuthenticatorUnreadable(DecryptionError):
-    """No configured key opens an authenticator's secret, so no code can be
-    checked against it. Whoever asks is refused: a check that cannot run
-    never lets anyone through."""
+    """No configured key opens what is stored for an authenticator's secret,
+    so no code can be checked against it. Whoever asks is refused: a check that
+    cannot run never lets anyone through."""
 
 
-class Rewrite(Enum):
-    """What ``rewrite`` did with a row."""
+class Rotation(Enum):
+    """What ``rotate`` did with a row."""
 
     #: Removed since it was listed.
     GONE = auto()
+    #: Under the primary key already.
     UNCHANGED = auto()
-    #: Encrypted with the primary key.
-    ENCRYPTED = auto()
-    #: Moved from another key to the primary one.
     ROTATED = auto()
 
 
-def is_encrypted(value: str) -> bool:
-    return value.startswith(_FERNET_TOKEN_PREFIX)
+def token(stored: object) -> str:
+    """*stored* as the token it has to be. An authenticator always has a
+    secret, where an empty field of a store is an unset one
+    (``encrypted_fields.decrypt_value``)."""
+    if not isinstance(stored, str) or not stored:
+        raise DecryptionError("An authenticator's secret is not a token.")
+    return stored
 
 
-def encrypted(value: str) -> str:
-    """*value* as it is stored; one that is encrypted stays as it is, whatever
-    its key."""
-    return value if is_encrypted(value) else encrypt_value(value)
-
-
-def under_primary_key(value: str) -> str:
-    """*value* encrypted with the primary key, whatever it is now. Raises
-    ``DecryptionError`` for a token no configured key opens."""
-    return rotate_value(value) if is_encrypted(value) else encrypt_value(value)
+def rotated(stored: object) -> str:
+    """The secret *stored*, encrypted with the primary key."""
+    return rotate_value(token(stored))
 
 
 def with_secrets(
-    data: dict[str, Any], change: Callable[[str], str]
+    data: dict[str, Any], change: Callable[[Any], str]
 ) -> dict[str, Any]:
     """*data* with *change* applied to each of its secrets."""
     fresh = dict(data)
@@ -89,34 +76,31 @@ def with_secrets(
     return fresh
 
 
-def rows_with_secrets(model: type[Authenticator]) -> QuerySet[Authenticator]:
-    """The rows of the bound schema that hold a secret. *model* is a
-    migration's own ``Authenticator`` or the current one."""
-    return model.objects.filter(type__in=_TYPES)
+def rows_with_secrets() -> QuerySet[Authenticator]:
+    """The rows of the bound schema that hold a secret."""
+    return Authenticator.objects.filter(type__in=_TYPES)
 
 
-def rows_holding(token: str) -> QuerySet[Authenticator]:
-    """The rows of the bound schema in which *token* is stored: one at most,
-    since no two tokens are equal."""
-    return rows_with_secrets(Authenticator).filter(
-        Q(data__secret=token)
-        | Q(data__seed=token)
-        | Q(data__migrated_codes__contains=[token])
+def rows_holding(stored: object) -> QuerySet[Authenticator]:
+    """The rows of the bound schema in which *stored* is the value of a
+    secret: one, for a token, since no two are equal."""
+    return rows_with_secrets().filter(
+        Q(data__secret=stored)
+        | Q(data__seed=stored)
+        | Q(data__migrated_codes__contains=[stored])
     )
 
 
-def rewrite(
-    model: type[Authenticator], pk: int, change: Callable[[str], str]
-) -> Rewrite:
-    """Apply *change* to the secrets of row *pk*, read under its lock."""
+def rotate(pk: int) -> Rotation:
+    """Encrypt the secrets of row *pk*, read under its lock, with the primary
+    key. Raises ``DecryptionError`` for one no configured key opens."""
     with transaction.atomic():
-        row = rows_with_secrets(model).select_for_update().filter(pk=pk).first()
+        row = rows_with_secrets().select_for_update().filter(pk=pk).first()
         if row is None:
-            return Rewrite.GONE
-        fresh = with_secrets(row.data, change)
+            return Rotation.GONE
+        fresh = with_secrets(row.data, rotated)
         if fresh == row.data:
-            return Rewrite.UNCHANGED
-        complete = with_secrets(row.data, encrypted) == row.data
+            return Rotation.UNCHANGED
         row.data = fresh
         row.save(update_fields=["data"])
-    return Rewrite.ROTATED if complete else Rewrite.ENCRYPTED
+    return Rotation.ROTATED

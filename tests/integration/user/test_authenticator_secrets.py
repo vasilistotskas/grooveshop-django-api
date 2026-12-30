@@ -22,10 +22,10 @@ from core.db.encrypted_fields import decrypt_value
 from tests.utils.authenticators import (
     APP,
     CODES,
-    in_the_form_before,
     raw_rows,
     row_of,
     under_another_key,
+    unencrypted,
 )
 from tests.utils.totp import frozen_totp_clock, totp_code
 from user.factories.account import UserAccountFactory
@@ -125,12 +125,8 @@ def test_what_connecting_an_app_stores_is_encrypted(customer):
 
 
 @pytest.mark.parametrize("kind", [APP, CODES])
-@pytest.mark.parametrize("before", [False, True], ids=["encrypted", "before"])
-def test_either_stored_form_signs_in(customer, kind, before):
+def test_what_is_stored_signs_in(customer, kind):
     secret, codes = _enrol(customer)
-    if before:
-        plain = in_the_form_before(customer)
-        assert all(value in raw_rows(customer) for value in plain.values())
 
     answer, _token = _authenticate(
         customer, totp_code(secret) if kind == APP else codes[0]
@@ -140,11 +136,18 @@ def test_either_stored_form_signs_in(customer, kind, before):
     assert answer.json()["meta"]["is_authenticated"] is True
 
 
+@pytest.mark.parametrize(
+    "unreadable",
+    [under_another_key, unencrypted],
+    ids=["another key", "not encrypted"],
+)
 class TestNoKeyOpensIt:
     @pytest.mark.parametrize("kind", [APP, CODES])
-    def test_the_sign_in_is_refused_and_says_so(self, customer, kind):
+    def test_the_sign_in_is_refused_and_says_so(
+        self, customer, kind, unreadable
+    ):
         secret, codes = _enrol(customer)
-        under_another_key(customer, APP, CODES)
+        unreadable(customer, APP, CODES)
 
         answer, token = _authenticate(
             customer, totp_code(secret) if kind == APP else codes[0]
@@ -160,11 +163,13 @@ class TestNoKeyOpensIt:
         assert session.status_code == 401
         assert session.json()["meta"]["is_authenticated"] is False
 
-    def test_the_accounts_pages_answer_the_same(self, customer, caplog):
+    def test_the_accounts_pages_answer_the_same(
+        self, customer, caplog, unreadable
+    ):
         token = _password(customer)
         _enrol(customer)
         _confirm_the_password(token)
-        under_another_key(customer, CODES)
+        unreadable(customer, CODES)
 
         answers = [
             _call("get", path, token=token)

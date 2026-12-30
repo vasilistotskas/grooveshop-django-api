@@ -115,6 +115,9 @@ PUBLIC_SETTING_KEYS = frozenset(
         "LOYALTY_POINTS_EXPIRATION_DAYS",
         "LOYALTY_NEW_CUSTOMER_BONUS_ENABLED",
         "LOYALTY_NEW_CUSTOMER_BONUS_POINTS",
+        "LOYALTY_STREAK_POINTS",
+        "LOYALTY_STREAK_DAYS",
+        "LOYALTY_STREAK_GRACE_DAYS",
         # What finishing a post's quiz earns, and how often a day: a
         # visitor is asked to sign in only where there are points.
         "LOYALTY_QUIZ_POINTS",

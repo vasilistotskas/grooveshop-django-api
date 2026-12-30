@@ -12,7 +12,7 @@ from djmoney.money import Money
 from drf_spectacular.utils import OpenApiParameter, extend_schema_view
 from rest_framework import status
 from rest_framework.decorators import action
-from rest_framework.exceptions import NotFound
+from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.exceptions import ValidationError as DRFValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -27,21 +27,24 @@ from core.api.query_params import parse_int_csv
 from core.api.serializers import ErrorResponseSerializer
 from core.api.views import BaseModelViewSet
 from core.utils.i18n import resolve_request_language
-from loyalty import referrals
+from loyalty import reading, referrals
 from loyalty.enum import TransactionType
 from loyalty.filters.transaction import PointsTransactionFilter
 from loyalty.models.tier import LoyaltyTier
 from loyalty.models.transaction import PointsTransaction
 from loyalty.serializers.loyalty import (
-    LoyaltySummarySerializer,
+    BadgePreferenceSerializer,
+    CustomerLoyaltySummarySerializer,
     PointsTransactionSerializer,
     ProductPointsSerializer,
+    ReadingStreakSerializer,
     RedeemPointsRequestSerializer,
     RedeemPointsResponseSerializer,
     ReferralSummarySerializer,
 )
 from loyalty.serializers.tier import LoyaltyTierSerializer
 from loyalty.services import LoyaltyService
+from loyalty.throttles import ReadingBadgeThrottle, ReadingThrottle
 from order.checkout.discounts import (
     add_line_discounts,
     spread_by_remaining_value,
@@ -56,9 +59,23 @@ logger = logging.getLogger(__name__)
 # A cart's distinct products, at most: one request previews them all.
 MAX_POINTS_PREVIEW_PRODUCTS = 100
 
+
 serializers_config: SerializersConfig = {
+    "read": ActionConfig(
+        response=ReadingStreakSerializer,
+        operation_id="recordReadingDay",
+        summary=_("Record a reading day"),
+        tags=["Loyalty"],
+    ),
+    "badge": ActionConfig(
+        request=BadgePreferenceSerializer,
+        response=ReadingStreakSerializer,
+        operation_id="setReadingBadge",
+        summary=_("Choose whether to show the reading badge on comments"),
+        tags=["Loyalty"],
+    ),
     "summary": ActionConfig(
-        response=LoyaltySummarySerializer,
+        response=CustomerLoyaltySummarySerializer,
         operation_id="getLoyaltySummary",
         summary=_("Get loyalty summary"),
         description=_(
@@ -189,6 +206,47 @@ class LoyaltyViewSet(BaseModelViewSet):
             ]
         return super().get_permissions()
 
+    def get_throttles(self):
+        throttles = super().get_throttles()
+        if self.action == "read":
+            throttles.append(ReadingThrottle())
+        elif self.action == "badge":
+            throttles.append(ReadingBadgeThrottle())
+        return throttles
+
+    def _reading_terms(self) -> reading.Terms:
+        terms = reading.current_terms()
+        if terms is None:
+            raise NotFound(
+                _("Daily reading rewards are off."), code="streak_off"
+            )
+        return terms
+
+    @action(detail=False, methods=["POST"])
+    def read(self, request):
+        result = reading.record_read(request.user, self._reading_terms())
+        if result is None:
+            raise PermissionDenied(
+                _("Verify your email address to earn reading rewards."),
+                code="unverified_email",
+            )
+        return Response(ReadingStreakSerializer(result).data)
+
+    @action(detail=False, methods=["PUT"])
+    def badge(self, request):
+        terms = self._reading_terms()
+        serializer = BadgePreferenceSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        result = reading.set_badge(
+            request.user, serializer.validated_data["show_badge"], terms
+        )
+        if result is None:
+            raise PermissionDenied(
+                _("Verify your email address to show the reading badge."),
+                code="unverified_email",
+            )
+        return Response(ReadingStreakSerializer(result).data)
+
     @action(detail=False, methods=["GET"])
     def summary(self, request):
         """GET /api/v1/loyalty/summary - User's loyalty summary.
@@ -200,6 +258,7 @@ class LoyaltyViewSet(BaseModelViewSet):
             request.user, without=replaceable_orders(request).ids
         )
 
+        data["streak"] = reading.summary(request.user)
         response_serializer_class = self.get_response_serializer()
         serializer = response_serializer_class(
             data, context=self.get_serializer_context()

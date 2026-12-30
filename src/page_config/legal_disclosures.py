@@ -61,12 +61,15 @@ from tenant.membership import bound_tenant
 from tenant.permissions import (
     IsAgentCommerceEnabled,
     IsAgentCommerceRuntimeEnabled,
+    IsBlogEnabled,
+    IsLoyaltyEnabled,
 )
 from videos.models import EmbeddedVideo
 
 # Lazy: the payment providers and the cart import the order models, which
 # import this app's models, which import this module.
 lazy from cart import reminder_switch
+lazy from loyalty import reading
 lazy from order.payments import payment
 
 #: The setting that names the store's data protection officer.
@@ -398,7 +401,12 @@ TENANT_FIELDS: tuple[str, ...] = tuple(
         for fields, _entry in table
         for field in fields
     )
-) + ("ai_provider", IsAgentCommerceEnabled.feature_flag)
+) + (
+    "ai_provider",
+    IsAgentCommerceEnabled.feature_flag,
+    IsBlogEnabled.feature_flag,
+    IsLoyaltyEnabled.feature_flag,
+)
 
 #: The store settings the generated blocks read.
 SETTING_KEYS: tuple[str, ...] = (
@@ -415,9 +423,10 @@ SETTING_KEYS: tuple[str, ...] = (
     "OLD_GUEST_CART_CLEANUP_DAYS",
     EMAIL_LOG_SETTING,
     FORM_ANSWERS_SETTING,
+    "LOYALTY_STREAK_POINTS",
     *(
         gate.setting_key
-        for feature in ("cart", "customer_accounts", "web_push")
+        for feature in ("cart", "customer_accounts", "loyalty", "web_push")
         for gate in features.STORE_FEATURES[feature].settings
     ),
 )
@@ -585,6 +594,12 @@ def _form_answers(tenant: object) -> str:
     )
 
 
+def _reading_streak(tenant: object) -> str:
+    if reading.current_terms() is None:
+        return ""
+    return render_to_string("legal/reading_streak.html")
+
+
 #: The marker id → what replaces it.
 GENERATED_BLOCKS: Mapping[str, Callable[[object], str]] = {
     "store-identity": _store_identity,
@@ -594,6 +609,7 @@ GENERATED_BLOCKS: Mapping[str, Callable[[object], str]] = {
     "checkout-reminders": _checkout_reminders,
     "email-log": _email_log,
     "form-answers": _form_answers,
+    "reading-streak": _reading_streak,
 }
 
 

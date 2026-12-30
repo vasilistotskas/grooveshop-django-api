@@ -3,6 +3,64 @@
 
 
 
+## v3.390.0 (2026-12-30)
+
+### Features
+
+* feat(loyalty): a daily reading streak with a bonus and a comment badge (#1533)
+
+A daily reading streak, the Django half (the storefront's part follows once this is live).
+
+- Three store settings and a badge name, off by default (`LOYALTY_STREAK_POINTS` 0). It needs a blog, customer accounts and a live loyalty programme; while off the route answers as the other gated loyalty routes and nothing is recorded.
+- `POST /loyalty/streak/read`: the first call of the store's local day moves the run, the rest change nothing. One row per customer, never which article. One missed day inside a run is forgiven once per run (`loyalty.streak`, a pure function with its table of cases).
+- The bonus is paid once per completed run, by the ledger's own identity, adds no XP and does not expire. It needs a verified email address.
+- The streak is in the customer's loyalty summary, not in the one AI agents read.
+- The badge on a customer's comments shows only when the store, the setting and the customer all allow it.
+- Data export, erasure and the staging anonymiser know the new row.
+- The privacy policy's block has its renderer here; the marker that shows it goes into the texts one release later, since pods of the previous release would serve another version of the document.
+
+Only added fields and routes.
+
+Part of #1091
+
+What's new: none
+
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai -->
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+* **New Features**
+  * Added daily reading streaks with configurable completion rewards, grace days, and progress summaries.
+  * Added an optional reader badge for blog comments, with controls for badge visibility.
+  * Added API support for recording reading days, managing badge preferences, and viewing streak details.
+
+* **Privacy & Documentation**
+  * Documented reading reward data handling, account deletion behavior, and badge consent.
+  * Added reading streak details to personal data exports.
+<!-- end of auto-generated comment: release notes by coderabbit.ai --> ([`5c77292`](https://github.com/vasilistotskas/grooveshop-django-api/commit/5c7729206fb3377e93d3c596a1896af010fb8154))
+
+### Testing
+
+* test(typing): the attribute rules are on for the unit tests (#1476)
+
+The attribute rules of the type checker (`missing-attribute` and `missing-union-attribute`) are on for `tests/unit`, `tests_mt`, the conftests and `tests/utils`. `tests/integration` keeps its exemption for now (544 findings with the rules on there today), as do a few single files of `tests/` that have no finding: it is the second half of the issue.
+
+- **The stubs say what the packages do.** `simple_history` (a model's `history`) and `parler` (a translated model's descriptors) ship no types and get a partial stub in `typings/`. `tests/unit/test_typing_stubs.py` compares every function of the two with the installed module: the same parameters, kinds and defaults. The copies of django-stubs and celery-stubs gain only the statements that test names (among them `HttpRequest.tenant`, `Celery.amqp`).
+- **No `cast` is left in the tests**; 13 reads by `getattr` with a fixed name are, and the second half types them at their source. What a test sets is a type now: `Cart._b2b_pricing` is declared on the model, a serializer's `Meta` is a `Protocol`, and small helpers of `tests/utils` (`model_fields`, `mocks`, `xml_elements`) replace the copies the test files had.
+- **Suppressions.** Five `type: ignore[override]` are in the copy of `django-stubs/http/request.pyi`, on `QueryDict.fromkeys`, `pop`, `popitem`, `copy` and `dict`: they are django-stubs' own lines, copied as they are. The `ty: ignore[incompatible-method-override]` of the three translation models stay as on main, with the true reason: parler's `save_base` takes `using` where Django's takes `force_insert`. The parler stub needs the same one.
+- **In `src/`** there are annotations only (translated fields, reverse relations, `Cart._b2b_pricing`), nullable where the column is. Nothing changes at run time.
+- **No test asserts less than before.** One asserts more: `test_get_tags_for_with_different_model_types` could not fail.
+
+## Checks
+
+`ruff`, `ty` over everything, `lint-imports`; `tests/unit` whole; the integration files that use the changed helpers; the four touched files of `tests_mt`.
+
+Refs #1262
+
+What's new: none ([`23e3f00`](https://github.com/vasilistotskas/grooveshop-django-api/commit/23e3f00bd23497a3109814a0f67ff73dc171abfc))
+
 ## v3.389.1 (2026-12-30)
 
 ### Bug fixes

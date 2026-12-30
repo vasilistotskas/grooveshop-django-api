@@ -27,6 +27,9 @@ from loyalty.setting_validators import (
         ("LOYALTY_REFERRAL_REFERRER_POINTS", -1, 0),
         ("LOYALTY_REFERRAL_FRIEND_POINTS", -1, 50),
         ("LOYALTY_REFERRAL_MAX_FRIENDS", -1, 5),
+        ("LOYALTY_STREAK_POINTS", -1, 0),
+        ("LOYALTY_STREAK_DAYS", 0, 7),
+        ("LOYALTY_STREAK_GRACE_DAYS", -1, 1),
     ],
 )
 def test_a_store_saves_only_a_usable_value(name, refused, accepted):

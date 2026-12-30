@@ -365,6 +365,30 @@ The same sweep clears the billing fields of an erased order that does not
 need them: an INVOICE order that was owed an invoice at erasure and was
 canceled since.
 
+## Daily reading
+
+The export's `loyalty.reading_streak` holds the last local reading date,
+current and longest counts, grace used, completion and the customer's choice
+to show a comment badge. It is null without a record. The date is null when
+the customer chose the badge before reading. No article identifier is sent
+or stored for the streak. Erasure deletes the row and its bonuses with the
+account. A mailbox handover clears the reading record and badge choice.
+The demo reset does the same for the shared accounts. On staging the
+anonymiser deletes reading records, including badge preferences.
+
+The `reading-streak` generated block renders only while the store rewards
+reading. It explains that awarding points fulfils the loyalty contract
+(Article 6(1)(b) GDPR). Public display of the badge relies on consent
+(Article 6(1)(a) GDPR), withdrawn by switching the badge off.
+
+As required by `src/page_config/legal_documents.py`, ship its
+renderer first. Once that release serves, add the marker to the platform
+privacy policy in the next legal text revision, migrate unedited policies,
+and add the privacy policy sentences to the `LOYALTY_STREAK_POINTS` setting
+help in that same release. Stores with edited policies must add the block
+when reviewing the update. Leave the reward off until the disclosure and
+loyalty terms are published.
+
 ## Friend referrals
 
 Two people share a `loyalty.Referral` row. Erasing one empties their column

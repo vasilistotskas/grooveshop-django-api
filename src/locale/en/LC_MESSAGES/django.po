@@ -3868,6 +3868,9 @@ msgstr "Brand assets shown on the storefront's checkout shipping picker and the 
 msgid "Brand guide"
 msgstr "Brand guide"
 
+msgid "Brand guide in the chat assistant"
+msgstr "Brand guide in the chat assistant"
+
 msgid "Brand guide payload must be an object."
 msgstr "Brand guide payload must be an object."
 
@@ -20724,6 +20727,9 @@ msgstr "The changes scheduled for %(scheduled_for)s did not go live. Nothing was
 
 msgid "The channel the order's cart was started from, named like the order source. Empty when the cart had none recorded."
 msgstr "The channel the order's cart was started from, named like the order source. Empty when the cart had none recorded."
+
+msgid "The chat assistant follows your brand guide: Form of address, Never translate, and for each language your store serves, About the store, Tone of voice and Copy examples. What to avoid is not sent to it, so it may still use those words; shoppers may see the rest in answers. Needs a saved brand guide and the chat assistant on, and uses a little more of your store's AI budget in every answer."
+msgstr "The chat assistant follows your brand guide: Form of address, Never translate, and for each language your store serves, About the store, Tone of voice and Copy examples. What to avoid is not sent to it, so it may still use those words; shoppers may see the rest in answers. Needs a saved brand guide and the chat assistant on, and uses a little more of your store's AI budget in every answer."
 
 msgid "The cheapest delivery checkout would charge a cart holding this product alone, after its free-shipping threshold and free-shipping promotions."
 msgstr "The cheapest delivery checkout would charge a cart holding this product alone, after its free-shipping threshold and free-shipping promotions."

@@ -3,6 +3,7 @@ from unittest.mock import patch
 
 import pytest
 from django.db import DEFAULT_DB_ALIAS, IntegrityError, connections, transaction
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 from extra_settings.models import Setting
@@ -12,6 +13,7 @@ from blog.factories.comment import BlogCommentFactory
 from blog.factories.post import BlogPostFactory
 from blog.models.comment import BlogComment
 from blog.serializers.comment import BlogCommentSerializer
+from core.cache import invalidation
 from loyalty import reading
 from loyalty.enum import TransactionType
 from loyalty.models import PointsTransaction, ReadingStreak
@@ -23,6 +25,7 @@ from tests.utils.store_settings import (
     set_store_setting_int,
     switch_store_settings,
 )
+from user.models.account import UserAccount
 from user.services.gdpr import anonymise_and_delete_user, compile_user_data
 
 pytestmark = pytest.mark.django_db
@@ -291,3 +294,132 @@ def test_expired_run_and_withdrawn_consent_hide_the_badge(
         assert shown() is None
     _badge(client_for_reader, False)
     assert shown() is None
+
+
+def test_badge_requires_verified_email(rewards, customer, client_for_reader):
+    customer.emailaddress_set.update(verified=False)
+    result = _badge(client_for_reader, True)
+    assert result.status_code == 403
+    assert result.json() == _read(client_for_reader).json()
+    assert not ReadingStreak.objects.filter(user=customer).exists()
+
+
+def test_badge_shares_the_read_limit(rewards, client_for_reader, monkeypatch):
+    monkeypatch.setattr(
+        "loyalty.throttles.ReadingThrottle.rate", "1/minute", raising=False
+    )
+    assert _read(client_for_reader).status_code == 200
+    assert _badge(client_for_reader, True).status_code == 429
+
+
+@pytest.mark.django_db(transaction=True)
+def test_badge_waits_for_the_account_lock(rewards, customer):
+    terms = reading.current_terms()
+    assert terms is not None
+    ReadingStreak.objects.create(user=customer)
+    failures = []
+    with transaction.atomic():
+        UserAccount.objects.select_for_update().get(pk=customer.pk)
+        other = in_thread(
+            lambda: reading.set_badge(customer, True, terms), failures
+        )
+        blocked = other.blocked_within(10)
+    other.finish(30)
+    assert failures == []
+    assert blocked
+    assert ReadingStreak.objects.get(user=customer).show_badge is True
+
+
+@pytest.mark.django_db(transaction=True)
+def test_badge_change_purges_blog(rewards, client_for_reader, settings):
+    settings.DISABLE_CACHE = False
+    with (
+        patch("core.tasks.invalidate_cache_surfaces_task.apply_async"),
+        patch("core.cache.service.CacheService.purge") as purge,
+    ):
+        purge.return_value.failed_surfaces = []
+        assert _badge(client_for_reader, True).status_code == 200
+        assert invalidation.run_queued_purge() == ["blog"]
+        purge.assert_called_once_with(["blog"])
+
+
+def test_post_comment_queries_do_not_grow_with_readers(rewards, customer):
+    post = BlogPostFactory(is_published=True, num_comments=0)
+    url = reverse("blog-post-comments", kwargs={"pk": post.pk})
+    client = APIClient()
+
+    def add_reader(author):
+        BlogCommentFactory(post=post, user=author, approved=True)
+        ReadingStreak.objects.create(
+            user=author, last_read=timezone.localdate(), days=1, show_badge=True
+        )
+
+    def query_count(count):
+        with CaptureQueriesContext(connections[DEFAULT_DB_ALIAS]) as queries:
+            rows = client.get(url, headers={"X-Language": "en"}).json()[
+                "results"
+            ]
+        assert [row["readingBadge"] for row in rows] == ["Daily reader"] * count
+        return len(queries)
+
+    add_reader(customer)
+    query_count(1)
+    one = query_count(1)
+    add_reader(shopper("another@example.com"))
+    add_reader(shopper("third@example.com"))
+    assert query_count(3) == one
+
+
+def test_deleted_comment_author_has_no_badge(rewards, customer):
+    post = BlogPostFactory(is_published=True, num_comments=0)
+    author = shopper("gone@example.com")
+    comment = BlogCommentFactory(post=post, user=author, approved=True)
+    author.delete()
+    rows = APIClient().get(reverse("blog-comment-list")).json()["results"]
+    row = next(row for row in rows if row["id"] == comment.pk)
+    assert (row["user"], row["readingBadge"]) == (None, None)
+
+
+def test_blank_badge_name_hides_it(rewards, customer, client_for_reader):
+    post = BlogPostFactory(is_published=True, num_comments=0)
+    comment = BlogCommentFactory(post=post, user=customer, approved=True)
+    assert _read(client_for_reader).status_code == 200
+    assert _badge(client_for_reader, True).json()["showBadge"] is True
+    Setting.objects.update_or_create(
+        name="LOYALTY_STREAK_BADGE_EN",
+        defaults={"value_type": Setting.TYPE_STRING, "value_string": "   "},
+    )
+    rows = (
+        APIClient()
+        .get(reverse("blog-comment-list"), headers={"X-Language": "en"})
+        .json()["results"]
+    )
+    assert (
+        next(row for row in rows if row["id"] == comment.pk)["readingBadge"]
+        is None
+    )
+
+
+def test_completed_run_keeps_badge_while_still_reading(rewards, customer):
+    post = BlogPostFactory(is_published=True, num_comments=0)
+    comment = BlogCommentFactory(post=post, user=customer, approved=True)
+    row = ReadingStreak.objects.create(
+        user=customer,
+        last_read=timezone.localdate(),
+        days=2,
+        completed=True,
+        show_badge=True,
+    )
+    today = timezone.localdate()
+    for gap, used, visible in [
+        (1, 1, True),
+        (2, 0, True),
+        (2, 1, False),
+        (3, 0, False),
+    ]:
+        row.last_read = today - timedelta(days=gap)
+        row.grace_used = used
+        row.save()
+        comment.refresh_from_db()
+        badge = BlogCommentSerializer().get_reading_badge(comment)
+        assert badge == ("Διαβάζω καθημερινά" if visible else None)

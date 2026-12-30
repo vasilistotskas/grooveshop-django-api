@@ -46,6 +46,7 @@ from django.utils import timezone
 from knox.models import get_token_model
 from rest_framework import status
 
+from loyalty.models import ReadingStreak
 from order import guest_claim
 from order.factories.order import OrderFactory
 from order.models.order import Order
@@ -243,6 +244,15 @@ def _owner_of(order: Order) -> int | None:
 
 
 class TestAnAccountWithNoVerifiedAddress:
+    def test_handover_clears_the_reading_record_and_badge_choice(self):
+        account, _ = _unproven_account()
+        ReadingStreak.objects.create(user=account, show_badge=True)
+
+        confirmed = _sign_in_by_code(MAILBOX)
+
+        assert confirmed.status_code == status.HTTP_200_OK
+        assert not ReadingStreak.objects.filter(user=account).exists()
+
     def test_a_sign_in_code_hands_it_to_the_mailbox(self):
         account, earlier_tokens = _unproven_account()
         order = OrderFactory(user=None, email=MAILBOX, num_order_items=0)

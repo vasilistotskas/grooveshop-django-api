@@ -331,7 +331,10 @@ rewards, the bonus earns no XP and never expires. The customer's loyalty
 summary includes `streak`, null while off. The agent's summary stays unchanged.
 
 `PUT /api/v1/loyalty/streak/badge` sets `showBadge` for the caller alone.
-It defaults to false. An active run and that choice let a comment show
+Both routes require a verified email and share a per-account request limit.
+The badge defaults to off. With consent, comments show the badge if the last
+read was today, yesterday, or the day before with an unused grace day.
+This holds even when that read completed a run. Comments return
 `readingBadge` in the request language (`LOYALTY_STREAK_BADGE_EL` or
 `LOYALTY_STREAK_BADGE_EN`). A blank name hides the badge. A preference change
 purges the blog. Consumers must also refresh at local day boundaries because

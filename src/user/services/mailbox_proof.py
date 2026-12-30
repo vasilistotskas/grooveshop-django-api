@@ -15,10 +15,11 @@ account it lands on:
   password, provider links, authenticators (TOTP, passkeys, recovery codes),
   the other signed-in sessions, API tokens and agent (OAuth) tokens. What
   the proving session used or set itself stays: the provider link it signed
-  in with, the password a reset link set. The referral recorded at the
-  signup (``loyalty.referrals``) goes, for the one whose code the proving
-  request carries: the owner did not make that signup. A password it signed in with goes
-  too, since a password can be known by more than one person; the owner
+  in with, the password a reset link set. The reading record and badge
+  choice go. The referral from signup (``loyalty.referrals``) gives way
+  to the code the proving request carries, if any. The owner did not make
+  that signup. A password it signed in with goes too, since a password
+  can be known by more than one person. The owner
   sets a new one, and the sign-in in progress goes on all the same. Then
   the guest data follows. Apart from this handover, a first sign-in by a
   code sent to an unverified address also removes the password and every
@@ -69,7 +70,7 @@ from django.http import HttpRequest
 
 from core.utils.email import is_same_mailbox
 from loyalty import referrals
-from loyalty.models.referral import Referral
+from loyalty.models import ReadingStreak, Referral
 from order import guest_claim
 from tenant import celery as tenant_celery
 from tenant.auth_backends import PLATFORM_IDENTITY_ATTR
@@ -262,6 +263,7 @@ def on_address_verified(
             "Auth: an address proof took over an unproven account",
             extra={"user_id": user.pk, **ended},
         )
+        ReadingStreak.objects.filter(user=user).delete()
         # Whoever signed up with the owner's address chose who "invited"
         # them. The owner's own code, if this request carries one, is the
         # one that counts: a friend may sign up in one browser and open the

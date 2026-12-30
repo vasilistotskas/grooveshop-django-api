@@ -44,6 +44,16 @@ def current_terms() -> Terms | None:
     )
 
 
+def still_reading(row: ReadingStreak, today: date, terms: Terms) -> bool:
+    """The last read was today or yesterday, or the day before with an
+    unused grace day. Completing a run resets progress, not the badge.
+    """
+    if row.last_read is None:
+        return False
+    gap = (today - row.last_read).days
+    return gap in (0, 1) or (gap == 2 and row.grace_used < terms.grace)
+
+
 def current_run(row: ReadingStreak, today: date, terms: Terms) -> Run:
     return current(
         row.last_read,
@@ -82,14 +92,22 @@ def summary(user: UserAccount) -> dict | None:
     return progress(row, timezone.localdate(), terms)
 
 
-@transaction.atomic
-def record_read(user: UserAccount, terms: Terms) -> dict | None:
-    """Return no progress for an unverified or erased account."""
+def _verified_reader(user: UserAccount) -> UserAccount | None:
+    """Lock the account before checking proof and changing its streak."""
     account = UserAccount.objects.select_for_update().filter(pk=user.pk).first()
     if (
         account is None
         or not EmailAddress.objects.filter(user=account, verified=True).exists()
     ):
+        return None
+    return account
+
+
+@transaction.atomic
+def record_read(user: UserAccount, terms: Terms) -> dict | None:
+    """Return no progress for an unverified or erased account."""
+    account = _verified_reader(user)
+    if account is None:
         return None
     today = timezone.localdate()
     row = _row(account)
@@ -123,7 +141,7 @@ def record_read(user: UserAccount, terms: Terms) -> dict | None:
 
 @transaction.atomic
 def set_badge(user: UserAccount, show: bool, terms: Terms) -> dict | None:
-    account = UserAccount.objects.select_for_update().filter(pk=user.pk).first()
+    account = _verified_reader(user)
     if account is None:
         return None
     row = _row(account)

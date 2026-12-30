@@ -12,7 +12,7 @@ class Run:
 
 
 def current(last: date | None, today: date, run: Run, *, grace: int) -> Run:
-    """What remains before today's read, also used by comments and summaries."""
+    """What remains before today's read, also used by summaries."""
     if last is None:
         return Run()
     if today <= last:

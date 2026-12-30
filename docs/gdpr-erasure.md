@@ -366,8 +366,9 @@ current and longest counts, grace used, completion and the customer's choice
 to show a comment badge. It is null without a record. The date is null when
 the customer chose the badge before reading. No article identifier is sent
 or stored for the streak. Erasure deletes the row and its bonuses with the
-account. On staging the anonymiser deletes reading records, including badge
-preferences.
+account. A mailbox handover clears the reading record and badge choice.
+The demo reset does the same for the shared accounts. On staging the
+anonymiser deletes reading records, including badge preferences.
 
 The `reading-streak` generated block renders only while the store rewards
 reading. It explains that awarding points fulfils the loyalty contract

@@ -97,7 +97,7 @@ class BlogCommentSerializer(
             row = obj.user.reading_streak
         except ReadingStreak.DoesNotExist:
             return None
-        if row.show_badge and reading.current_run(row, today, terms).days:
+        if row.show_badge and reading.still_reading(row, today, terms):
             return name
         return None
 

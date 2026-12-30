@@ -208,7 +208,7 @@ class LoyaltyViewSet(BaseModelViewSet):
 
     def get_throttles(self):
         throttles = super().get_throttles()
-        if self.action == "read":
+        if self.action in {"read", "badge"}:
             throttles.append(ReadingThrottle())
         return throttles
 
@@ -220,15 +220,19 @@ class LoyaltyViewSet(BaseModelViewSet):
             )
         return terms
 
-    @action(detail=False, methods=["POST"])
-    def read(self, request):
-        result = reading.record_read(request.user, self._reading_terms())
+    @staticmethod
+    def _reading_response(result: dict | None) -> Response:
         if result is None:
             raise PermissionDenied(
                 _("Verify your email address to earn reading rewards."),
                 code="unverified_email",
             )
         return Response(ReadingStreakSerializer(result).data)
+
+    @action(detail=False, methods=["POST"])
+    def read(self, request):
+        result = reading.record_read(request.user, self._reading_terms())
+        return self._reading_response(result)
 
     @action(detail=False, methods=["PUT"])
     def badge(self, request):
@@ -238,9 +242,7 @@ class LoyaltyViewSet(BaseModelViewSet):
         result = reading.set_badge(
             request.user, serializer.validated_data["show_badge"], terms
         )
-        if result is None:
-            raise NotFound()
-        return Response(ReadingStreakSerializer(result).data)
+        return self._reading_response(result)
 
     @action(detail=False, methods=["GET"])
     def summary(self, request):

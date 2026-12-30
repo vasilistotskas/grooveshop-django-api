@@ -769,9 +769,9 @@ class BrandGuide(TimeStampMixinModel):
     Read by the editor assistant, ``/mcp/admin`` tools and (when
     ``CHAT_BRAND_GUIDE_ENABLED`` is on) the shoppers' chat assistant so
     generated copy and chat replies match the store's tone, form of address
-    and protected terminology. One row holds every language in ``languages`` so a single history entry
-    versions the whole guide and a restore is atomic. Written only through
-    ``builder.brand_guide``.
+    and protected terminology. One row holds every language in
+    ``languages`` so a single history entry versions the whole guide and a
+    restore is atomic. Written only through ``builder.brand_guide``.
     """
 
     form_of_address = models.CharField(

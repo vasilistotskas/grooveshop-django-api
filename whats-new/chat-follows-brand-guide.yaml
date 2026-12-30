@@ -4,11 +4,10 @@ audience: admin
 feature: chat_widget
 guide: /admin/settings/store-settings
 requires:
-  # Placeholder number; the lead fills in the gateway pull request number.
-  - grooveshop-agent-gateway#999999
+  - grooveshop-agent-gateway#340
 el:
   title: Ο οδηγός επωνυμίας και στον βοηθό συνομιλίας
-  body: Ενεργοποιήστε το «Οδηγός επωνυμίας στον βοηθό συνομιλίας» στις Ρυθμίσεις ώστε ο βοηθός να ακολουθεί τη φωνή του καταστήματος (Προσφώνηση, Ύφος γραφής, Σχετικά με το κατάστημα κ.ά.). Το «Τι να αποφεύγεται» δεν του στέλνεται, οπότε μπορεί να χρησιμοποιεί ακόμη αυτές τις λέξεις.
+  body: Ενεργοποιήστε τη ρύθμιση «Οδηγός επωνυμίας στον βοηθό συνομιλίας» στις «Ρυθμίσεις καταστήματος» και ο βοηθός γράφει με τη φωνή του καταστήματός σας. Το «Τι να αποφεύγεται» δεν του στέλνεται, οπότε μπορεί να χρησιμοποιεί ακόμη αυτές τις λέξεις.
 en:
   title: Chat assistant can follow your brand guide
   body: Turn on "Brand guide in the chat assistant" under Store Settings so the chat assistant follows your Form of address, Never translate, About the store, Tone of voice and Copy examples. What to avoid is not sent to it, so it may still use those words.

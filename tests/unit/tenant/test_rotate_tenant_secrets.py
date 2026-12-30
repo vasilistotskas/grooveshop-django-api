@@ -183,6 +183,21 @@ class TestAuthenticators:
         assert (raw_rows(older), raw_rows(lost)) == stored
         assert _raw(tenant, "stripe_secret_key_encrypted") == tenant_token
 
+    @pytest.mark.parametrize("stored", ["", None, 5])
+    def test_what_is_no_token_stops_it_too(self, rotated_setup, stored):
+        person, *_ = self._person()
+        app = row_of(person, APP)
+        app.data = {"secret": stored}
+        app.save()
+
+        with pytest.raises(CommandError) as refused:
+            _run()
+
+        assert str(refused.value).startswith(
+            f"Schema public, authenticator {app.pk}: "
+        )
+        assert row_of(person, APP).data == {"secret": stored}
+
     def test_a_row_removed_since_it_was_listed_is_passed_over(self):
         person, *_ = self._person()
         pk = row_of(person, APP).pk

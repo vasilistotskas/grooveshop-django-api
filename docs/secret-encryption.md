@@ -147,8 +147,8 @@ row, which holds a public key.
   those browsers ask for a code again.
 - **A rollback goes to v3.389.1 at the furthest.** What an older release stores
   for an authenticator, this one does not read. After a rollback past it,
-  deploy v3.389.1 and run its `rotate_tenant_secrets` before any newer
-  release.
+  deploy v3.389.1 and, once its rollout has finished, run its
+  `rotate_tenant_secrets` before any newer release.
 
 ### When no key opens one
 

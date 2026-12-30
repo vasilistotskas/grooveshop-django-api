@@ -34,9 +34,9 @@ _SECRET_LIST = "migrated_codes"
 
 
 class AuthenticatorUnreadable(DecryptionError):
-    """No configured key opens what is stored for an authenticator's secret, so
-    no code can be checked against it. Whoever asks is refused: a check that cannot run
-    never lets anyone through."""
+    """No configured key opens what is stored for an authenticator's secret,
+    so no code can be checked against it. Whoever asks is refused: a check that
+    cannot run never lets anyone through."""
 
 
 class Rotation(Enum):
@@ -49,8 +49,22 @@ class Rotation(Enum):
     ROTATED = auto()
 
 
+def token(stored: object) -> str:
+    """*stored* as the token it has to be. An authenticator always has a
+    secret, where an empty field of a store is an unset one
+    (``encrypted_fields.decrypt_value``)."""
+    if not isinstance(stored, str) or not stored:
+        raise DecryptionError("An authenticator's secret is not a token.")
+    return stored
+
+
+def rotated(stored: object) -> str:
+    """The secret *stored*, encrypted with the primary key."""
+    return rotate_value(token(stored))
+
+
 def with_secrets(
-    data: dict[str, Any], change: Callable[[str], str]
+    data: dict[str, Any], change: Callable[[Any], str]
 ) -> dict[str, Any]:
     """*data* with *change* applied to each of its secrets."""
     fresh = dict(data)
@@ -67,7 +81,7 @@ def rows_with_secrets() -> QuerySet[Authenticator]:
     return Authenticator.objects.filter(type__in=_TYPES)
 
 
-def rows_holding(stored: str) -> QuerySet[Authenticator]:
+def rows_holding(stored: object) -> QuerySet[Authenticator]:
     """The rows of the bound schema in which *stored* is the value of a
     secret: one, for a token, since no two are equal."""
     return rows_with_secrets().filter(
@@ -84,7 +98,7 @@ def rotate(pk: int) -> Rotation:
         row = rows_with_secrets().select_for_update().filter(pk=pk).first()
         if row is None:
             return Rotation.GONE
-        fresh = with_secrets(row.data, rotate_value)
+        fresh = with_secrets(row.data, rotated)
         if fresh == row.data:
             return Rotation.UNCHANGED
         row.data = fresh

@@ -27,6 +27,7 @@ from django_tenants import utils as tenant_utils
 from core.authenticator_secrets import (
     Rotation,
     rotate,
+    rotated,
     rows_with_secrets,
     with_secrets,
 )
@@ -105,7 +106,7 @@ class Command(BaseCommand):
         with tenant_utils.schema_context(schema):
             for pk, data in rows_with_secrets().values_list("pk", "data"):
                 try:
-                    with_secrets(data, rotate_value)
+                    with_secrets(data, rotated)
                 except DecryptionError as exc:
                     raise self._unreadable(schema, pk, exc) from exc
 

@@ -112,11 +112,10 @@ def test_what_is_stored_signs_in(person, kind):
     assert SESSION_KEY in client.session
 
 
-def test_an_empty_secret_accepts_no_code(person):
-    """An empty value is no secret; the codes that can be worked out from it
-    are nobody's."""
+@pytest.mark.parametrize("stored", ["", None, 5, ["a"]])
+def test_what_is_no_token_accepts_no_code(person, stored):
     app = row_of(person.user, APP)
-    app.data = {"secret": ""}
+    app.data = {"secret": stored}
     app.save()
 
     client, answer = _sign_in(person, totp_code(""))

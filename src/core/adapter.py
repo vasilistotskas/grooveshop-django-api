@@ -102,17 +102,12 @@ class MFAAdapter(DefaultMFAAdapter):
         ``AuthenticatorUnreadable`` then refuses whatever asked
         (``core.middleware.strict_cache``, ``admin.staff_mfa``)."""
         try:
-            secret = decrypt_value(encrypted_text)
+            return decrypt_value(authenticator_secrets.token(encrypted_text))
         except DecryptionError as exc:
             raise self._unreadable(encrypted_text, str(exc)) from None
-        # An empty field is an unset one to ``decrypt_value``; an
-        # authenticator always has a secret.
-        if not secret:
-            raise self._unreadable(encrypted_text, "The secret is empty.")
-        return secret
 
     @staticmethod
-    def _unreadable(stored: str, reason: str) -> AuthenticatorUnreadable:
+    def _unreadable(stored: object, reason: str) -> AuthenticatorUnreadable:
         row = authenticator_secrets.rows_holding(stored).first()
         logger.error(
             "Authenticator %s of schema %s cannot be decrypted with any "

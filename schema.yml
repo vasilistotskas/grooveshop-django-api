@@ -57580,11 +57580,13 @@ components:
           writeOnly: true
           minLength: 1
           maxLength: 87
+          pattern: ^[A-Za-z0-9_-]+$
         auth:
           type: string
           writeOnly: true
           minLength: 1
           maxLength: 22
+          pattern: ^[A-Za-z0-9_-]+$
       required:
       - auth
       - p256dh

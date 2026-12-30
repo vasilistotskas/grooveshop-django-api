@@ -1,8 +1,16 @@
-import secrets
+"""A browser with real subscription keys, and the push service it names."""
 
+import secrets
+from contextlib import contextmanager
+from unittest.mock import patch
+
+import http_ece
+import requests
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+from py_vapid import Vapid02
 from py_vapid.utils import b64urlencode
+from requests.adapters import HTTPAdapter
 
 from notification.devices import subscribe
 from notification.models.push import PushSubscription
@@ -32,3 +40,37 @@ class Browser:
             family="Firefox",
         )
         return PushSubscription.objects.get(account=user, endpoint=endpoint)
+
+    def decrypt(self, request) -> bytes:
+        """What the worker reads of a request made to this browser."""
+        assert Vapid02.verify(request.headers["Authorization"])
+        assert request.headers["Content-Encoding"] == "aes128gcm"
+        assert request.headers["Content-Type"] == "application/octet-stream"
+        assert len(request.body) <= 4096
+        return http_ece.decrypt(
+            request.body, private_key=self.key, auth_secret=self.auth
+        )
+
+
+@contextmanager
+def push_service(answer):
+    """The push services, behind ``requests``' transport.
+
+    ``answer`` gets each request as it would go on the wire, and returns the
+    status and headers of the response (or raises what the transport would).
+    Yields the ``(request, send keyword arguments)`` pairs it got.
+    """
+    sent = []
+
+    def send(adapter, request, **kwargs):
+        sent.append((request, kwargs))
+        status, headers = answer(request)
+        response = requests.Response()
+        response.status_code = status
+        response.headers.update(headers)
+        response.url = request.url
+        response.request = request
+        return response
+
+    with patch.object(HTTPAdapter, "send", autospec=True, side_effect=send):
+        yield sent

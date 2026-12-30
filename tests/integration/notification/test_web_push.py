@@ -1,22 +1,20 @@
 import json
 from unittest.mock import patch
 
-import http_ece
 import pytest
 import requests
 from celery.exceptions import Retry
 from django.db import connection, transaction
 from django.test.utils import CaptureQueriesContext
 from django_tenants.utils import tenant_context
-from py_vapid import Vapid02
 
 from notification.enum import WEB_PUSH_TYPES
 from notification.enum import NotificationTypeEnum as Event
-from notification.models import PushSubscription
+from notification.models import Notification, PushSubscription
 from notification.services import create_user_notification
 from notification.tasks import send_notification_task, send_web_push
 from tenant.models import TenantDomain
-from tests.utils.push import ENDPOINT, Browser
+from tests.utils.push import ENDPOINT, Browser, push_service
 from tests.utils.staff import store_tenant
 from tests.utils.store_settings import switch_store_settings
 from user.factories.account import UserAccountFactory
@@ -89,20 +87,13 @@ def delivery(store):
     return browser, device, row
 
 
-def decrypt(browser, kwargs):
-    assert kwargs["allow_redirects"] is False
-    headers = kwargs["headers"]
-    assert Vapid02.verify(headers["Authorization"])
-    assert headers["Content-Encoding"] == "aes128gcm"
-    assert headers["Content-Type"] == "application/octet-stream"
-    assert len(kwargs["data"]) <= 4096
-    return http_ece.decrypt(
-        kwargs["data"], private_key=browser.key, auth_secret=browser.auth
-    )
+def accepted(request):
+    return 201, {}
 
 
 @pytest.mark.parametrize(
-    "status", [201, 302, 404, 410, 413, 429, 500, "timeout", "connection"]
+    "status",
+    [201, 302, 404, 410, 413, 429, "unreadable_wait", 500, "timeout"],
 )
 def test_service_answer(delivery, status, settings, caplog):
     browser, device, row = delivery
@@ -111,36 +102,24 @@ def test_service_answer(delivery, status, settings, caplog):
     settings.PUSH_URGENCY = "low"
     settings.PUSH_RETRY_AFTER_MAX_SECONDS = 45
 
-    def service(url, **kwargs):
-        assert url == ENDPOINT
-        assert kwargs["timeout"] == (1.5, 4)
-        assert kwargs["headers"]["TTL"] == "300"
-        assert kwargs["headers"]["Urgency"] == "low"
-        assert json.loads(decrypt(browser, kwargs)) == {
-            "web_push": 8030,
-            "notification": {
-                "title": "Your parcel is ready for collection at the locker.",
-                "body": "",
-                "lang": "en",
-                "tag": str(row.notification_id),
-                "navigate": "https://store.example/en/account/orders/42",
-            },
-        }
-        if status == "timeout":
-            raise requests.Timeout(url)
-        if status == "connection":
-            raise requests.ConnectionError(url)
-        response = requests.Response()
-        response.status_code = status
-        if status == 429:
-            response.headers["Retry-After"] = "50"
-        return response
+    def answer(request):
+        match status:
+            case "timeout":
+                raise requests.ConnectTimeout(request.url)
+            case "unreadable_wait":
+                return 429, {"Retry-After": "soon"}
+            case 429:
+                return 429, {"Retry-After": "50"}
+            case 302:
+                return 302, {"Location": "https://elsewhere.example/a"}
+        return status, {}
 
+    retried = status in (429, "unreadable_wait", 500, "timeout")
     with (
-        patch.object(requests, "post", side_effect=service) as post,
+        push_service(answer) as sent,
         patch.object(send_web_push, "retry", side_effect=Retry()) as again,
     ):
-        if status in (429, 500, "timeout", "connection"):
+        if retried:
             with pytest.raises(Retry):
                 send_web_push.run(str(row.uuid), device.pk)
             again.assert_called_once()
@@ -150,26 +129,76 @@ def test_service_answer(delivery, status, settings, caplog):
         else:
             send_web_push.run(str(row.uuid), device.pk)
             again.assert_not_called()
-        post.assert_called_once()
+
+    [(request, options)] = sent
+    assert (request.method, request.url) == ("POST", ENDPOINT)
+    assert options["timeout"] == (1.5, 4)
+    assert request.headers["TTL"] == "300"
+    assert request.headers["Urgency"] == "low"
+    assert json.loads(browser.decrypt(request)) == {
+        "web_push": 8030,
+        "notification": {
+            "title": "Your parcel is ready for collection at the locker.",
+            "body": "",
+            "lang": "en",
+            "tag": str(row.notification_id),
+            "navigate": "https://store.example/en/account/orders/42",
+        },
+    }
     if status in (404, 410):
         assert not PushSubscription.objects.exists()
     else:
         device.refresh_from_db()
         assert (device.last_delivered is not None) == (status == 201)
-    if status == 413:
+    if status in (302, 413):
         assert [
             r.message
             for r in caplog.records
             if r.name == "notification.web_push"
-        ] == ["Push refused store=webpush host=fcm.googleapis.com status=413"]
+        ] == [
+            f"Push refused store=webpush host=fcm.googleapis.com status={status}"
+        ]
     for secret in [ENDPOINT, device.auth, device.p256dh]:
         assert secret not in caplog.text
 
 
+@pytest.mark.django_db(transaction=True)
+def test_no_transaction_waits_on_the_push_service(delivery):
+    """The database ends a session idle in a transaction before the
+    service's timeouts run out."""
+    _, device, row = delivery
+    open_transaction = []
+
+    def answer(request):
+        open_transaction.append(connection.in_atomic_block)
+        return 201, {}
+
+    with push_service(answer):
+        send_web_push.run(str(row.uuid), device.pk)
+
+    assert open_transaction == [False]
+
+
+@pytest.mark.parametrize("status", [201, 410])
+def test_an_answer_never_touches_a_device_that_changed_hands(delivery, status):
+    _, device, row = delivery
+    other = UserAccountFactory()
+
+    def answer(request):
+        Browser().register(other)
+        return status, {}
+
+    with push_service(answer):
+        send_web_push.run(str(row.uuid), device.pk)
+
+    moved = PushSubscription.objects.get()
+    assert (moved.account, moved.last_delivered) == (other, None)
+
+
 @pytest.mark.parametrize(
-    "change", ["off", "host", "gone", "account", "different_owner"]
+    "change", ["off", "host", "gone", "account", "different_owner", "no_keys"]
 )
-def test_a_queued_notice_is_checked_again(delivery, settings, change):
+def test_a_queued_notice_is_checked_again(delivery, store, settings, change):
     browser, device, row = delivery
     device_id = device.pk
     if change == "off":
@@ -180,11 +209,50 @@ def test_a_queued_notice_is_checked_again(delivery, settings, change):
         device.delete()
     elif change == "account":
         row.user.delete()
+    elif change == "no_keys":
+        # What a staging refresh leaves.
+        type(store).objects.filter(pk=store.pk).update(
+            vapid_private_key="", vapid_public_key=""
+        )
+        store.refresh_from_db()
     else:
         device_id = browser.register(UserAccountFactory()).pk
-    with patch.object(requests, "post") as post:
+    with push_service(accepted) as sent:
         send_web_push.run(str(row.uuid), device_id)
-        post.assert_not_called()
+    assert sent == []
+
+
+def test_a_store_without_a_domain_sends_nothing(delivery, store, caplog):
+    _, device, row = delivery
+    TenantDomain.objects.filter(tenant=store).delete()
+    with push_service(accepted) as sent:
+        send_web_push.run(str(row.uuid), device.pk)
+    assert sent == []
+    assert [
+        r.message for r in caplog.records if r.name == "notification.web_push"
+    ] == ["Push without a domain store=webpush"]
+
+
+def test_the_longest_notice_fits_every_push_service(delivery):
+    browser, device, row = delivery
+    fields = Notification._meta.get_field
+    translated = Notification.translations.field.model._meta.get_field
+    # Four bytes a character in UTF-8.
+    title = "\U0001d11e" * translated("title").max_length
+    notice = row.notification
+    Notification.objects.filter(pk=notice.pk).update(
+        notification_type=Event.ORDER_CREATED,
+        link="/" + "a" * (fields("link").max_length - 1),
+    )
+    notice.translations.filter(language_code="en").update(title=title)
+
+    with push_service(accepted) as sent:
+        send_web_push.run(str(row.uuid), device.pk)
+
+    [(request, _)] = sent
+    assert (
+        json.loads(browser.decrypt(request))["notification"]["title"] == title
+    )
 
 
 def test_greek_title_and_repeat_tag(store):
@@ -193,14 +261,12 @@ def test_greek_title_and_repeat_tag(store):
     device = browser.register(user, "el")
     with patch.object(send_web_push, "apply_async"):
         row = notify(user)
-    response = requests.Response()
-    response.status_code = 201
-    with patch.object(requests, "post", return_value=response) as post:
+    with push_service(accepted) as sent:
         for _ in range(2):
             send_web_push.run(str(row.uuid), device.pk)
-    assert post.call_count == 2
-    for call in post.call_args_list:
-        raw = decrypt(browser, call.kwargs)
+    assert len(sent) == 2
+    for request, _ in sent:
+        raw = browser.decrypt(request)
         assert "Νέα παραγγελία".encode() in raw
         assert json.loads(raw) == {
             "web_push": 8030,
@@ -253,42 +319,56 @@ def test_rollback_cancels_the_push(store):
         publish.assert_called_once()
 
 
+def last_attempt(store, row, device):
+    send_web_push.apply(
+        args=[str(row.uuid), device.pk],
+        headers={"_schema_name": store.schema_name},
+        retries=send_web_push.max_retries,
+        throw=True,
+    )
+
+
 def test_last_connection_failure_has_no_device_address(delivery, store):
     _, device, row = delivery
+
+    def answer(request):
+        raise requests.ReadTimeout(request.url)
+
     with (
-        patch.object(requests, "post", side_effect=requests.Timeout(ENDPOINT)),
+        push_service(answer),
         pytest.raises(
             requests.ConnectionError, match="^Push service unavailable$"
         ),
     ):
-        send_web_push.apply(
-            args=[str(row.uuid), device.pk],
-            headers={"_schema_name": store.schema_name},
-            retries=send_web_push.max_retries,
-            throw=True,
-        )
+        last_attempt(store, row, device)
+
+
+def test_last_attempt_says_the_service_asked_to_wait(delivery, store):
+    _, device, row = delivery
+    with (
+        push_service(lambda request: (429, {"Retry-After": "17"})),
+        pytest.raises(requests.HTTPError, match="^Push service asked to wait$"),
+    ):
+        last_attempt(store, row, device)
 
 
 def test_service_can_ask_for_a_shorter_wait(delivery):
     _, device, row = delivery
-    response = requests.Response()
-    response.status_code = 503
-    response.headers["Retry-After"] = "17"
     with (
-        patch.object(requests, "post", return_value=response),
+        push_service(lambda request: (503, {"Retry-After": "17"})),
         patch.object(send_web_push, "retry", side_effect=Retry()) as again,
         pytest.raises(Retry),
     ):
         send_web_push.run(str(row.uuid), device.pk)
-    again.assert_called_once_with(countdown=17)
+    assert again.call_args.kwargs["countdown"] == 17
 
 
 def test_no_store_no_send(delivery):
     _, device, row = delivery
-    with patch.object(requests, "post") as post:
+    with push_service(accepted) as sent:
         send_web_push.apply(
             args=[str(row.uuid), device.pk],
             headers={"_schema_name": "missing_push_store"},
             throw=True,
         )
-    post.assert_not_called()
+    assert sent == []

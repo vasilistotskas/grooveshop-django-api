@@ -1,6 +1,7 @@
 import logging
 from datetime import timedelta
 
+import requests
 from channels.layers import get_channel_layer
 from django.conf import settings
 from django.db.models import Q
@@ -107,7 +108,11 @@ def send_web_push(self, recipient_uuid: str, device_id: int):
     the browser replaces the first notice instead of stacking a copy."""
     delay = web_push.deliver(recipient_uuid, device_id)
     if delay is not None:
-        raise self.retry(countdown=delay)
+        # ``exc`` is what a last attempt raises.
+        raise self.retry(
+            countdown=delay,
+            exc=requests.HTTPError("Push service asked to wait"),
+        )
 
 
 @celery_app.task(

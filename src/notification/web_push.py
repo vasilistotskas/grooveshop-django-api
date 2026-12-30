@@ -1,4 +1,14 @@
-"""One store, recipient and browser. Only ids cross the broker."""
+"""Send one notification to one of its recipient's devices.
+
+Only ids cross the broker, and everything is read and checked when the task
+runs. No transaction or lock is held while the push service answers: the
+database ends a session that stays idle in one (``settings.database``)
+before the service's timeouts run out. So a notice already on its way when
+its device is signed out still arrives. What the answer then writes names
+the device by id, and another account that subscribes the same endpoint gets
+a new id (``notification.devices.subscribe``): an answer never touches a
+device that has changed hands.
+"""
 
 import json
 import logging
@@ -6,13 +16,14 @@ from http import HTTPStatus
 
 import requests
 from django.conf import settings
-from django.db import transaction
 from django.utils import timezone, translation
 from django.utils.translation import gettext_lazy as _
 from py_vapid import Vapid02
-from pywebpush import WebPusher
 from urllib3.exceptions import InvalidHeader
 from urllib3.util.retry import Retry
+
+# pywebpush imports aiohttp; only the worker that sends needs it.
+lazy from pywebpush import WebPusher
 
 from core import retry
 from core.utils import tenant_urls
@@ -22,7 +33,6 @@ from notification.models import NotificationUser, PushSubscription
 from tenant import features, membership
 
 logger = logging.getLogger(__name__)
-MAX_ENCRYPTED_BYTES = 4096
 
 # The locker message contains the address. These carrier notifications
 # also supply only Greek in the app, even for an English subscription.
@@ -74,9 +84,6 @@ def _post(device, payload, store, host, origin):
             "keys": {"p256dh": device.p256dh, "auth": device.auth},
         }
     ).encode(payload)["body"]
-    if len(encrypted) > MAX_ENCRYPTED_BYTES:
-        logger.error("Push too large store=%s host=%s", store.schema_name, host)
-        return None
     signer = Vapid02.from_pem(store.vapid_private_key.encode())
     headers = signer.sign({"aud": f"https://{host}", "sub": origin})
     headers.update(
@@ -114,10 +121,10 @@ def _retry_delay(value: str) -> float | None:
         return None
 
 
-@transaction.atomic
 def deliver(recipient_uuid: str, device_id: int) -> float | None:
-    """Hold ownership through the POST so a sign-out cannot race a send."""
+    """The seconds the push service asks to wait, else ``None``."""
     store = membership.bound_tenant()
+    # A staging refresh blanks the key pair with the other credentials.
     if (
         not store
         or not store.vapid_private_key
@@ -135,11 +142,9 @@ def deliver(recipient_uuid: str, device_id: int) -> float | None:
         or recipient.notification.notification_type not in WEB_PUSH_TYPES
     ):
         return None
-    device = (
-        PushSubscription.objects.select_for_update()
-        .filter(pk=device_id, account_id=recipient.user_id)
-        .first()
-    )
+    device = PushSubscription.objects.filter(
+        pk=device_id, account_id=recipient.user_id
+    ).first()
     if not device:
         return None
     host = service_host(device.endpoint)
@@ -147,25 +152,26 @@ def deliver(recipient_uuid: str, device_id: int) -> float | None:
         return None
     domain = store.get_primary_domain()
     if not domain:
+        logger.error("Push without a domain store=%s", store.schema_name)
         return None
-    origin = f"https://{domain.domain}"
-    navigate = tenant_urls.get_tenant_frontend_url(
-        recipient.notification.link, language=device.language
+    payload = _payload(
+        recipient.notification,
+        device.language,
+        tenant_urls.get_tenant_frontend_url(
+            recipient.notification.link, language=device.language
+        ),
     )
-    if navigate != origin and not navigate.startswith(origin + "/"):
-        return None
-    payload = _payload(recipient.notification, device.language, navigate)
     if not payload:
         return None
-    response = _post(device, payload, store, host, origin)
+    response = _post(device, payload, store, host, f"https://{domain.domain}")
     if response is None:
         return None
     status = response.status_code
+    row = PushSubscription.objects.filter(pk=device.pk)
     if 200 <= status < 300:
-        device.last_delivered = timezone.now()
-        device.save(update_fields=["last_delivered"])
+        row.update(last_delivered=timezone.now())
     elif status in (HTTPStatus.NOT_FOUND, HTTPStatus.GONE):
-        device.delete()
+        row.delete()
     elif status == HTTPStatus.TOO_MANY_REQUESTS or 500 <= status < 600:
         delay = _retry_delay(response.headers.get("Retry-After", ""))
         if delay is not None:

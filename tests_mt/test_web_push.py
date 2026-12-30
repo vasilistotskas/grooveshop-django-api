@@ -1,14 +1,11 @@
-from unittest.mock import patch
-
 import pytest
-import requests
 from django_tenants.utils import tenant_context
 from py_vapid import Vapid02
 
 from notification import tasks
 from notification.enum import NotificationTypeEnum
 from notification.services import create_user_notification
-from tests.utils.push import Browser
+from tests.utils.push import Browser, push_service
 from tests.utils.store_settings import switch_store_settings
 from user.factories.account import UserAccountFactory
 
@@ -33,15 +30,13 @@ def test_only_the_subscribing_stores_key_signs_the_request(
                 },
             )
             assert row
-        response = requests.Response()
-        response.status_code = 201
-        with patch.object(requests, "post", return_value=response) as post:
+        with push_service(lambda request: (201, {})) as sent:
             tasks.send_web_push.apply(
                 args=[str(row.uuid), device.pk],
                 headers={"_schema_name": store.schema_name},
                 throw=True,
             )
-        post.assert_called_once()
-        signature = post.call_args.kwargs["headers"]["Authorization"]
+        [(request, _)] = sent
+        signature = request.headers["Authorization"]
         assert Vapid02.verify(signature)
         assert signature.split(",k=")[1] == store.vapid_public_key

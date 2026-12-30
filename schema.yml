@@ -59813,6 +59813,10 @@ components:
           allOf:
           - $ref: '#/components/schemas/FeatureState'
           readOnly: true
+        webPush:
+          allOf:
+          - $ref: '#/components/schemas/FeatureState'
+          readOnly: true
         productReviews:
           allOf:
           - $ref: '#/components/schemas/FeatureState'
@@ -59906,6 +59910,7 @@ components:
       - productSuggestions
       - promotions
       - staffAiAccess
+      - webPush
       - wholesale
     StoreFeatures:
       type: object
@@ -59923,6 +59928,9 @@ components:
         blogComments:
           type: boolean
           readOnly: true
+        webPush:
+          type: boolean
+          readOnly: true
         productReviews:
           type: boolean
           readOnly: true
@@ -59998,6 +60006,7 @@ components:
       - productSuggestions
       - promotions
       - staffAiAccess
+      - webPush
       - wholesale
     StoreOffice:
       type: object
@@ -60786,6 +60795,8 @@ components:
         googleAdsPageViewLabel:
           type: string
           readOnly: true
+        vapidPublicKey:
+          type: string
         indexnowKey:
           type: string
         totpIssuer:

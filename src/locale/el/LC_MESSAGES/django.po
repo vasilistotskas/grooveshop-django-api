@@ -5959,6 +5959,9 @@ msgstr "Πελάτες"
 msgid "Customers get no message about prices or stock that go back."
 msgstr "Οι πελάτες δεν λαμβάνουν μήνυμα για τιμές ή απόθεμα που επιστρέφουν."
 
+msgid "Customers who sign in can ask for device notifications about their orders and favourites back in stock. Requires customer accounts."
+msgstr "Οι συνδεδεμένοι πελάτες μπορούν να ζητήσουν ειδοποιήσεις στη συσκευή τους για τις παραγγελίες τους και για αγαπημένα προϊόντα που είναι ξανά διαθέσιμα. Απαιτούνται λογαριασμοί πελατών."
+
 msgid "Customers with an account earn points when an order is completed and spend them on the next. Off, nobody earns or spends and no points expire meanwhile; your plan must include it too."
 msgstr "Οι πελάτες με λογαριασμό κερδίζουν πόντους όταν ολοκληρώνεται μια παραγγελία και τους ξοδεύουν στην επόμενη. Όταν είναι ανενεργό, κανείς δεν κερδίζει ούτε ξοδεύει και δεν λήγουν πόντοι στο μεταξύ· πρέπει να το περιλαμβάνει και το πλάνο σας."
 
@@ -25310,6 +25313,9 @@ msgstr "Διεύθυνση ιστοσελίδας του υπεύθυνου πρ
 
 msgid "Web banking"
 msgstr "Web banking"
+
+msgid "Web push notifications"
+msgstr "Ειδοποιήσεις στη συσκευή"
 
 msgid "Webhook Endpoints"
 msgstr "Endpoints webhook"

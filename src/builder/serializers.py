@@ -266,6 +266,7 @@ class StoreFeatureStatesSerializer(serializers.Serializer):
     customer_accounts = FeatureStateSerializer(read_only=True)
     blog = FeatureStateSerializer(read_only=True)
     blog_comments = FeatureStateSerializer(read_only=True)
+    web_push = FeatureStateSerializer(read_only=True)
     product_reviews = FeatureStateSerializer(read_only=True)
     account_reviews = FeatureStateSerializer(read_only=True)
     favourites = FeatureStateSerializer(read_only=True)

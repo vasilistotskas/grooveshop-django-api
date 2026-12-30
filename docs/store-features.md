@@ -194,6 +194,7 @@ settings.
 
 | Feature | Plan flag | Settings (all on) | Gated in |
 |---|---|---|---|
+| `web_push` | | `CUSTOMER_ACCOUNTS_ENABLED`, `WEB_PUSH_ENABLED` | Device registration, listing and delivery. A customer can still unsubscribe with push off. |
 | `customer_accounts` | | `CUSTOMER_ACCOUNTS_ENABLED` | the identity routes by `src/tenant/middleware.py` (`CustomerAccountsMiddleware`), `src/agent/views.py` (`AgentAPIView`), a sign-in already held by the authenticators ("Customer accounts" below); the account mail (`src/user/emails.py`), and an account's abandoned-checkout reminder (`src/cart/checkout_reminder.py`) |
 | `blog` | `blog_enabled` | | `src/blog/views/` (posts, categories, authors, tags) |
 | `blog_comments` | `blog_enabled` | `CUSTOMER_ACCOUNTS_ENABLED`, `BLOG_COMMENTS_ENABLED` | `src/blog/views/comment.py`, `src/blog/views/post.py` |

@@ -69,6 +69,7 @@ class StoreFeaturesSerializer(serializers.Serializer):
     customer_accounts = serializers.BooleanField(read_only=True)
     blog = serializers.BooleanField(read_only=True)
     blog_comments = serializers.BooleanField(read_only=True)
+    web_push = serializers.BooleanField(read_only=True)
     product_reviews = serializers.BooleanField(read_only=True)
     account_reviews = serializers.BooleanField(read_only=True)
     favourites = serializers.BooleanField(read_only=True)
@@ -415,6 +416,14 @@ class TenantConfigSerializer(serializers.Serializer):
     # ``openai_pixel_id`` above: a new field must not be REQUIRED in the
     # schema, or a storefront deployed before this backend rejects every
     # ``/tenant/resolve`` response.
+    vapid_public_key = serializers.CharField(required=False, allow_blank=True)
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if not data["features"]["web_push"]:
+            data["vapid_public_key"] = ""
+        return data
+
     indexnow_key = serializers.CharField(
         source="published_indexnow_key", required=False, allow_blank=True
     )

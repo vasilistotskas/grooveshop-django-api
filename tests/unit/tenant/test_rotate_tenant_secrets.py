@@ -27,6 +27,9 @@ def _raw(tenant: Tenant, column: str) -> str:
 
 @pytest.fixture
 def rotated_setup(settings):
+    # Isolate the credentials counted here from migrated stores, whose
+    # VAPID keys were encrypted before this test supplied its key ring.
+    Tenant.objects.update(vapid_private_key="", vapid_public_key="")
     old = Fernet.generate_key().decode()
     new = Fernet.generate_key().decode()
     settings.FIELD_ENCRYPTION_KEYS = [old]
@@ -48,12 +51,13 @@ def _run() -> str:
 def test_secrets_end_up_readable_with_only_the_new_key(settings, rotated_setup):
     tenant, _old, new = rotated_setup
     output = _run()
-    assert "Re-encrypted 2 value(s) across 1 tenant(s)" in output
+    assert "Re-encrypted 3 value(s) across 1 tenant(s)" in output
 
     settings.FIELD_ENCRYPTION_KEYS = [new]
     loaded = Tenant.objects.get(pk=tenant.pk)
     assert loaded.stripe_secret_key == "sk_live_rotate"
     assert loaded.acp_bearer_token == "chat-rotate"
+    assert loaded.vapid_private_key == tenant.vapid_private_key
 
 
 def test_a_second_run_writes_nothing(rotated_setup):

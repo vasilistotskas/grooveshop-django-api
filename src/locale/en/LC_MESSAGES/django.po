@@ -5953,6 +5953,9 @@ msgstr "Customers"
 msgid "Customers get no message about prices or stock that go back."
 msgstr "Customers get no message about prices or stock that go back."
 
+msgid "Customers who sign in can ask for device notifications about their orders and favourites back in stock. Requires customer accounts."
+msgstr "Customers who sign in can ask for device notifications about their orders and favourites back in stock. Requires customer accounts."
+
 msgid "Customers with an account earn points when an order is completed and spend them on the next. Off, nobody earns or spends and no points expire meanwhile; your plan must include it too."
 msgstr "Customers with an account earn points when an order is completed and spend them on the next. Off, nobody earns or spends and no points expire meanwhile; your plan must include it too."
 
@@ -25305,6 +25308,9 @@ msgstr "Web address of the responsible person"
 
 msgid "Web banking"
 msgstr "Web banking"
+
+msgid "Web push notifications"
+msgstr "Web push notifications"
 
 msgid "Webhook Endpoints"
 msgstr "Webhook Endpoints"

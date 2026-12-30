@@ -68,6 +68,7 @@ from tenant.validators import (
     INDEXNOW_KEY_PATTERN,
     SocialProfileUrlValidator,
     generate_indexnow_key,
+    generate_vapid_keys,
     validate_google_ads_conversion_action_id,
     validate_google_ads_customer_id,
     validate_reserved_schema_name,
@@ -1333,6 +1334,17 @@ class Tenant(TenantMixin, TimeStampMixinModel, UUIDModel):
         ),
     )
 
+    vapid_private_key = EncryptedCharField(
+        max_length=256,
+        editable=False,
+        default="",
+        db_default="",
+        db_column="vapid_private_key_encrypted",
+    )
+    vapid_public_key = models.CharField(
+        max_length=87, editable=False, default="", db_default=""
+    )
+
     # Audit trail for the platform control plane (plan changes,
     # suspend/activate, credential edits) — so Unfold's History tab
     # (LogEntry, populated by the admin lifecycle actions) can be
@@ -1347,6 +1359,7 @@ class Tenant(TenantMixin, TimeStampMixinModel, UUIDModel):
     # or access policy of its own.
     history = HistoricalRecords(
         excluded_fields=[
+            "vapid_private_key",
             "stripe_secret_key",
             "meta_capi_access_token",
             "ga4_api_secret",
@@ -1386,6 +1399,15 @@ class Tenant(TenantMixin, TimeStampMixinModel, UUIDModel):
         stays the no-op Django makes it, and an insert starts at the
         column default.
         """
+        if (
+            self._state.adding
+            and self.schema_name != get_public_schema_name()
+            and not self.vapid_private_key
+            and not self.vapid_public_key
+        ):
+            self.vapid_private_key, self.vapid_public_key = (
+                generate_vapid_keys()
+            )
         update_fields = kwargs.get("update_fields")
         if self._state.adding or (
             update_fields is not None and not update_fields

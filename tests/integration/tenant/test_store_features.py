@@ -47,6 +47,7 @@ EVERY_SWITCH = {
     "BLOG_COMMENTS_ENABLED": True,
     "PRODUCT_REVIEWS_ENABLED": True,
     "ACCOUNT_REVIEWS_ENABLED": True,
+    "WEB_PUSH_ENABLED": True,
     "FAVOURITES_ENABLED": True,
     "NEWSLETTER_ENABLED": True,
     "FEEDBACK_ENABLED": True,
@@ -114,6 +115,7 @@ def test_a_plan_without_the_feature_turns_it_off_whatever_the_store_says(
         ("BLOG_COMMENTS_ENABLED", {"blog_comments"}),
         ("PRODUCT_REVIEWS_ENABLED", {"product_reviews", "account_reviews"}),
         ("ACCOUNT_REVIEWS_ENABLED", {"account_reviews"}),
+        ("WEB_PUSH_ENABLED", {"web_push"}),
         ("FAVOURITES_ENABLED", {"favourites"}),
         ("NEWSLETTER_ENABLED", {"newsletter"}),
         ("FEEDBACK_ENABLED", {"feedback"}),
@@ -132,6 +134,7 @@ def test_a_plan_without_the_feature_turns_it_off_whatever_the_store_says(
         (
             "CUSTOMER_ACCOUNTS_ENABLED",
             {
+                "web_push",
                 "customer_accounts",
                 "favourites",
                 "product_reviews",

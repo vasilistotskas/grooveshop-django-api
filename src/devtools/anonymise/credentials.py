@@ -37,6 +37,7 @@ from devtools.anonymise.guard import require_staging
 
 #: Name prefixes of a third-party integration's account fields.
 INTEGRATION_PREFIXES: tuple[str, ...] = (
+    "vapid_",
     "viva_wallet_",
     "acs_",
     "box_now_",

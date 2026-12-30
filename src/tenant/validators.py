@@ -10,11 +10,14 @@ import uuid
 from collections.abc import Iterable
 from urllib.parse import urlsplit
 
+from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from django.core.exceptions import ValidationError
 from django.core.validators import RegexValidator
 from django.utils.deconstruct import deconstructible
 from django.utils.translation import gettext_lazy as _
 from django_tenants.utils import get_public_schema_name
+from py_vapid import Vapid02
+from py_vapid.utils import b64urlencode
 
 from core.store_setting_shapes import RETURN_FEES_CHOICES, is_valid_structured
 
@@ -26,6 +29,16 @@ from core.store_setting_shapes import RETURN_FEES_CHOICES, is_valid_structured
 #: and dashes (https://www.indexnow.org/faq, "How do I generate an IndexNow
 #: API key?").
 INDEXNOW_KEY_PATTERN = r"^[A-Za-z0-9-]{8,128}$"
+
+
+def generate_vapid_keys() -> tuple[str, str]:
+    """PKCS8 private PEM and the browser's uncompressed P-256 point."""
+    signer = Vapid02()
+    signer.generate_keys()
+    point = signer.public_key.public_bytes(
+        Encoding.X962, PublicFormat.UncompressedPoint
+    )
+    return signer.private_pem().decode("ascii"), b64urlencode(point)
 
 
 def generate_indexnow_key() -> str:

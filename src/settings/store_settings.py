@@ -431,6 +431,16 @@ EXTRA_SETTINGS_DEFAULTS = [
         ),
     },
     {
+        "name": "WEB_PUSH_ENABLED",
+        "type": "bool",
+        "value": False,
+        "subject": "store",
+        "label": _("Web push notifications"),
+        "help": _(
+            "Customers who sign in can ask for device notifications about their orders and favourites back in stock. Requires customer accounts."
+        ),
+    },
+    {
         "name": "FAVOURITES_ENABLED",
         "type": "bool",
         "value": True,

@@ -11,8 +11,28 @@ from __future__ import annotations
 import math
 from decimal import Decimal
 
+from django.conf import settings
+
+from core import setting_validators
+
 #: The most points one ``PointsTransaction`` holds, its column's limit.
 MAX_POINTS = 2_147_483_647
+
+
+def validate_streak_days(value: object) -> bool:
+    return (
+        setting_validators.validate_whole_from_one_setting(value)
+        and isinstance(value, int)
+        and value <= settings.LOYALTY_STREAK_MAX_DAYS
+    )
+
+
+def validate_streak_grace(value: object) -> bool:
+    return (
+        setting_validators.validate_whole_from_zero_setting(value)
+        and isinstance(value, int)
+        and value <= settings.LOYALTY_STREAK_MAX_GRACE_DAYS
+    )
 
 
 def validate_xp_per_level_setting(value: object) -> bool:
@@ -54,5 +74,7 @@ def validate_redemption_ratio_setting(value: object) -> bool:
 __all__ = [
     "validate_redemption_ratio_setting",
     "validate_referral_setting",
+    "validate_streak_days",
+    "validate_streak_grace",
     "validate_xp_per_level_setting",
 ]

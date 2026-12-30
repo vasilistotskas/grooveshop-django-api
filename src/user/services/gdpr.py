@@ -400,6 +400,7 @@ def compile_user_data(user) -> dict[str, Any]:
             "grace_used": streak.grace_used,
             "completed": streak.completed,
             "show_badge": streak.show_badge,
+            "updated_on": _iso(streak.updated_on),
         }
         if streak
         else None,

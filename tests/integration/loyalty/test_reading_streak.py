@@ -1,12 +1,21 @@
 from datetime import UTC, datetime, timedelta
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import call, patch
 
 import pytest
 from allauth.account.internal.flows.email_verification import verify_email
 from allauth.account.models import EmailAddress
+from django.conf import settings as django_settings
 from django.contrib.messages.storage.fallback import FallbackStorage
 from django.contrib.sessions.backends.db import SessionStore
-from django.db import DEFAULT_DB_ALIAS, IntegrityError, connections, transaction
+from django.db import (
+    DEFAULT_DB_ALIAS,
+    IntegrityError,
+    OperationalError,
+    connections,
+    transaction,
+)
+from django.db.models.signals import pre_delete
 from django.test import RequestFactory
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
@@ -19,10 +28,11 @@ from blog.factories.post import BlogPostFactory
 from blog.models.comment import BlogComment
 from blog.serializers.comment import BlogCommentSerializer
 from core.cache import invalidation
-from loyalty import reading
+from loyalty import reading, tasks
 from loyalty.enum import TransactionType
 from loyalty.models import PointsTransaction, ReadingStreak
-from page_config.legal_disclosures import expand_generated_blocks
+from page_config.legal_disclosures import served_body
+from page_config.models import legal_text_hash
 from tests.utils.concurrency import in_thread
 from tests.utils.referrals import shopper
 from tests.utils.staff import store_tenant
@@ -190,6 +200,7 @@ def test_export_and_erasure(rewards, customer, client_for_reader):
         "completed": False,
         "show_badge": True,
         "last_read": timezone.localdate().isoformat(),
+        "updated_on": timezone.localdate().isoformat(),
     }
     anonymise_and_delete_user(customer)
     assert not ReadingStreak.objects.exists()
@@ -242,16 +253,28 @@ def test_badges_need_no_query_per_author(
         assert serializer.get_reading_badge(rows[1]) == "Διαβάζω καθημερινά"
 
 
-def test_privacy_section_only_while_enabled(customer):
+def test_privacy_section_while_enabled_or_stored(customer, settings):
+    settings.LOYALTY_STREAK_RETENTION_DAYS = 63
     marker = '<div id="reading-streak"><p>note</p></div>'
-    assert expand_generated_blocks(marker, language="en") == ""
-    set_store_setting_int("LOYALTY_STREAK_POINTS", 9)
-    assert (
-        expand_generated_blocks(marker, language="en").splitlines()[1]
-        == "<h2>Daily reading rewards</h2>"
-    )
-    switch_store_settings(LOYALTY_ENABLED=False)
-    assert expand_generated_blocks(marker, language="en") == ""
+    before = "<p>Policy</p>"
+    body = before + marker
+    for language, words in (
+        ("en", "63 days after your last read or your last change of the badge"),
+        ("el", "63 ημέρες μετά την τελευταία σας ανάγνωση ή την τελευταία"),
+    ):
+        empty = served_body(body, language=language)
+        assert empty == before
+        assert legal_text_hash("Policy", empty) == legal_text_hash(
+            "Policy", before
+        )
+        set_store_setting_int("LOYALTY_STREAK_POINTS", 9)
+        enabled = served_body(body, language=language)
+        assert words in enabled
+        row = ReadingStreak.objects.create(user=customer)
+        set_store_setting_int("LOYALTY_STREAK_POINTS", 0)
+        assert served_body(body, language=language) == enabled
+        row.delete()
+        assert served_body(body, language=language) == before
 
 
 def test_throttle_is_per_reader(rewards, client_for_reader, monkeypatch):
@@ -475,6 +498,37 @@ def test_badge_change_purges_blog(rewards, client_for_reader, settings):
         purge.assert_called_once_with(["blog"])
 
 
+@pytest.mark.parametrize(
+    "name",
+    [
+        "LOYALTY_STREAK_POINTS",
+        "LOYALTY_STREAK_GRACE_DAYS",
+        "LOYALTY_STREAK_BADGE_EL",
+        "LOYALTY_STREAK_BADGE_EN",
+    ],
+)
+def test_what_the_badge_hangs_on_purges_the_comments(
+    bind_tenant_and_schema, name
+):
+    bind_tenant_and_schema(SimpleNamespace(schema_name="shop_one"))
+    setting, _created = Setting.objects.update_or_create(name=name)
+    with patch("loyalty.signals.invalidation") as cache:
+        setting.save()
+        setting.delete()
+
+    assert cache.mark_surface_stale.call_args_list == [
+        call("blog"),
+        call("blog"),
+    ]
+
+
+def test_loyalty_switched_off_or_on_purges_the_comments():
+    with patch("loyalty.tasks.invalidation") as cache:
+        tasks.sync_loyalty_pause()
+
+    cache.mark_surface_stale.assert_called_once_with("blog")
+
+
 def test_post_comment_queries_do_not_grow_with_readers(rewards, customer):
     post = BlogPostFactory(is_published=True, num_comments=0)
     url = reverse("blog-post-comments", kwargs={"pk": post.pk})
@@ -564,3 +618,177 @@ def test_completed_run_keeps_badge_while_still_reading(rewards, customer):
         comment.refresh_from_db()
         badge = BlogCommentSerializer().get_reading_badge(comment)
         assert badge == ("Διαβάζω καθημερινά" if visible else None)
+
+
+def _days_ago(days: int):
+    return timezone.localdate() - timedelta(days=days)
+
+
+def _age(days: int) -> None:
+    """Date every record ``days`` back: ``save`` stamps today itself."""
+    ReadingStreak.objects.update(updated_on=_days_ago(days))
+
+
+@pytest.mark.parametrize("read_days_ago", [None, 200], ids=["never", "old"])
+@pytest.mark.parametrize(("age", "deleted"), [(62, 0), (63, 1)])
+def test_a_record_goes_when_its_period_ends(
+    customer, settings, read_days_ago, age, deleted
+):
+    settings.LOYALTY_STREAK_RETENTION_DAYS = 63
+    ReadingStreak.objects.create(
+        user=customer,
+        last_read=None if read_days_ago is None else _days_ago(read_days_ago),
+    )
+    _age(age)
+    assert tasks.purge_expired_reading_streaks.run() == deleted
+    assert ReadingStreak.objects.count() == 1 - deleted
+
+
+def test_reads_and_badge_changes_restart_the_period(
+    rewards, customer, client_for_reader
+):
+    ReadingStreak.objects.create(user=customer, last_read=_days_ago(40))
+    for act in (
+        lambda: _read(client_for_reader),
+        lambda: _badge(client_for_reader, True),
+    ):
+        _age(40)
+        assert act().status_code == 200
+        assert ReadingStreak.objects.get().updated_on == timezone.localdate()
+
+
+def test_switching_off_before_the_first_read_deletes_the_choice(
+    rewards, client_for_reader
+):
+    assert _badge(client_for_reader, True).json()["showBadge"] is True
+    assert ReadingStreak.objects.get().last_read is None
+    result = _badge(client_for_reader, False)
+    assert (result.status_code, result.json()["showBadge"]) == (200, False)
+    assert not ReadingStreak.objects.exists()
+
+
+@pytest.mark.parametrize("show", [True, False])
+def test_the_badge_route_is_closed_while_off(customer, client_for_reader, show):
+    ReadingStreak.objects.create(user=customer, show_badge=True)
+    result = _badge(client_for_reader, show)
+    assert (result.status_code, result.json()["code"]) == (404, "streak_off")
+    assert ReadingStreak.objects.get().show_badge is True
+
+
+def _sweep(user) -> None:
+    _age(django_settings.LOYALTY_STREAK_RETENTION_DAYS)
+    assert tasks.purge_expired_reading_streaks.run() == 1
+
+
+def _delete_by_queryset(user) -> None:
+    """As a mailbox handover and the demo reset do."""
+    ReadingStreak.objects.filter(user=user).delete()
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize(
+    "delete", [_sweep, _delete_by_queryset, anonymise_and_delete_user]
+)
+@pytest.mark.parametrize("show", [True, False])
+@pytest.mark.parametrize("enabled", [True, False])
+def test_a_deleted_record_purges_what_showed_it(
+    customer, settings, delete, show, enabled
+):
+    if enabled:
+        set_store_setting_int("LOYALTY_STREAK_POINTS", 12)
+    ReadingStreak.objects.create(user=customer, show_badge=show)
+    settings.DISABLE_CACHE = False
+    with (
+        patch("core.tasks.invalidate_cache_surfaces_task.apply_async"),
+        patch("core.cache.service.CacheService.purge") as purge,
+    ):
+        purge.return_value.failed_surfaces = []
+        delete(customer)
+        assert not ReadingStreak.objects.exists()
+        assert invalidation.run_queued_purge() == [
+            *(["blog"] if show else []),
+            *([] if enabled else ["page_config"]),
+        ]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_sweep_that_fails_midway_has_queued_the_policys_purge(
+    customer, settings
+):
+    """The retry finds the deleted rows gone, so it cannot queue it."""
+    for user in (customer, shopper("second@example.com")):
+        ReadingStreak.objects.create(user=user)
+    _age(settings.LOYALTY_STREAK_RETENTION_DAYS)
+    settings.RETENTION_PURGE_BATCH_SIZE = 1
+    settings.DISABLE_CACHE = False
+    batches = []
+
+    def lose_the_database_in_the_second_batch(sender, **kwargs):
+        batches.append(sender)
+        if len(batches) == 2:
+            raise OperationalError("connection lost")
+
+    pre_delete.connect(
+        lose_the_database_in_the_second_batch, sender=ReadingStreak
+    )
+    try:
+        with (
+            patch("core.tasks.invalidate_cache_surfaces_task.apply_async"),
+            patch("core.cache.service.CacheService.purge") as purge,
+        ):
+            purge.return_value.failed_surfaces = []
+            with pytest.raises(OperationalError):
+                tasks.purge_expired_reading_streaks.run()
+            assert ReadingStreak.objects.count() == 1
+            assert invalidation.run_queued_purge() == ["page_config"]
+    finally:
+        pre_delete.disconnect(
+            lose_the_database_in_the_second_batch, sender=ReadingStreak
+        )
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize(
+    ("write", "left"),
+    [
+        pytest.param(
+            lambda user, terms: reading.record_read(user, terms),
+            (1, 1, True, False),
+            id="read",
+        ),
+        pytest.param(
+            lambda user, terms: reading.set_badge(user, True, terms),
+            (0, 0, False, True),
+            id="badge",
+        ),
+    ],
+)
+def test_a_writer_waiting_for_the_sweep_starts_a_new_record(
+    rewards, customer, settings, write, left
+):
+    """A copy read before the delete and saved after it would restore the
+    run, and the consent a read found on it."""
+    terms = reading.current_terms()
+    assert terms is not None
+    ReadingStreak.objects.create(
+        user=customer, days=5, longest=5, last_read=_days_ago(200)
+    )
+    if left[3] is False:
+        ReadingStreak.objects.update(show_badge=True)
+    _age(settings.LOYALTY_STREAK_RETENTION_DAYS)
+    failures = []
+    with transaction.atomic():
+        ReadingStreak.objects.select_for_update().get(user=customer)
+        writer = in_thread(lambda: write(customer, terms), failures)
+        blocked = writer.blocked_within(10)
+        deleted = tasks.purge_expired_reading_streaks.run()
+    writer.finish(30)
+    assert (failures, blocked, deleted) == ([], True, 1)
+    row = ReadingStreak.objects.get(user=customer)
+    assert (
+        row.days,
+        row.longest,
+        row.last_read == timezone.localdate(),
+        row.show_badge,
+    ) == left
+    assert row.last_read in (None, timezone.localdate())

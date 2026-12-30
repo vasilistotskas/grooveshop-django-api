@@ -599,7 +599,7 @@ class TestFriendsOfOneAddress:
 
         process_order_points(order_of(other, number="12").id)
 
-        assert _decision(other.referral) == PAID
+        assert _decision(Referral.objects.get(friend=other)) == PAID
 
     @pytest.mark.parametrize("collects", ["first", "second", "both"])
     def test_a_pickup_point_is_not_compared(

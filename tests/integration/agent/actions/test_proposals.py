@@ -315,7 +315,7 @@ class WaitingLimitTests(ProposalTestCase):
             self._propose()
 
         [record] = logs.records
-        fields = record.fields
+        fields = record.__dict__["fields"]
         self.assertEqual(fields["outcome"], "failed")
         self.assertEqual(fields["code"], "too_many_proposals")
         self.assertEqual(fields["action"], SET_ALERT_LEVEL_LIVE.name)

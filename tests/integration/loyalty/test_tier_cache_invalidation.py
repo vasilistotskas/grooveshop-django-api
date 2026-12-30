@@ -65,6 +65,7 @@ class TestTierEditsPurgeTheLoyaltySurface:
         on the translation leaves the tier itself untouched."""
         tier = LoyaltyTierFactory(required_level=8)
         translation = tier.translations.first()
+        assert translation is not None
         purge.reset_mock()
         _pending_codes(connection.schema_name).clear()
 

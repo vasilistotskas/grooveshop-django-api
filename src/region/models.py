@@ -43,6 +43,7 @@ class Region(TranslatableModel, TimeStampMixinModel, SortableModel, UUIDModel):
     )
 
     objects: RegionManager = RegionManager()
+    name: str | None
 
     class Meta(TypedModelMeta):
         verbose_name = _("Region")

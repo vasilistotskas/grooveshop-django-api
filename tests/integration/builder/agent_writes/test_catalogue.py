@@ -40,13 +40,15 @@ class TestTheCatalogue:
             "maxDepth": 4,
             "maxDocumentBytes": settings.BUILDER_MAX_DOCUMENT_BYTES,
         }
+        tenant = bound_tenant()
+        assert tenant is not None
         assert body["languages"] == {
             "base": settings.PARLER_DEFAULT_LANGUAGE_CODE,
             "overlays": sorted(
                 available_language_codes()
                 - {settings.PARLER_DEFAULT_LANGUAGE_CODE}
             ),
-            "served": sorted(bound_tenant().served_locales),
+            "served": sorted(tenant.served_locales),
         }
         assert_matches_response(
             openapi_schema, "/api/v1/builder/catalogue", body

@@ -53,6 +53,8 @@ lazy from product import news
 lazy from product.managers.highlight import ProductHighlightManager
 lazy from product.managers.review import ProductReviewManager
 lazy from product.models.favourite import ProductFavourite
+lazy from product.models.offer_spell import ProductOfferSpell
+lazy from product.models.price_spell import ProductPriceSpell
 lazy from product.models.product_attribute import ProductAttribute
 lazy from product.models.translation import ProductTranslation
 lazy from product.pricing import service
@@ -486,6 +488,8 @@ class Product(
     favourited_by: RelatedManager[ProductFavourite]
     reviews: ProductReviewManager
     highlights: ProductHighlightManager
+    offer_spells: RelatedManager[ProductOfferSpell]
+    price_spells: RelatedManager[ProductPriceSpell]
     translations: RelatedManager[ProductTranslation]
     #: Only on a row read with ``with_active_reserved_quantity()``.
     active_reserved_quantity: int

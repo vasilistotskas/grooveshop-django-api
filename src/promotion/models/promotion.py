@@ -218,6 +218,7 @@ class Promotion(TranslatableModel, TimeStampMixinModel, UUIDModel):
 
     objects: PromotionManager = PromotionManager()
     codes: RelatedManager[PromotionCode]
+    translations: RelatedManager[PromotionTranslation]
     #: Set on an instance for one evaluation (``engine.scope``).
     _included_category_ids: set[int]
     _excluded_category_ids: set[int]

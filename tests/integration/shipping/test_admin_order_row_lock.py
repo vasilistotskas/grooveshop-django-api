@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from unittest.mock import patch
 
+import psycopg
 import pytest
 from django.contrib.admin.options import InlineModelAdmin
 from django.contrib.auth import get_user_model
@@ -126,6 +127,7 @@ def test_a_save_holds_the_orders_row_lock_until_it_commits(save, staff_client):
     assert response.status_code == 302, response.status_code
     assert probed == [True]
     assert [type(error) for error in during] == [OperationalError]
+    assert isinstance(during[0].__cause__, psycopg.Error)
     assert during[0].__cause__.sqlstate == LOCK_NOT_AVAILABLE
     in_thread(take_the_row_as_a_mint_does, after).finish(WAIT)
     assert after == []
@@ -174,6 +176,7 @@ def test_the_locks_are_taken_before_the_object_is_read(save, staff_client):
     assert response.status_code == 302, response.status_code
     for row, errors in refused.items():
         assert [type(error) for error in errors] == [OperationalError], row
+        assert isinstance(errors[0].__cause__, psycopg.Error), row
         assert errors[0].__cause__.sqlstate == LOCK_NOT_AVAILABLE, row
 
 
@@ -572,6 +575,7 @@ def test_every_section_an_order_can_show_is_a_possible_one(rf, admin_user):
     request = rf.get("/")
     request.user = admin_user
     order_admin = registered_admin(Order)
+    assert isinstance(order_admin, OrderAdmin)
     possible = set(order_admin.possible_inlines())
     couriers = [carrier.code for carrier in registered_providers()]
     assert couriers

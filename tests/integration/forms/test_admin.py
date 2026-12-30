@@ -161,7 +161,7 @@ def test_marking_answers_as_handled_and_back(client):
 
     _act(client, "mark_waiting", first)
 
-    assert set(FormAnswer.objects.waiting()) == {first, other}
+    assert set(FormAnswer.objects.all().waiting()) == {first, other}
 
 
 def test_handling_again_keeps_who_did_it_first(client):

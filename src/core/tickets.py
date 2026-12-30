@@ -18,14 +18,16 @@ schema in front, so a ticket minted on one store finds nothing on another.
 can never be spent as a page builder one. It also says what a ticket names: a
 WebSocket ticket one login, by the digest of its API token, so the socket ends
 with that login and with no other of the same customer; a page builder ticket
-the staff member, by id.
+the sign-in it came from (``StaffSignIn``): the staff member, and the hash their
+sessions are checked against, so the ticket ends when that sign-in does.
 """
 
 from __future__ import annotations
 
 import logging
 import secrets
-from typing import Final, Literal, overload
+from dataclasses import dataclass, field
+from typing import Any, Final, Literal, overload
 
 from django.core.cache import cache
 
@@ -38,8 +40,40 @@ logger = logging.getLogger(__name__)
 WEBSOCKET: Final = "ws"
 BUILDER_EDITOR: Final = "builder-editor"
 
-#: What a ticket of each purpose names.
-PURPOSES: dict[str, type] = {WEBSOCKET: str, BUILDER_EDITOR: int}
+PURPOSES: Final = frozenset({WEBSOCKET, BUILDER_EDITOR})
+
+
+@dataclass(frozen=True, slots=True)
+class StaffSignIn:
+    """A staff member as they were signed in when a ticket was minted."""
+
+    staff_id: int
+    #: ``get_session_auth_hash`` then: it changes with the password and with
+    #: the authenticator app. Whoever spends the ticket compares it.
+    auth_hash: str = field(repr=False)
+
+
+def _stored(purpose: str, names: str | StaffSignIn) -> Any:
+    """*names* as the cache keeps it: plain values, never a class, which
+    another release may not have."""
+    match purpose, names:
+        case "ws", str():
+            return names
+        case "builder-editor", StaffSignIn():
+            return (names.staff_id, names.auth_hash)
+    raise TypeError(f"a {purpose!r} ticket does not name {type(names)!r}")
+
+
+def _named(purpose: str, value: Any) -> str | StaffSignIn | None:
+    """What a stored *value* names, or None for a value of another shape."""
+    match purpose, value:
+        case "ws", str():
+            return value
+        case "builder-editor", (staff_id, str(auth_hash)) if (
+            type(staff_id) is int
+        ):
+            return StaffSignIn(staff_id, auth_hash)
+    return None
 
 
 def _key(purpose: str, ticket: str) -> str:
@@ -52,26 +86,29 @@ def _key(purpose: str, ticket: str) -> str:
 def mint(purpose: Literal["ws"], names: str, ttl_seconds: int) -> str: ...
 @overload
 def mint(
-    purpose: Literal["builder-editor"], names: int, ttl_seconds: int
+    purpose: Literal["builder-editor"], names: StaffSignIn, ttl_seconds: int
 ) -> str: ...
-def mint(purpose: str, names: int | str, ttl_seconds: int) -> str:
+def mint(purpose: str, names: str | StaffSignIn, ttl_seconds: int) -> str:
     """A new ticket naming *names*, valid for *ttl_seconds*."""
     ticket = secrets.token_urlsafe(32)
-    cache.set(_key(purpose, ticket), names, ttl_seconds)
+    key = _key(purpose, ticket)
+    cache.set(key, _stored(purpose, names), ttl_seconds)
     return ticket
 
 
 @overload
 def spend(purpose: Literal["ws"], ticket: str) -> str | None: ...
 @overload
-def spend(purpose: Literal["builder-editor"], ticket: str) -> int | None: ...
-def spend(purpose: str, ticket: str) -> int | str | None:
+def spend(
+    purpose: Literal["builder-editor"], ticket: str
+) -> StaffSignIn | None: ...
+def spend(purpose: str, ticket: str) -> str | StaffSignIn | None:
     """Who a ticket names, deleting it in the same round trip; ``None``
     when there is no such ticket (unknown, expired, already spent)."""
     value = cache.getdel(_key(purpose, ticket))
     if value is None:
         return None
-    if type(value) is not PURPOSES[purpose]:
+    named = _named(purpose, value)
+    if named is None:
         logger.warning("Ticket for %s holds a value of another kind", purpose)
-        return None
-    return value
+    return named

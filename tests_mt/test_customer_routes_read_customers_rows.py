@@ -41,6 +41,7 @@ from giftcard.factories import GiftCardFactory, GiftCardPurchaseFactory
 from loyalty.factories.transaction import PointsTransactionFactory
 from loyalty.models import ReadingStreak, ReferralCode
 from notification.factories import NotificationFactory, NotificationUserFactory
+from notification.models.push import PushSubscription, endpoint_digest
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.item import OrderItemFactory
 from order.factories.order import OrderFactory
@@ -55,6 +56,7 @@ from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tenant.enum import TenantMembershipRole
 from tenant.models import PlatformStaffToken, Tenant, UserTenantMembership
 from tests.cache import WorkerScopedCache
+from tests.utils.push import ENDPOINT, Browser
 from urls import CUSTOMER_IDENTITY_VIEWS
 from user.factories.address import UserAddressFactory
 from user.factories.subscription import (
@@ -73,6 +75,7 @@ OTHER = 900_970
 ROW_UUID = uuid.UUID("5a1c0c0e-0000-4000-8000-000000900960")
 MARK = "zzmarker"
 PASSWORD = secrets.token_urlsafe(16)
+BROWSER = Browser()
 
 #: Every model of a store's schema that points at an account.
 SEEDED = {
@@ -89,6 +92,7 @@ SEEDED = {
     "loyalty.ReadingStreak",
     "loyalty.ReferralCode",
     "notification.NotificationUser",
+    "notification.PushSubscription",
     "order.Order",
     "order.StockReservation",
     "product.ProductAlert",
@@ -267,9 +271,12 @@ BODY = {
     "confirmation": "DELETE",
     "content": "written",
     "email": "written@example.com",
+    "endpoint": ENDPOINT,
     "firstName": "Written",
     "ids": [ROW],
+    "keys": BROWSER.keys,
     "kind": "restock",
+    "language": "el",
     "notificationUserIds": [ROW],
     "orderId": ROW,
     "postIds": [ROW],
@@ -376,6 +383,15 @@ def _seed():
             seen=seen,
             notification=NotificationFactory(id=number),
         )
+    PushSubscription.objects.create(
+        id=ROW,
+        account=customer,
+        endpoint=ENDPOINT,
+        digest=endpoint_digest(ENDPOINT),
+        language="el",
+        family=MARK,
+        **BROWSER.keys,
+    )
     PointsTransactionFactory(id=ROW, user=customer, description=MARK)
     ReadingStreak.objects.create(
         user=customer,

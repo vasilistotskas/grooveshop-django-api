@@ -309,6 +309,42 @@ serializer serves `reviewCount: 0` and `reviewAverage: null`. The fields
 keep their shape: making a field nullable is a loosening that the live
 storefront's schemas reject.
 
+## Daily reading
+
+A store with both `blog` and `loyalty` can set `LOYALTY_STREAK_POINTS` above
+zero to pay a small bonus. The default is zero. The browser reports the read,
+so a script can report one too. Publish the rules in the store's loyalty terms
+and include the generated privacy section before switching this on.
+
+`POST /api/v1/loyalty/streak/read` takes no body. A signed-in customer with a
+verified email can count one read per local calendar day (`TIME_ZONE`, as for
+quizzes). The first read after a gap spends one day of grace for each missed
+day. A gap beyond the remaining allowance starts a new run. Only reading days
+count towards `LOYALTY_STREAK_DAYS` (7). The allowance
+`LOYALTY_STREAK_GRACE_DAYS` (1) renews with each run. Lowering the target
+applies on the next qualifying read. Raising it leaves a completed run paid.
+The completion day still shows the result. The following day starts fresh.
+
+The account lock serializes updates. The bonus and the run commit together.
+The ledger UUID is unique for the account and completion date. Like quiz
+rewards, the bonus earns no XP and never expires. The customer's loyalty
+summary includes `streak`, null while off; its `badge` is the badge's name in
+the request language, null while the store has none (nothing to switch on). The agent's summary stays unchanged.
+
+`PUT /api/v1/loyalty/streak/badge` sets `showBadge` for the caller alone.
+Switching the badge on requires a verified email; switching it off is always
+allowed so consent can be withdrawn even if the address is no longer verified.
+The badge route has its own per-account request limit (`ReadingBadgeThrottle`),
+separate from `ReadingThrottle`. The badge defaults to off. With consent,
+comments show the badge while the run could still continue: the gap since the
+last read is at most one day plus the grace days left in that run
+(`LOYALTY_STREAK_GRACE_DAYS` minus grace days used). This holds even when that
+read completed a run. Comments return `readingBadge` in the request language
+(`LOYALTY_STREAK_BADGE_EL` or `LOYALTY_STREAK_BADGE_EN`). A blank name hides
+the badge. A preference change or a mailbox handover that deletes a row with
+the badge on purges the blog after commit. Consumers must also refresh at local
+day boundaries because the run can end without a write.
+
 ## Blog comment moderation
 
 `BLOG_COMMENTS_MODERATION_ENABLED` (off by default) is read by

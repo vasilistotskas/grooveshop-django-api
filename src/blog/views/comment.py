@@ -268,7 +268,7 @@ class BlogCommentViewSet(BlogLikeViewSet):
         200 with the hidden comment's content, while a direct GET on it
         answered 404.
         """
-        queryset = queryset.select_related("user", "post")
+        queryset = queryset.select_related("user__reading_streak", "post")
         if is_store_staff(self.request.user):
             return queryset
         return queryset.reachable().filter(
@@ -370,7 +370,11 @@ class BlogCommentViewSet(BlogLikeViewSet):
     def my_comments(self, request):
         queryset = (
             BlogComment.objects.select_related(
-                "user", "post", "parent", "post__category", "post__author"
+                "user__reading_streak",
+                "post",
+                "parent",
+                "post__category",
+                "post__author",
             )
             .prefetch_related(
                 "likes",

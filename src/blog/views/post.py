@@ -479,7 +479,7 @@ class BlogPostViewSet(BlogLikeViewSet):
         self.search_fields = []
 
         queryset = post.comments.select_related(
-            "user", "parent"
+            "user__reading_streak", "parent"
         ).prefetch_related("translations", "likes")
 
         if not is_store_staff(request.user):

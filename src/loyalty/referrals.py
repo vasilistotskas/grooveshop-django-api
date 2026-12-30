@@ -25,6 +25,7 @@ import re
 import unicodedata
 from dataclasses import dataclass
 from typing import Any
+from uuid import uuid4
 
 from allauth.account.models import EmailAddress
 from django.db import transaction
@@ -250,7 +251,9 @@ def settle(friend_id: int) -> ReferralReward | None:
         (friend, friend_points, descriptions.REFERRAL_WELCOME),
     ):
         if account is not None and points:
-            LoyaltyService.grant_bonus(account, points, description=description)
+            LoyaltyService.grant_bonus(
+                account, points, description=description, transaction_id=uuid4()
+            )
     logger.info(
         "Referral settled",
         extra={

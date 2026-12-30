@@ -1,7 +1,9 @@
 from datetime import timedelta
+from functools import cached_property
 from typing import Any
 
 from django.contrib.auth import get_user_model
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.helpers import lazy_serializer
 from drf_spectacular.utils import extend_schema_field
@@ -21,6 +23,8 @@ from blog.serializers.post import BlogPostSerializer
 from core import store_settings
 from core.api.schema import generate_schema_multi_lang
 from core.utils.serializers import TranslatedFieldExtended
+from loyalty import reading
+from loyalty.models import ReadingStreak
 from tenant import celery as tenant_celery
 from tenant.membership import is_store_staff, owns_rows_here
 from user.serializers.account import UserPublicSerializer
@@ -55,6 +59,7 @@ class BlogCommentSerializer(
     # ``null`` once the author deleted their account: ``BlogComment.user``
     # is ``SET_NULL``, so the comment outlives it.
     user = UserPublicSerializer(read_only=True, allow_null=True)
+    reading_badge = serializers.SerializerMethodField()
     content_preview = serializers.SerializerMethodField(
         help_text=_("First 150 characters of the comment content")
     )
@@ -71,6 +76,26 @@ class BlogCommentSerializer(
         help_text=_("Whether the current user has liked this comment")
     )
     translations = TranslatedFieldsFieldExtend(shared_model=BlogComment)
+
+    @cached_property
+    def _badge(self):
+        terms = reading.current_terms()
+        if terms is None:
+            return None
+        name = reading.badge_name()
+        return (name, terms, timezone.localdate()) if name else None
+
+    def get_reading_badge(self, obj: BlogComment) -> str | None:
+        if self._badge is None or obj.user is None:
+            return None
+        name, terms, today = self._badge
+        try:
+            row = obj.user.reading_streak
+        except ReadingStreak.DoesNotExist:
+            return None
+        if row.show_badge and reading.still_reading(row, today, terms):
+            return name
+        return None
 
     def get_content_preview(self, obj: BlogComment) -> str | None:
         content = obj.safe_translation_getter("content", any_language=True)
@@ -111,6 +136,7 @@ class BlogCommentSerializer(
             "id",
             "translations",
             "user",
+            "reading_badge",
             "content_preview",
             "is_reply",
             "parent",
@@ -205,7 +231,9 @@ class BlogCommentDetailSerializer(BlogCommentSerializer):
     def get_children_comments(self, obj: BlogComment):
         request = self.context.get("request")
         children = (
-            obj.get_children().select_related("user").order_by("created_at")
+            obj.get_children()
+            .select_related("user__reading_streak")
+            .order_by("created_at")
         )
 
         if not (request and is_store_staff(request.user)):

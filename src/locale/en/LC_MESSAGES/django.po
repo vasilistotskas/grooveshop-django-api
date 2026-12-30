@@ -1376,6 +1376,9 @@ msgstr "A customer can review only a product they bought. Off, every signed-in c
 msgid "A customer is emailed once their order has a courier and a tracking number. This cannot be undone."
 msgstr "A customer is emailed once their order has a courier and a tracking number. This cannot be undone."
 
+msgid "A customer with a verified email earns these points for each completed reading streak. Keep the reward small because the browser reports the read. Publish the rules in your loyalty terms before turning this on."
+msgstr "A customer with a verified email earns these points for each completed reading streak. Keep the reward small because the browser reports the read. Publish the rules in your loyalty terms before turning this on."
+
 #, python-format
 msgid "A customer withdrew from order #%(order_id)s. Review the statement in the admin; no money has been refunded."
 msgstr "A customer withdrew from order #%(order_id)s. Review the statement in the admin; no money has been refunded."
@@ -4999,6 +5002,9 @@ msgstr "Choose up to %(most)d products."
 msgid "Choose what to change."
 msgstr "Choose what to change."
 
+msgid "Choose whether to show the reading badge on comments"
+msgstr "Choose whether to show the reading badge on comments"
+
 msgid "Choose your new photos and files again: the browser does not keep them."
 msgstr "Choose your new photos and files again: the browser does not keep them."
 
@@ -5971,6 +5977,15 @@ msgstr "DISPUTE"
 msgid "Daily movements"
 msgstr "Daily movements"
 
+msgid "Daily reading reward"
+msgstr "Daily reading reward"
+
+msgid "Daily reading rewards"
+msgstr "Daily reading rewards"
+
+msgid "Daily reading rewards are off."
+msgstr "Daily reading rewards are off."
+
 #, python-format
 msgid "Daily stock movements over the last %(window_days)s days. Reservations and releases hold units without changing physical stock."
 msgstr "Daily stock movements over the last %(window_days)s days. Reservations and releases hold units without changing physical stock."
@@ -6020,6 +6035,9 @@ msgstr "Dates"
 
 msgid "Day"
 msgstr "Day"
+
+msgid "Days a reader can miss"
+msgstr "Days a reader can miss"
 
 msgid "Days after delivery the customer may withdraw from the order, fixed when it was placed from the store's return window. A later change of the return window does not move it."
 msgstr "Days after delivery the customer may withdraw from the order, fixed when it was placed from the store's return window. A later change of the return window does not move it."
@@ -9691,6 +9709,9 @@ msgstr "Google site verification"
 msgid "Google's ID of the accepted request, to look its status up with."
 msgstr "Google's ID of the accepted request, to look its status up with."
 
+msgid "Grace days used"
+msgstr "Grace days used"
+
 msgid "Gram (g)"
 msgstr "Gram (g)"
 
@@ -10050,6 +10071,12 @@ msgstr "How long the store waits for AADE to answer, from 1 to 120."
 
 msgid "How many accounts have liked this post or comment"
 msgstr "How many accounts have liked this post or comment"
+
+msgid "How many days a customer can miss in each streak without starting again. Missed days do not count towards the reward."
+msgstr "How many days a customer can miss in each streak without starting again. Missed days do not count towards the reward."
+
+msgid "How many days a customer must read to earn the points. Each day counts once. Changes apply on the next reading day."
+msgstr "How many days a customer must read to earn the points. Each day counts once. Changes apply on the next reading day."
 
 msgid "How many days after delivery a customer can return a product, up to 365; keep it the same as the text of your returns page, since Google is told this number. More than 14 also lengthens the legal withdrawal period, only for orders placed from then on; 0 states no period, and the 14 days of the law still hold."
 msgstr "How many days after delivery a customer can return a product, up to 365; keep it the same as the text of your returns page, since Google is told this number. More than 14 also lengthens the legal withdrawal period, only for orders placed from then on; 0 states no period, and the 14 days of the law still hold."
@@ -11276,6 +11303,9 @@ msgstr "Last purchase before"
 msgid "Last purchase on or after"
 msgstr "Last purchase on or after"
 
+msgid "Last reading date"
+msgstr "Last reading date"
+
 msgid "Last reminder at"
 msgstr "Last reminder at"
 
@@ -11756,6 +11786,9 @@ msgstr "Logo (Light)"
 
 msgid "Long (>500 chars)"
 msgstr "Long (>500 chars)"
+
+msgid "Longest reading streak"
+msgstr "Longest reading streak"
 
 msgid "Longest time to pay, with retries"
 msgstr "Longest time to pay, with retries"
@@ -15472,6 +15505,9 @@ msgstr "Points expired from transaction %(transaction)s"
 msgid "Points for a blog quiz"
 msgstr "Points for a blog quiz"
 
+msgid "Points for daily reading"
+msgstr "Points for daily reading"
+
 msgid "Points for each level"
 msgstr "Points for each level"
 
@@ -16457,8 +16493,26 @@ msgstr "Read the address in the store's settings, check with the store that the 
 msgid "Read the guide"
 msgstr "Read the guide"
 
+msgid "Reading badge in English"
+msgstr "Reading badge in English"
+
+msgid "Reading badge in Greek"
+msgstr "Reading badge in Greek"
+
+msgid "Reading days"
+msgstr "Reading days"
+
+msgid "Reading days for a reward"
+msgstr "Reading days for a reward"
+
 msgid "Reading progress and back to top"
 msgstr "Reading progress and back to top"
+
+msgid "Reading streak"
+msgstr "Reading streak"
+
+msgid "Reading streaks"
+msgstr "Reading streaks"
 
 #, python-format
 msgid "Reads %(language)s"
@@ -16684,6 +16738,9 @@ msgstr "Reconciliation note"
 
 msgid "Record COD received outside ACS"
 msgstr "Record COD received outside ACS"
+
+msgid "Record a reading day"
+msgstr "Record a reading day"
 
 msgid "Record a suggestion impression or click"
 msgstr "Record a suggestion impression or click"
@@ -18909,11 +18966,17 @@ msgstr "Show nothing rather than fewer than this many suggestions."
 msgid "Show or hide a product category"
 msgstr "Show or hide a product category"
 
+msgid "Show reading badge"
+msgstr "Show reading badge"
+
 msgid "Show the orders"
 msgstr "Show the orders"
 
 msgid "Shown at once under the review, with the store's name and the date. The customer is told once, if they asked to be."
 msgstr "Shown at once under the review, with the store's name and the date. The customer is told once, if they asked to be."
+
+msgid "Shown beside comments while the customer keeps reading, also after a completed streak, and wants the badge. Leave blank to hide it."
+msgstr "Shown beside comments while the customer keeps reading, also after a completed streak, and wants the badge. Leave blank to hide it."
 
 msgid "Shown on the page of every product of this brand, unless the product names another manufacturer."
 msgstr "Shown on the page of every product of this brand, unless the product names another manufacturer."
@@ -19621,6 +19684,9 @@ msgstr "Strategy chain"
 
 msgid "Strategy code → weight in 0..1. Missing codes default to 1.0. With \"Learn weights\" on, replaced nightly from each strategy's attach rate on this surface."
 msgstr "Strategy code → weight in 0..1. Missing codes default to 1.0. With \"Learn weights\" on, replaced nightly from each strategy's attach rate on this surface."
+
+msgid "Streak completed"
+msgstr "Streak completed"
 
 msgid "Streams the JSON bundle of one of this user's data exports. Only the account's owner can read it, signed in: the address holds no credential."
 msgstr "Streams the JSON bundle of one of this user's data exports. Only the account's owner can read it, signed in: the address holds no credential."
@@ -24918,6 +24984,12 @@ msgstr "Verify and continue"
 msgid "Verify and log in"
 msgstr "Verify and log in"
 
+msgid "Verify your email address to earn reading rewards."
+msgstr "Verify your email address to earn reading rewards."
+
+msgid "Verify your email address to show the reading badge."
+msgstr "Verify your email address to show the reading badge."
+
 msgid "Version"
 msgstr "Version"
 
@@ -25266,6 +25338,9 @@ msgstr "We hope to see you again soon!"
 msgid "We hope you are satisfied with your purchase. If you have any issues with your order, please contact our customer service."
 msgstr "We hope you are satisfied with your purchase. If you have any issues with your order, please contact our customer service."
 
+msgid "We keep your badge preference. With your consent (Article 6(1)(a) GDPR), we show a daily reader badge publicly beside your comments while you are still reading. You can withdraw your consent at any time by switching the badge off."
+msgstr "We keep your badge preference. With your consent (Article 6(1)(a) GDPR), we show a daily reader badge publicly beside your comments while you are still reading. You can withdraw your consent at any time by switching the badge off."
+
 msgid "We may withhold reimbursement until we have received the goods back or you have supplied evidence of having sent back the goods, whichever is the earliest."
 msgstr "We may withhold reimbursement until we have received the goods back or you have supplied evidence of having sent back the goods, whichever is the earliest."
 
@@ -25284,6 +25359,9 @@ msgstr "We received your withdrawal"
 #, python-brace-format
 msgid "We received your withdrawal - Order #{order_id}"
 msgstr "We received your withdrawal - Order #{order_id}"
+
+msgid "We use this record to award points under the loyalty programme. The legal basis is performance of our contract with you (Article 6(1)(b) GDPR)."
+msgstr "We use this record to award points under the loyalty programme. The legal basis is performance of our contract with you (Article 6(1)(b) GDPR)."
 
 msgid "We will bear the cost of returning the goods."
 msgstr "We will bear the cost of returning the goods."
@@ -25801,6 +25879,9 @@ msgstr "When true, only products with stock above zero"
 
 msgid "When true, the facets answer a filter sidebar in this one request. The category and brand counts leave out their own selection (the attribute_values counts always do), so picking one does not hide its alternatives. The effective_price stats are those of the whole catalogue, or of scopeCategory's subtree, and the likes_count and view_count stats those of the whole catalogue: none follows the query or the other filters, so a slider's range does not move as filters change."
 msgstr "When true, the facets answer a filter sidebar in this one request. The category and brand counts leave out their own selection (the attribute_values counts always do), so picking one does not hide its alternatives. The effective_price stats are those of the whole catalogue, or of scopeCategory's subtree, and the likes_count and view_count stats those of the whole catalogue: none follows the query or the other filters, so a slider's range does not move as filters change."
+
+msgid "When you read while signed in with a verified email, we keep the date you last read, your current and longest streaks, missed days used and whether you completed the current streak. We do not record which article you read for this reward."
+msgstr "When you read while signed in with a verified email, we keep the date you last read, your current and longest streaks, missed days used and whether you completed the current streak. We do not record which article you read for this reward."
 
 msgid "When your team downloads one ACS voucher, it is marked as printed. Turn it off if you download vouchers first and print them later: then only printing many labels together marks them."
 msgstr "When your team downloads one ACS voucher, it is marked as printed. Turn it off if you download vouchers first and print them later: then only printing many labels together marks them."
@@ -26914,6 +26995,9 @@ msgstr "Your plan has expired"
 
 msgid "Your plan is expiring"
 msgstr "Your plan is expiring"
+
+msgid "Your reading record, badge preference and points history are deleted with your account."
+msgstr "Your reading record, badge preference and points history are deleted with your account."
 
 msgid "Your refund has been processed and should appear in your account soon."
 msgstr "Your refund has been processed and should appear in your account soon."

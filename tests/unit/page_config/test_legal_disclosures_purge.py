@@ -56,6 +56,8 @@ def in_a_store(bind_tenant_and_schema):
         "CART_ENABLED",
         "CATALOGUE_ENABLED",
         "CUSTOMER_ACCOUNTS_ENABLED",
+        "LOYALTY_ENABLED",
+        "LOYALTY_STREAK_POINTS",
     ],
 )
 def test_a_setting_the_pages_state_purges_them(name):

@@ -37,7 +37,7 @@ from devtools.demo_store.common import bump
 from giftcard.enum import GiftCardStatus, GiftCardTransactionKind
 from giftcard.models import GiftCard, GiftCardTransaction
 from giftcard.services import GiftCardService
-from loyalty.models.transaction import PointsTransaction
+from loyalty.models import PointsTransaction, ReadingStreak
 from notification.models import Notification, NotificationUser
 from order.exceptions import StockReservationError
 from order.inventory.reservations import StockReservations
@@ -355,6 +355,7 @@ def _wipe_visitor_data(user) -> int:
     # Orders next: points transactions reference them.
     removed += demo_orders.delete_demo_orders(orders)
     removed += PointsTransaction.objects.filter(user=user).delete()[0]
+    removed += ReadingStreak.objects.filter(user=user).delete()[0]
     removed += ProductReview.objects.filter(user=user).delete()[0]
     removed += BlogComment.objects.filter(user=user).delete()[0]
     removed += Cart.objects.filter(user=user).delete()[0]

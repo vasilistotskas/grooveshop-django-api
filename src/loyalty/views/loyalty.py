@@ -199,6 +199,13 @@ class LoyaltyViewSet(BaseModelViewSet):
         programme off (or with no accounts to earn points on) does not
         keep an indexable page advertising it.
         """
+        # A customer may still withdraw badge consent after the programme
+        # closes. The action checks the reward before accepting an opt-in.
+        if self.action == "badge":
+            return [
+                *(gate() for gate in feature_gates("customer_accounts")),
+                IsAuthenticated(),
+            ]
         if self.action == "tiers":
             return [
                 AllowAny(),
@@ -214,17 +221,15 @@ class LoyaltyViewSet(BaseModelViewSet):
             throttles.append(ReadingBadgeThrottle())
         return throttles
 
-    def _reading_terms(self) -> reading.Terms:
-        terms = reading.current_terms()
-        if terms is None:
-            raise NotFound(
-                _("Daily reading rewards are off."), code="streak_off"
-            )
-        return terms
+    def _reading_off(self) -> NotFound:
+        return NotFound(_("Daily reading rewards are off."), code="streak_off")
 
     @action(detail=False, methods=["POST"])
     def read(self, request):
-        result = reading.record_read(request.user, self._reading_terms())
+        terms = reading.current_terms()
+        if terms is None:
+            raise self._reading_off()
+        result = reading.record_read(request.user, terms)
         if result is None:
             raise PermissionDenied(
                 _("Verify your email address to earn reading rewards."),
@@ -234,12 +239,14 @@ class LoyaltyViewSet(BaseModelViewSet):
 
     @action(detail=False, methods=["PUT"])
     def badge(self, request):
-        terms = self._reading_terms()
         serializer = BadgePreferenceSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        terms = reading.current_terms()
         result = reading.set_badge(
             request.user, serializer.validated_data["show_badge"], terms
         )
+        if result is None and terms is None:
+            raise self._reading_off()
         if result is None:
             raise PermissionDenied(
                 _("Verify your email address to show the reading badge."),

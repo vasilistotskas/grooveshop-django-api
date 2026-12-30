@@ -25331,6 +25331,10 @@ msgstr "Δεν μπορούμε ακόμη να επιβεβαιώσουμε ό�
 msgid "We could not reach the courier to cancel your parcel. Please try again in a few minutes."
 msgstr "Δεν μπορέσαμε να επικοινωνήσουμε με τον courier για να ακυρώσουμε το δέμα σας. Δοκιμάστε ξανά σε λίγα λεπτά."
 
+#, python-format
+msgid "We delete your reading record and badge preference %(days)s days after your last read, or sooner if your account is deleted. Before your first read, we keep your badge choice until you start reading or your account is deleted. Your points history is deleted with your account."
+msgstr "Διαγράφουμε την καταγραφή των ημερών ανάγνωσης και την προτίμησή σας για το σήμα %(days)s ημέρες μετά την τελευταία σας ανάγνωση ή νωρίτερα, αν διαγραφεί ο λογαριασμός σας. Πριν από την πρώτη σας ανάγνωση, κρατάμε την επιλογή σας για το σήμα μέχρι να αρχίσετε να διαβάζετε ή να διαγραφεί ο λογαριασμός σας. Το ιστορικό πόντων διαγράφεται μαζί με τον λογαριασμό σας."
+
 msgid "We did not send it late, because its text may no longer hold. If it does, send it or schedule it again."
 msgstr "Δεν τη στείλαμε καθυστερημένα, γιατί το κείμενό της μπορεί να μην ισχύει πια. Αν ισχύει, στείλτε την ή προγραμματίστε την ξανά."
 
@@ -27000,9 +27004,6 @@ msgstr "Το πλάνο σας έληξε"
 
 msgid "Your plan is expiring"
 msgstr "Το πλάνο σας λήγει"
-
-msgid "Your reading record, badge preference and points history are deleted with your account."
-msgstr "Η καταγραφή των ημερών ανάγνωσης, η προτίμησή σας για το σήμα και το ιστορικό πόντων διαγράφονται μαζί με τον λογαριασμό σας."
 
 msgid "Your refund has been processed and should appear in your account soon."
 msgstr "Η επιστροφή χρημάτων σας έχει επεξεργαστεί και θα εμφανιστεί σύντομα στον λογαριασμό σας."

@@ -26,7 +26,7 @@ class Terms:
     grace: int
 
 
-def current_terms() -> Terms | None:
+def _configured_terms() -> Terms:
     values = store_settings.store_settings(
         (
             "LOYALTY_STREAK_POINTS",
@@ -34,15 +34,22 @@ def current_terms() -> Terms | None:
             "LOYALTY_STREAK_GRACE_DAYS",
         )
     )
-    if not values["LOYALTY_STREAK_POINTS"] or not (
-        features.feature_on("blog") and LoyaltyService.is_enabled()
-    ):
-        return None
     return Terms(
         values["LOYALTY_STREAK_POINTS"],
         values["LOYALTY_STREAK_DAYS"],
         values["LOYALTY_STREAK_GRACE_DAYS"],
     )
+
+
+def current_terms() -> Terms | None:
+    terms = _configured_terms()
+    if (
+        terms.points
+        and features.feature_on("blog")
+        and LoyaltyService.is_enabled()
+    ):
+        return terms
+    return None
 
 
 def still_reading(row: ReadingStreak, today: date, terms: Terms) -> bool:
@@ -74,10 +81,10 @@ def current_run(row: ReadingStreak, today: date, terms: Terms) -> Run:
     )
 
 
-def _row(user: UserAccount) -> ReadingStreak:
-    return ReadingStreak.objects.filter(user=user).first() or ReadingStreak(
-        user=user
-    )
+def _locked_row(user: UserAccount) -> ReadingStreak | None:
+    # The sweep locks the record alone. A writer must not save a copy
+    # read before the sweep deleted it, restoring an expired preference.
+    return ReadingStreak.objects.select_for_update().filter(user=user).first()
 
 
 def progress(row: ReadingStreak, today: date, terms: Terms) -> dict:
@@ -100,7 +107,9 @@ def summary(user: UserAccount) -> dict | None:
     terms = current_terms()
     if terms is None:
         return None
-    row = _row(user)
+    row = ReadingStreak.objects.filter(user=user).first() or ReadingStreak(
+        user=user
+    )
     return progress(row, timezone.localdate(), terms)
 
 
@@ -125,7 +134,7 @@ def record_read(user: UserAccount, terms: Terms) -> dict | None:
     if account is None:
         return None
     today = timezone.localdate()
-    row = _row(account)
+    row = _locked_row(account) or ReadingStreak(user=account)
     if row.last_read is None or today > row.last_read:
         run = advance(
             row.last_read,
@@ -155,7 +164,12 @@ def record_read(user: UserAccount, terms: Terms) -> dict | None:
 
 
 @transaction.atomic
-def set_badge(user: UserAccount, show: bool, terms: Terms) -> dict | None:
+def set_badge(
+    user: UserAccount, show: bool, terms: Terms | None
+) -> dict | None:
+    """With rewards off only an existing choice can be withdrawn."""
+    if show and terms is None:
+        return None
     if show:
         account = _verified_reader(user)
     else:
@@ -164,7 +178,13 @@ def set_badge(user: UserAccount, show: bool, terms: Terms) -> dict | None:
         )
     if account is None:
         return None
-    row = _row(account)
+    row = _locked_row(account)
+    if terms is None:
+        if row is None:
+            return None
+        configured = _configured_terms()
+        terms = Terms(0, configured.target, configured.grace)
+    row = row or ReadingStreak(user=account)
     if row.show_badge != show:
         row.show_badge = show
         row.save()

@@ -22,7 +22,8 @@ from core.cache import invalidation
 from loyalty import reading, tasks
 from loyalty.enum import TransactionType
 from loyalty.models import PointsTransaction, ReadingStreak
-from page_config.legal_disclosures import expand_generated_blocks
+from page_config.legal_disclosures import served_body
+from page_config.models import legal_text_hash
 from tests.utils.concurrency import in_thread
 from tests.utils.referrals import shopper
 from tests.utils.staff import store_tenant
@@ -242,16 +243,28 @@ def test_badges_need_no_query_per_author(
         assert serializer.get_reading_badge(rows[1]) == "Διαβάζω καθημερινά"
 
 
-def test_privacy_section_only_while_enabled(customer):
+def test_privacy_section_while_enabled_or_stored(customer, settings):
+    settings.LOYALTY_STREAK_RETENTION_DAYS = 63
     marker = '<div id="reading-streak"><p>note</p></div>'
-    assert expand_generated_blocks(marker, language="en") == ""
-    set_store_setting_int("LOYALTY_STREAK_POINTS", 9)
-    assert (
-        expand_generated_blocks(marker, language="en").splitlines()[1]
-        == "<h2>Daily reading rewards</h2>"
-    )
-    switch_store_settings(LOYALTY_ENABLED=False)
-    assert expand_generated_blocks(marker, language="en") == ""
+    before = "<p>Policy</p>"
+    body = before + marker
+    for language, words in (
+        ("en", "63 days after your last read"),
+        ("el", "63 ημέρες μετά την τελευταία σας ανάγνωση"),
+    ):
+        empty = served_body(body, language=language)
+        assert empty == before
+        assert legal_text_hash("Policy", empty) == legal_text_hash(
+            "Policy", before
+        )
+        set_store_setting_int("LOYALTY_STREAK_POINTS", 9)
+        enabled = served_body(body, language=language)
+        assert words in enabled
+        row = ReadingStreak.objects.create(user=customer)
+        set_store_setting_int("LOYALTY_STREAK_POINTS", 0)
+        assert served_body(body, language=language) == enabled
+        row.delete()
+        assert served_body(body, language=language) == before
 
 
 def test_throttle_is_per_reader(rewards, client_for_reader, monkeypatch):
@@ -595,3 +608,26 @@ def test_sweep_purges_blog_only_for_visible_choice(customer, settings, show):
         purge.return_value.failed_surfaces = []
         assert tasks.purge_expired_reading_streaks.run() == 1
         assert invalidation.run_queued_purge() == (["blog"] if show else [])
+
+
+def test_withdraw_badge_while_off(customer, client_for_reader):
+    row = ReadingStreak.objects.create(user=customer, show_badge=True)
+    response = _badge(client_for_reader, False)
+    assert response.status_code == 200
+    assert response.json()["showBadge"] is False
+    row.refresh_from_db()
+    assert row.show_badge is False
+    assert _summary(client_for_reader) is None
+
+
+def test_withdraw_after_programme_closes(customer, client_for_reader, rewards):
+    assert _badge(client_for_reader, True).status_code == 200
+    switch_store_settings(LOYALTY_ENABLED=False)
+    assert _badge(client_for_reader, True).status_code == 404
+    assert _badge(client_for_reader, False).json()["showBadge"] is False
+    assert ReadingStreak.objects.get(user=customer).show_badge is False
+
+
+def test_withdraw_without_record_while_off(client_for_reader):
+    assert _badge(client_for_reader, False).status_code == 404
+    assert not ReadingStreak.objects.exists()

@@ -316,17 +316,28 @@ zero to pay a small bonus. The default is zero. The browser reports the read,
 so a script can report one too. Publish the rules in the store's loyalty terms
 before switching this on. The platform privacy policy includes the
 `reading-streak` marker beside the quiz section. Stores with their own
-policy must add the marker before enabling rewards. The section appears
-only while the store rewards daily reading.
+policy must add the marker before enabling rewards.
+
+The section appears while the store rewards daily reading or still holds
+any reading records. It states the platform's
+`LOYALTY_STREAK_RETENTION_DAYS` (default 90). Every day, even for suspended
+stores and with rewards off, the sweep deletes records whose last read is
+older than that period. It clears the longest run and badge choice too.
+A returning reader starts with the badge off. A choice made before the first
+read has no reading date and stays until the first read starts the clock
+or the account is deleted. Account deletion removes the record too.
 
 `POST /api/v1/loyalty/streak/read` takes no body. A signed-in customer with a
 verified email can count one read per local calendar day (`TIME_ZONE`, as for
 quizzes). The first read after a gap spends one day of grace for each missed
 day. A gap beyond the remaining allowance starts a new run. Only reading days
-count towards `LOYALTY_STREAK_DAYS` (7). The allowance
-`LOYALTY_STREAK_GRACE_DAYS` (1) renews with each run. Lowering the target
-applies on the next qualifying read. Raising it leaves a completed run paid.
+count towards `LOYALTY_STREAK_DAYS` (default 7, range 1–31). The allowance
+`LOYALTY_STREAK_GRACE_DAYS` (default 1, range 0–7) renews with each run.
+Lowering the target applies on the next qualifying read. Raising it leaves a completed run paid.
 The completion day still shows the result. The following day starts fresh.
+
+At startup the platform requires retention to exceed the longest allowed
+run (reading days plus grace days, 38 in all).
 
 The account lock serializes updates. The bonus and the run commit together.
 The ledger UUID is unique for the account and completion date. Like quiz
@@ -336,7 +347,11 @@ the request language, null while the store has none (nothing to switch on). The 
 
 `PUT /api/v1/loyalty/streak/badge` sets `showBadge` for the caller alone.
 Switching the badge on requires a verified email; switching it off is always
-allowed so consent can be withdrawn even if the address is no longer verified.
+allowed for an existing record, even if the email is no longer verified
+or the store has stopped rewarding reads. With rewards off the badge route
+returns the same progress fields with `showBadge` false and zero points.
+The loyalty summary still returns `streak: null` while reading rewards are
+off. The usual loyalty gates apply to the summary.
 The badge route has its own per-account request limit (`ReadingBadgeThrottle`),
 separate from `ReadingThrottle`. The badge defaults to off. With consent,
 comments show the badge while the run could still continue: the gap since the
@@ -344,7 +359,7 @@ last read is at most one day plus the grace days left in that run
 (`LOYALTY_STREAK_GRACE_DAYS` minus grace days used). This holds even when that
 read completed a run. Comments return `readingBadge` in the request language
 (`LOYALTY_STREAK_BADGE_EL` or `LOYALTY_STREAK_BADGE_EN`). A blank name hides
-the badge. A preference change or a mailbox handover that deletes a row with
+the badge. A preference change or deletion of a record with
 the badge on queues a batched purge of the blog, which runs
 `PURGE_DELAY_SECONDS` after the commit (`core.cache.invalidation`). A run can end without
 a write at a local day boundary. In that case a cached comment can still

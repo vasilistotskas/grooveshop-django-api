@@ -25326,6 +25326,10 @@ msgstr "We cannot confirm yet that this locker takes your order's size. Choose a
 msgid "We could not reach the courier to cancel your parcel. Please try again in a few minutes."
 msgstr "We could not reach the courier to cancel your parcel. Please try again in a few minutes."
 
+#, python-format
+msgid "We delete your reading record and badge preference %(days)s days after your last read, or sooner if your account is deleted. Before your first read, we keep your badge choice until you start reading or your account is deleted. Your points history is deleted with your account."
+msgstr "We delete your reading record and badge preference %(days)s days after your last read, or sooner if your account is deleted. Before your first read, we keep your badge choice until you start reading or your account is deleted. Your points history is deleted with your account."
+
 msgid "We did not send it late, because its text may no longer hold. If it does, send it or schedule it again."
 msgstr "We did not send it late, because its text may no longer hold. If it does, send it or schedule it again."
 
@@ -26995,9 +26999,6 @@ msgstr "Your plan has expired"
 
 msgid "Your plan is expiring"
 msgstr "Your plan is expiring"
-
-msgid "Your reading record, badge preference and points history are deleted with your account."
-msgstr "Your reading record, badge preference and points history are deleted with your account."
 
 msgid "Your refund has been processed and should appear in your account soon."
 msgstr "Your refund has been processed and should appear in your account soon."

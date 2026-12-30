@@ -80,19 +80,25 @@ def end_app_access(user: UserAccount) -> dict[str, int]:
     }
 
 
+def forget_session_devices(session_keys: Collection[str | None]) -> None:
+    """Delete the push devices the sessions under *session_keys*, which are
+    ending, added. A caller whose transaction holds the sessions' rows calls
+    it once it does: a key change takes a session's row and then its devices
+    (``session_key_changed``), and the two would never end."""
+    # ``public``, where staff sign in, has no table of them.
+    if db.connection.schema_name != get_public_schema_name():
+        PushSubscription.objects.filter(session_key__in=session_keys).delete()
+
+
 def clear_up(session_keys: Collection[str | None]) -> None:
     """Delete the API tokens given to the sessions under *session_keys*, which
-    are ending, and the push devices those sessions added, and have the
-    customer's sockets look whether they go on.
+    are ending, and have the customer's sockets look whether they go on.
 
     The tokens before the sessions, in the caller's transaction: every ending
     takes the two in this order, so of two at once one waits.
     """
     # Staff sessions end through here too, and ``public`` has no customer
-    # tokens or devices: only a token's digest leads to the tokens' table, and
-    # the devices have none in ``public``.
-    if db.connection.schema_name != get_public_schema_name():
-        PushSubscription.objects.filter(session_key__in=session_keys).delete()
+    # tokens: only a token's digest leads to the tokens' table.
     digests = list(
         LoginToken.objects.filter(session_key__in=session_keys).values_list(
             "digest", flat=True

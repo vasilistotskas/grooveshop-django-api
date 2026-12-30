@@ -30,6 +30,7 @@ from notification.models import (
 from notification.services import create_user_notification
 from notification.tasks import send_notification_task, send_web_push
 from tenant.models import TenantDomain
+from tests.utils.model_fields import model_field
 from tests.utils.push import ENDPOINT, Browser, push_service
 from tests.utils.staff import store_tenant
 from tests.utils.store_settings import switch_store_settings
@@ -480,14 +481,16 @@ def test_a_store_without_a_domain_sends_nothing(delivery, store, caplog):
 
 def test_the_longest_notice_fits_every_push_service(delivery):
     browser, device, row = delivery
-    fields = Notification._meta.get_field
-    translated = Notification.translations.field.model._meta.get_field
+    title_field = model_field(Notification.translations.field.model, "title")
+    link_field = model_field(Notification, "link")
+    assert title_field.max_length
+    assert link_field.max_length
     # Four bytes a character in UTF-8.
-    title = "\U0001d11e" * translated("title").max_length
+    title = "\U0001d11e" * title_field.max_length
     notice = row.notification
     Notification.objects.filter(pk=notice.pk).update(
         notification_type=Event.ORDER_CREATED,
-        link="/" + "a" * (fields("link").max_length - 1),
+        link="/" + "a" * (link_field.max_length - 1),
     )
     notice.translations.filter(language_code="en").update(title=title)
 

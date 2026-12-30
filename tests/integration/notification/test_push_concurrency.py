@@ -7,14 +7,21 @@ from functools import partial
 from unittest.mock import patch
 
 import pytest
+from allauth.usersessions.adapter import get_adapter
+from allauth.usersessions.models import UserSession
+from django.contrib.sessions.models import Session
 from django.db import transaction
 from django.db.models.functions import Coalesce
+from django_tenants.utils import schema_context
 from knox.models import get_token_model
 
+from core.session_store import SessionStore
 from notification import devices
 from notification.models.push import PushSubscription
+from settings.security import SESSION_ENGINE
 from tests.utils.concurrency import in_thread
 from tests.utils.push import ENDPOINT, Browser
+from tests.utils.staff import store_tenant
 from user.factories.account import UserAccountFactory
 from user.services import logins
 
@@ -92,6 +99,51 @@ def test_ending_a_login_waits_for_a_registration_and_removes_it(ending):
 
     assert not PushSubscription.objects.exists()
     assert not get_token_model().objects.filter(user=account).exists()
+
+
+def test_an_ending_while_the_session_gets_a_new_key_removes_its_device(
+    settings,
+):
+    """Both go on: a key change holds the session's row and goes on to the
+    device, so an ending must not hold the device while it waits for the
+    row."""
+    settings.SESSION_ENGINE = SESSION_ENGINE
+    # Named, because ``public`` has no devices: its tables are public's here.
+    store = store_tenant("webpush").schema_name
+    account = UserAccountFactory(num_addresses=0)
+    with schema_context(store):
+        former = Browser().register(account).session_key
+    listed = UserSession.objects.create(
+        user=account, session_key=former, ip="127.0.0.1", user_agent="Firefox"
+    )
+    holds_the_row, go_on = threading.Event(), threading.Event()
+    failures: list[BaseException] = []
+
+    def change_the_key():
+        with schema_context(store), transaction.atomic():
+            Session.objects.select_for_update().get(session_key=former)
+            holds_the_row.set()
+            assert go_on.wait(WAIT_SECONDS)
+            SessionStore(former).cycle_key()
+
+    def end():
+        with schema_context(store):
+            get_adapter().end_sessions([listed])
+
+    changing = in_thread(change_the_key, failures)
+    try:
+        assert holds_the_row.wait(WAIT_SECONDS), failures
+        ending = in_thread(end, failures)
+        waited = ending.blocked_within(WAIT_SECONDS)
+    finally:
+        go_on.set()
+    changing.finish(WAIT_SECONDS)
+    ending.finish(WAIT_SECONDS)
+
+    assert failures == []
+    assert waited
+    assert not PushSubscription.objects.exists()
+    assert not Session.objects.exists()
 
 
 def test_two_full_accounts_take_each_others_oldest_device_at_once(settings):

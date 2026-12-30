@@ -55,7 +55,8 @@ class UserSessionsAdapter(DefaultUserSessionsAdapter):
         tokens and the sessions, in the order a sign-out takes them.
 
         A session that is getting a new key meanwhile (``session_key_changed``)
-        is waited for at its row, and ended under the key it has then."""
+        is waited for at its row, and ended under the key it has then. Its push
+        devices go once the rows are held, under either key."""
         list(
             UserAccount.objects.select_for_update(no_key=True)
             .filter(pk__in={session.user_id for session in sessions})
@@ -75,9 +76,9 @@ class UserSessionsAdapter(DefaultUserSessionsAdapter):
                 pk__in=[session.pk for session in sessions]
             )
         )
-        logins.clear_up(
-            {session.session_key for session in sessions} - set(keys)
-        )
+        new_keys = {session.session_key for session in sessions} - set(keys)
+        logins.clear_up(new_keys)
+        logins.forget_session_devices(new_keys.union(keys))
         super().end_sessions(sessions)
 
 

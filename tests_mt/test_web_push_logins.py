@@ -26,6 +26,8 @@ from django.urls import reverse
 from django.utils import timezone
 from django_tenants.test.client import TenantClient
 from django_tenants.utils import schema_context, tenant_context
+from knox.crypto import hash_token
+from knox.models import get_token_model
 
 from notification import tasks
 from notification.enum import NotificationTypeEnum
@@ -399,6 +401,42 @@ def test_the_same_browser_moves_to_its_new_login(store, account):
     assert (moved.pk, moved.session_key) == (device.pk, second.session)
     _sign_out(store, account, first, second)
     assert _run(_queue_notice(store, account)) == [LEAVING]
+
+
+def _taken_by_the_limit(token) -> None:
+    token.delete()
+
+
+def _ran_out(token) -> None:
+    token.update(expiry=timezone.now())
+
+
+@pytest.mark.parametrize("gone", [_taken_by_the_limit, _ran_out])
+def test_a_session_given_another_token_keeps_its_device(
+    store, two_devices, account, gone
+):
+    """The device belongs to the session, not to the token it had."""
+    leaving, _ = two_devices
+    queued = _queue_notice(store, account)
+    with tenant_context(store):
+        gone(get_token_model().objects.filter(digest=hash_token(leaving.api)))
+
+    answer = _call(store, "get", "/auth/session", session=leaving.session)
+    token = answer.json()["meta"]["access_token"]
+
+    assert token != leaving.api
+    listed = _api(
+        store,
+        Login(leaving.session, token),
+        "push-devices",
+        {"endpoint": LEAVING},
+    )
+    assert sorted(device["current"] for device in listed.json()) == [
+        False,
+        True,
+    ]
+    assert _endpoints(store) == [LEAVING, STAYING]
+    assert _run(queued) == [LEAVING, STAYING]
 
 
 def test_a_device_follows_its_session_under_a_new_key(

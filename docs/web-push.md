@@ -70,21 +70,26 @@ The rows go at once where an ending is known:
 
 | Ending | Devices removed |
 |---|---|
-| A sign-out, or a session ended from the account's session list | That login's (`user.services.logins.clear_up`) |
+| A sign-out, or a session ended from the account's session list | That login's (`user.services.logins.forget_session_devices`) |
 | A changed email address, or a proof of the mailbox | Those of every other login (`end_other_logins`) |
-| A password set, changed or reset, or the account's deletion | All of them (`end_app_access`) |
+| A password set, changed or reset | All of them (`end_app_access`) |
+| The account's deletion | All of them (`end_other_logins`, keeping none) |
 | A deactivation | All of them |
 
 The customer's other devices go on. The daily sweep removes the rows of
 sessions that expired, and any a sign-out left behind because its registration
 had not committed yet: they are sent nothing meanwhile.
 
+An API token that ran out, or that the customer's limit took, is replaced on the
+session's next answer (`SessionTokenStrategy.token_it_lacks`). The device names
+the session, not the token, so it stays and notices go on.
+
 So a device's notices end with the login that switched them on, and after a
 sign-out the customer switches them on again on that device. The same is true of
 a login that runs out: a session lasts two weeks (`SESSION_COOKIE_AGE`) from
 when it was last saved, and the renewal of its API token moves its end, up to
-the token's thirtieth day (`BoundedTokenAuthentication.renew_token`). A customer
-who does not come back stops getting notices, those about an order too.
+the token's thirtieth day (`core.api.tokens`). A customer who does not come
+back stops getting notices, those about an order too.
 
 ## Delivery and lock-screen text
 

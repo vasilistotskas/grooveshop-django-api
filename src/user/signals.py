@@ -112,7 +112,9 @@ def follow_session_key(sender, session, former, **kwargs):
 def clear_up_on_logout(sender, request, **kwargs):
     """Django sends the signal while the session is still there. Its user may
     be none: a deactivated customer signs out too."""
-    logins.clear_up([request.session.session_key])
+    keys = [request.session.session_key]
+    logins.clear_up(keys)
+    logins.forget_session_devices(keys)
 
 
 @receiver(user_logged_out, dispatch_uid="user.log_auth_logout")

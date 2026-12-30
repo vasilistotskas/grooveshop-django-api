@@ -593,7 +593,12 @@ def test_purge_only_past_last_read_limit(customer, settings):
 
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.parametrize("show", [True, False])
-def test_sweep_purges_blog_only_for_visible_choice(customer, settings, show):
+@pytest.mark.parametrize("enabled", [True, False])
+def test_sweep_purges_shown_badges_and_disappearing_policy(
+    customer, settings, show, enabled
+):
+    if enabled:
+        set_store_setting_int("LOYALTY_STREAK_POINTS", 12)
     settings.DISABLE_CACHE = False
     ReadingStreak.objects.create(
         user=customer,
@@ -607,7 +612,10 @@ def test_sweep_purges_blog_only_for_visible_choice(customer, settings, show):
     ):
         purge.return_value.failed_surfaces = []
         assert tasks.purge_expired_reading_streaks.run() == 1
-        assert invalidation.run_queued_purge() == (["blog"] if show else [])
+        expected = ["blog"] if show else []
+        if not enabled:
+            expected.append("page_config")
+        assert invalidation.run_queued_purge() == expected
 
 
 def test_withdraw_badge_while_off(customer, client_for_reader):
@@ -631,3 +639,35 @@ def test_withdraw_after_programme_closes(customer, client_for_reader, rewards):
 def test_withdraw_without_record_while_off(client_for_reader):
     assert _badge(client_for_reader, False).status_code == 404
     assert not ReadingStreak.objects.exists()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_read_waiting_for_the_sweep_starts_with_consent_off(
+    rewards, customer, settings
+):
+    terms = reading.current_terms()
+    assert terms is not None
+    ReadingStreak.objects.create(
+        user=customer,
+        show_badge=True,
+        last_read=timezone.localdate()
+        - timedelta(days=settings.LOYALTY_STREAK_RETENTION_DAYS + 1),
+    )
+    failures = []
+    with transaction.atomic():
+        ReadingStreak.objects.select_for_update().get(user=customer)
+        writer = in_thread(
+            lambda: reading.record_read(customer, terms), failures
+        )
+        blocked = writer.blocked_within(10)
+        deleted = tasks.purge_expired_reading_streaks.run()
+    writer.finish(30)
+    assert failures == []
+    assert blocked
+    assert deleted == 1
+    row = ReadingStreak.objects.get(user=customer)
+    assert (row.days, row.last_read, row.show_badge) == (
+        1,
+        timezone.localdate(),
+        False,
+    )

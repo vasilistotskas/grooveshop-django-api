@@ -209,16 +209,18 @@ class Overview:
 
 def overview(user) -> Overview | None:
     """``None`` for an account with no authenticator app."""
+    # The codes are decrypted inside too: a row no key opens is named with the
+    # schema bound then (``core.adapter.MFAAdapter.decrypt``).
     with _public():
         rows = {row.type: row for row in _rows(user)}
-    app = rows.get(Authenticator.Type.TOTP)
-    if app is None:
-        return None
-    codes = rows.get(Authenticator.Type.RECOVERY_CODES)
-    return Overview(
-        connected_at=app.created_at,
-        codes_left=len(codes.wrap().get_unused_codes()) if codes else 0,
-    )
+        app = rows.get(Authenticator.Type.TOTP)
+        if app is None:
+            return None
+        codes = rows.get(Authenticator.Type.RECOVERY_CODES)
+        return Overview(
+            connected_at=app.created_at,
+            codes_left=len(codes.wrap().get_unused_codes()) if codes else 0,
+        )
 
 
 def _failures_key(user) -> str:
@@ -281,9 +283,13 @@ def verify_code(user, code: str, types: Collection[str]) -> bool:
 
     A TOTP code is checked against allauth's replay record, a strict cache
     key: with Redis unreachable that raises ``StaffLoginUnavailable``, the
-    sign-in's own refusal, rather than an uncoded 500. So does a row no key
-    opens. The attempt stays counted: given back, it would leave the
-    account's other authenticator open to guessing without a limit."""
+    sign-in's own refusal, rather than an uncoded 500.
+
+    A row no key opens does not stand in the way of the account's other one:
+    a code that is good for that one is accepted. When none accepts,
+    ``StaffLoginUnavailable`` is raised, since the code may be right for the
+    row that cannot be read. The attempt stays counted: given back, it would
+    leave the other row open to guessing without a limit."""
     code = _typed(code)
     if not code:
         return False
@@ -293,14 +299,18 @@ def verify_code(user, code: str, types: Collection[str]) -> bool:
         transaction.atomic(),
     ):
         hold_account(user)
+        unreadable = False
         for authenticator in _rows(user).filter(type__in=types):
             try:
                 valid = authenticator.wrap().validate_code(code)
             except AuthenticatorUnreadable:
-                raise staff_login_limits.StaffLoginUnavailable from None
+                unreadable = True
+                continue
             if valid:
                 authenticator.record_usage()
                 return True
+        if unreadable:
+            raise staff_login_limits.StaffLoginUnavailable
     return False
 
 
@@ -433,7 +443,8 @@ def unused_recovery_codes(user, pending: Pending) -> tuple[str, ...]:
     """The recovery codes *pending* may show, as far as they still work: read
     from their row through allauth, which is the one place they are kept. Only
     from the row there was when it moved to that step: codes made since,
-    even while this page is drawn, are another browser's."""
+    even while this page is drawn, are another browser's. They are decrypted
+    in ``public`` too, as in ``overview``."""
     with _public():
         row = (
             _rows(user)
@@ -443,7 +454,7 @@ def unused_recovery_codes(user, pending: Pending) -> tuple[str, ...]:
             )
             .first()
         )
-    return tuple(row.wrap().get_unused_codes()) if row else ()
+        return tuple(row.wrap().get_unused_codes()) if row else ()
 
 
 def _end_sign_ins(user) -> str:

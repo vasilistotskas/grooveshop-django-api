@@ -13,6 +13,7 @@ import pytest
 from allauth.mfa.recovery_codes.internal.auth import RecoveryCodes
 from allauth.mfa.totp.internal.auth import TOTP, generate_totp_secret
 from django.conf import settings
+from django.core.cache import cache
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.db import connection
@@ -21,6 +22,7 @@ from django.urls import reverse
 from django_tenants.test.client import TenantClient
 from django_tenants.utils import get_public_schema_name, schema_context
 
+from admin.staff_mfa import Step
 from core.authenticator_secrets import AuthenticatorUnreadable, is_encrypted
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tests.utils.authenticators import (
@@ -32,11 +34,13 @@ from tests.utils.authenticators import (
     under_another_key,
 )
 from tests.utils.migrations import migrate
+from tests.utils.totp import frozen_totp_clock, totp_code
 from user.models import UserAccount
 
 pytestmark = pytest.mark.django_db
 
 SHARED_ID = 900_548
+PASSWORD = "S3cure-passw0rd!"
 
 
 class Person:
@@ -49,7 +53,7 @@ class Person:
             self.user = UserAccount.objects.create_user(
                 id=SHARED_ID,
                 email="mt-authenticator@example.com",
-                password="S3cure-passw0rd!",
+                password=PASSWORD,
             )
             TOTP.activate(self.user, generate_totp_secret())
             codes = RecoveryCodes.activate(self.user)
@@ -169,6 +173,80 @@ def test_the_platform_removes_a_customers_rows_in_the_stores_admin(
         assert row_of(staff.user, APP)
 
 
+def _logged(caplog) -> list[str]:
+    return [
+        r.getMessage().partition(" cannot be decrypted")[0]
+        for r in caplog.records
+        if r.name == "core.adapter"
+    ]
+
+
+class TestAStaffRowReadOnAStoresHost:
+    """The page runs in the store's schema, the row is in ``public``."""
+
+    @pytest.fixture(autouse=True)
+    def _held_totp_step(self):
+        cache.clear()
+        with frozen_totp_clock():
+            yield
+
+    @pytest.fixture
+    def staff(self) -> UserAccount:
+        return UserAccount.objects.create_user(
+            id=SHARED_ID,
+            email="mt-authenticator-staff@example.com",
+            password=PASSWORD,
+            is_staff=True,
+            is_superuser=True,
+        )
+
+    def _lose_the_codes(self, staff) -> str:
+        with schema_context(get_public_schema_name()):
+            under_another_key(staff, CODES)
+            return (
+                f"Authenticator {row_of(staff, CODES).pk} of schema "
+                f"{get_public_schema_name()}"
+            )
+
+    def test_the_persons_own_page(self, staff, mt_tenant, caplog):
+        TOTP.activate(staff, generate_totp_secret())
+        RecoveryCodes.activate(staff)
+        named = self._lose_the_codes(staff)
+        browser = TenantClient(mt_tenant)
+        with schema_context(mt_tenant.schema_name):
+            browser.force_login(staff, backend=PLATFORM_STAFF_BACKEND_PATH)
+
+        answer = browser.get(reverse("admin:two_step_verification"))
+
+        assert answer.status_code == 503
+        assert _logged(caplog) == [named]
+
+    def test_the_recovery_codes_of_a_sign_in(self, staff, mt_tenant, caplog):
+        browser, login = TenantClient(mt_tenant), reverse("admin:login")
+        secret = (
+            browser.post(
+                login,
+                {
+                    "step": "password",
+                    "username": staff.email,
+                    "password": PASSWORD,
+                },
+            )
+            .context["form"]
+            .enrolment.secret
+        )
+        shown = browser.post(
+            login, {"step": "enrol", "otp_code": totp_code(secret)}
+        )
+        assert shown.context["form"].step is Step.RECOVERY
+        named = self._lose_the_codes(staff)
+
+        answer = browser.get(login, follow=True)
+
+        assert answer.status_code == 503
+        assert set(_logged(caplog)) == {named}
+
+
 def test_the_log_names_the_schema_of_a_row_no_key_opens(people, caplog):
     customer = people[1]
     with customer.bound():
@@ -177,7 +255,6 @@ def test_the_log_names_the_schema_of_a_row_no_key_opens(people, caplog):
         with pytest.raises(AuthenticatorUnreadable):
             app.wrap().validate_code("000000")
 
-    (record,) = [r for r in caplog.records if r.name == "core.adapter"]
-    assert record.getMessage().startswith(
-        f"Authenticator {app.pk} of schema {customer.schema} cannot be "
-    )
+    assert _logged(caplog) == [
+        f"Authenticator {app.pk} of schema {customer.schema}"
+    ]

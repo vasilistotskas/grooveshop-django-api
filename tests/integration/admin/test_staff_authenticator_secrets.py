@@ -119,6 +119,43 @@ def test_either_stored_form_signs_in(person, kind, before):
     assert SESSION_KEY in client.session
 
 
+class TestNoKeyOpensTheOther:
+    """The app and the recovery codes are two rows, each its own factor."""
+
+    @pytest.mark.parametrize(
+        ("lost", "good"), [(APP, CODES), (CODES, APP)], ids=["app", "codes"]
+    )
+    def test_a_right_code_for_the_one_that_opens_signs_in(
+        self, person, lost, good
+    ):
+        under_another_key(person.user, lost)
+
+        client, answer = _sign_in(person, _good_code(person, good))
+
+        assert answer.status_code == 302
+        assert SESSION_KEY in client.session
+        assert cache.get(staff_mfa._failures_key(person.user)) is None
+
+    @pytest.mark.parametrize("lost", [APP, CODES])
+    def test_any_other_code_is_refused_and_counted(self, person, lost):
+        under_another_key(person.user, lost)
+
+        for tried in range(1, staff_mfa.MAX_FAILURES + 1):
+            client, answer = _sign_in(person, "000000")
+
+            assert [
+                str(error)
+                for error in answer.context["form"].non_field_errors()
+            ] == [UNAVAILABLE]
+            assert SESSION_KEY not in client.session
+            assert cache.get(staff_mfa._failures_key(person.user)) == tried
+
+        good = _good_code(person, CODES if lost == APP else APP)
+        client, answer = _sign_in(person, good)
+        assert SESSION_KEY not in client.session
+        assert answer.context["form"].has_error("__all__", "mfa_locked")
+
+
 class TestNoKeyOpensIt:
     @pytest.fixture(autouse=True)
     def _lost(self, person):
@@ -158,7 +195,7 @@ class TestNoKeyOpensIt:
         assert "temporarily_unavailable" in answer.content.decode()
 
     def test_the_log_names_the_row_and_no_value(self, person, caplog):
-        rows = {row_of(person.user, kind).pk for kind in (APP, CODES)}
+        rows = [row_of(person.user, kind).pk for kind in (APP, CODES)]
         stored = [
             row_of(person.user, APP).data["secret"],
             row_of(person.user, CODES).data["seed"],
@@ -166,15 +203,14 @@ class TestNoKeyOpensIt:
 
         _sign_in(person, person.codes[0])
 
-        (record,) = [r for r in caplog.records if r.name == "core.adapter"]
-        assert record.levelname == "ERROR"
-        assert record.getMessage() in {
+        lines = [r for r in caplog.records if r.name == "core.adapter"]
+        assert {(r.levelname, r.exc_info) for r in lines} == {("ERROR", None)}
+        assert sorted(r.getMessage() for r in lines) == [
             f"Authenticator {pk} of schema public cannot be decrypted with "
             "any key in FIELD_ENCRYPTION_KEYS: its owner cannot use it to "
             "sign in"
             for pk in rows
-        }
-        assert record.exc_info is None
+        ]
         assert not [value for value in stored if value in caplog.text]
 
     def test_the_attempt_stays_counted(self, person):

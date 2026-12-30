@@ -344,9 +344,11 @@ made by this form alone, so it stands for both factors.
   app or password changes. WebAuthn/passkeys are not offered for the admin login.
 
 - **No key opens the authenticator** (its key was removed from
-  `FIELD_ENCRYPTION_KEYS`): the sign-in is refused as when the cache is down,
-  "Sign-in is temporarily unavailable, try again shortly." or `503
-  staff_login_unavailable`, and an ERROR line names the row. What to do is in
+  `FIELD_ENCRYPTION_KEYS`). The app and the recovery codes are two rows: a
+  right code for the one that can be read signs in. Any other code is refused
+  as when the cache is down, "Sign-in is temporarily unavailable, try again
+  shortly." or `503 staff_login_unavailable`, and counts as a try. An ERROR
+  line names the row. What to do is in
   [`secret-encryption.md`](secret-encryption.md), "When no key opens one".
 
 ### A person changes their own (`src/admin/staff_mfa_page.py`)

@@ -94,9 +94,7 @@ class MFAAdapter(DefaultMFAAdapter):
         return encrypt_value(text)
 
     def decrypt(self, encrypted_text: str) -> str:
-        """Counterpart of ``encrypt``. A secret that is not encrypted is read
-        as it is: the pods of the release before write that form until this
-        one's rollout ends.
+        """Reads both stored forms (``docs/secret-encryption.md``).
 
         Every check of a code and every list of recovery codes comes through
         here, staff's and customers', so this is the one place that names a

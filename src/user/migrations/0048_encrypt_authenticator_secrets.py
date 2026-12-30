@@ -1,7 +1,7 @@
-"""Encrypt the authenticator secrets that are stored already.
+"""Store the authenticator secrets of every row encrypted.
 
-``core.adapter.MFAAdapter`` writes the secret of an authenticator app and the
-seed of its recovery codes encrypted; this converts the rows from before it.
+``core.adapter.MFAAdapter`` encrypts the secret of an authenticator app and the
+seed of its recovery codes; this brings the rows there are to the same form.
 ``mfa_authenticator`` is allauth's table, in ``public`` for the staff and in
 every store's schema for its customers. ``user`` is in both lists of apps too,
 so its migration runs in each of them, on that schema's own rows.
@@ -15,9 +15,8 @@ recovery code spent just before stays spent; one spent just after finds the
 encrypted seed.
 
 It can run again: a row that is encrypted is left alone. That is also how a run
-that met a lock it could not get in time goes on. What the pods of the release
-before write after it has passed is converted by ``manage.py
-rotate_tenant_secrets`` (``docs/secret-encryption.md``).
+that met a lock it could not get in time goes on. ``manage.py
+rotate_tenant_secrets`` covers the same rows (``docs/secret-encryption.md``).
 
 Backwards it changes nothing: the release before reads the encrypted form.
 """

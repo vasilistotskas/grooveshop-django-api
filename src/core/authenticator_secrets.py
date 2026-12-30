@@ -1,20 +1,18 @@
 """The secrets inside allauth's authenticator rows, and rewriting them where
 they are.
 
-``allauth.mfa`` keeps three things in ``Authenticator.data`` that let whoever
-holds them make a valid code: the ``secret`` of an authenticator app, the
-``seed`` its recovery codes are made from, and ``migrated_codes``, a list that
-stands in for the seed where codes came from another system. They are stored as
-Fernet tokens under the project's keys (``core.db.encrypted_fields``).
-allauth hands each to ``core.adapter.MFAAdapter`` on its way in and out. What
-rewrites rows that are stored goes through ``rewrite``: the migration that
-converts them and ``manage.py rotate_tenant_secrets``.
+Three values of ``Authenticator.data`` are encrypted with the project's keys
+(``core.db.encrypted_fields``): the ``secret`` of an authenticator app, the
+``seed`` of its recovery codes, and ``migrated_codes``, a list in place of the
+seed for codes that came from another system. ``core.adapter.MFAAdapter``
+encrypts and decrypts them for allauth. What rewrites rows that are stored goes
+through ``rewrite``: the migration that converts them and ``manage.py
+rotate_tenant_secrets``.
 
-**A rewrite changes the secrets and nothing else.** The same JSON says which
-recovery codes are spent (``used_mask``), so an older copy written back would
-make a spent code good again. ``rewrite`` therefore reads the row under its
-lock, the one allauth takes to spend a code, and holds that lock for one row at
-a time: a sign-in waits for one short write at most.
+**A rewrite changes the secrets and nothing else** of the JSON, which also
+says which recovery codes are spent (``used_mask``). ``rewrite`` reads the row
+under its lock, the one allauth takes to spend a code, and holds that lock for
+one row at a time: a sign-in waits for one short write at most.
 
 A passkey's row holds a public key and is never touched.
 """
@@ -56,9 +54,9 @@ class Rewrite(Enum):
     #: Removed since it was listed.
     GONE = auto()
     UNCHANGED = auto()
-    #: It held a secret that was not encrypted yet.
+    #: Encrypted with the primary key.
     ENCRYPTED = auto()
-    #: Its secrets moved to the primary key.
+    #: Moved from another key to the primary one.
     ROTATED = auto()
 
 

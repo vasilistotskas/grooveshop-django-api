@@ -83,11 +83,14 @@ derived from `SECRET_KEY`, so rotating one does not touch the other.
 
 ## Rotating the key
 
-1. Generate a new key and put it **first** in `FIELD_ENCRYPTION_KEYS`,
-   keeping the old one: `FIELD_ENCRYPTION_KEYS=<new>,<old>`. Update the
-   `backend-secrets` SealedSecret in every namespace.
-2. Deploy, so every backend and Celery pod runs with both keys. New writes
-   use `<new>`; old tokens still decrypt.
+1. Generate a new key and add it **last** in `FIELD_ENCRYPTION_KEYS`:
+   `FIELD_ENCRYPTION_KEYS=<old>,<new>`. Update the `backend-secrets`
+   SealedSecret in every namespace, and deploy. Every backend and Celery pod
+   can then read both keys, and all still write with `<old>`.
+2. Once that rollout has finished, put the new key **first**,
+   `FIELD_ENCRYPTION_KEYS=<new>,<old>`, and deploy again. New writes use
+   `<new>`; the pods this rollout replaces read them, and old tokens still
+   decrypt.
 3. Once the rollout has finished, from a `grooveshop-infrastructure` checkout, run
    `uv run -q scripts/manage-pod.py production rotate_tenant_secrets` (and the
    same with `staging` for its key), twice. It runs in a pod of its own, with the
@@ -101,9 +104,8 @@ derived from `SECRET_KEY`, so rotating one does not touch the other.
    Authenticators in S schema(s): re-encrypted N, encrypted M that were not yet; K already under the primary key.
    ```
 
-   It is idempotent, and the second run must report nothing re-encrypted and
-   nothing encrypted: a page that was saving a row while the first run passed
-   can have put the older token back. A token no configured key opens aborts
+   It is idempotent. Go on to step 4 only after a run that reports nothing
+   re-encrypted and nothing encrypted. A token no configured key opens aborts
    the run, naming the tenant and the field, or the schema and the
    authenticator's id, never a value. All of them are read before anything is
    written, so an aborted run has changed nothing. Put the missing key back,
@@ -112,8 +114,8 @@ derived from `SECRET_KEY`, so rotating one does not touch the other.
 4. Remove `<old>` from `FIELD_ENCRYPTION_KEYS` and deploy again. Never
    before step 3 has finished: whatever only `<old>` opens is lost with it.
 
-Do not skip step 2: a pod that still has only `<old>` cannot read a token
-written under `<new>`.
+Do not join steps 1 and 2 in one deploy: while it rolls out, a pod that still
+has only `<old>` cannot read a token that a new pod wrote under `<new>`.
 
 ## Authenticator secrets
 
@@ -135,8 +137,7 @@ row, which holds a public key.
 - `src/core/authenticator_secrets.py` is the one place that knows which values
   are secrets. What rewrites stored rows (a migration,
   `rotate_tenant_secrets`) goes through its `rewrite`: one row at a time, read
-  under its lock, the secrets changed and nothing else. A copy read before the
-  lock would make a recovery code spent meanwhile good again.
+  under its lock, the secrets changed and nothing else.
 - A tenant export (`dumpdata`) carries these rows encrypted, so they work
   nowhere else: a store that moves away has its customers set up their second
   factor again. The staging refresh deletes them
@@ -148,24 +149,35 @@ row, which holds a public key.
 
 ### When no key opens one
 
-No code can be checked, so no code is accepted: the sign-in is refused, never
-let through on the password alone. One ERROR line of `core.adapter` names the
-schema and the row's id at each try.
+No code can be checked against that row, so none is accepted for it: the
+sign-in is never let through on the password alone. One ERROR line of
+`core.adapter` names the schema and the row's id at each try.
 
-- **Staff**, at the admin login: "Sign-in is temporarily unavailable, try
-  again shortly." The token endpoint answers `503 staff_login_unavailable`.
-  The try counts towards the lockout like any other, because the account's
-  other row may still be readable, and guessing at it stays bounded.
-- **Customers**, at `/_allauth/`, and staff on their own "Two-step
-  verification" page: 503 `temporarily_unavailable`, the answer of every
-  security check that cannot run ([`error-contract.md`](error-contract.md)).
-  A customer who also has a passkey signs in with that.
+- **Staff**: the app and the recovery codes are two rows, and a right code for
+  the one that can be read signs in. Any other code is answered "Sign-in is
+  temporarily unavailable, try again shortly." at the admin login and `503
+  staff_login_unavailable` at the token endpoint, and counts towards the
+  lockout like a wrong one, so guessing at the readable row stays bounded.
+  Their own "Two-step verification" page answers 503 when it is the recovery
+  codes that cannot be read, which it counts.
+- **Customers**, at `/_allauth/`: 503 `temporarily_unavailable`, the answer of
+  every security check that cannot run
+  ([`error-contract.md`](error-contract.md)). allauth stops at the first row it
+  cannot read, so a right code for the other one can be refused too. A customer
+  who also has a passkey signs in with that.
 
-Put the key back if it exists anywhere: nothing else is needed. If it is lost:
+Put the key back if it exists anywhere, and the same app and recovery codes
+work again. Whoever tried several times meanwhile may still be refused until
+the limit on tries ends: up to 15 minutes for staff
+(`staff_mfa.LOCKOUT_SECONDS`), 5 for a customer (allauth's `login_failed`).
+For a staff member who cannot wait, `manage.py reset_staff_mfa <email>` ends
+the limit at once, and removes the app with it: the next login sets up a new
+one. If the key is lost:
 
 - **a staff member**: `manage.py reset_staff_mfa <email>`
   ([`api-staff-identity.md`](api-staff-identity.md)); the next login sets up
-  a new app.
+  a new app. One whose recovery codes can still be read signs in with one of
+  them and connects another app on their own page.
 - **a customer**: there is no command. A platform superuser opens the store's
   admin, System, "MFA Authenticators", and deletes the customer's rows, the
   app and the recovery codes both (recovery codes left behind would be kept,

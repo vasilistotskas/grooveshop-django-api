@@ -8,8 +8,10 @@ from django.db.models.signals import post_delete, post_save, pre_save
 from django.dispatch import Signal, receiver
 from django.http import HttpRequest
 
+from core.cache import invalidation
 from loyalty import referrals
 from loyalty import tasks as loyalty_tasks
+from loyalty.models import ReadingStreak
 from loyalty.models.tier import LoyaltyTier
 from order.enum.status import OrderStatus, PaymentStatus
 from order.models.order import Order
@@ -397,3 +399,9 @@ on_switch_change(
     plan_flags=("loyalty_enabled",),
     task="loyalty.tasks.sync_loyalty_pause",
 )
+
+
+@receiver(post_delete, sender=ReadingStreak)
+def purge_deleted_badge(sender, instance: ReadingStreak, **kwargs) -> None:
+    if instance.show_badge:
+        invalidation.mark_surface_stale("blog")

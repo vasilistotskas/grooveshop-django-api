@@ -19,7 +19,7 @@ from blog.factories.post import BlogPostFactory
 from blog.models.comment import BlogComment
 from blog.serializers.comment import BlogCommentSerializer
 from core.cache import invalidation
-from loyalty import reading
+from loyalty import reading, tasks
 from loyalty.enum import TransactionType
 from loyalty.models import PointsTransaction, ReadingStreak
 from page_config.legal_disclosures import expand_generated_blocks
@@ -564,3 +564,34 @@ def test_completed_run_keeps_badge_while_still_reading(rewards, customer):
         comment.refresh_from_db()
         badge = BlogCommentSerializer().get_reading_badge(comment)
         assert badge == ("Διαβάζω καθημερινά" if visible else None)
+
+
+def test_purge_only_past_last_read_limit(customer, settings):
+    settings.LOYALTY_STREAK_RETENTION_DAYS = 63
+    edge = timezone.localdate() - timedelta(days=63)
+    row = ReadingStreak.objects.create(user=customer, last_read=edge)
+    assert tasks.purge_expired_reading_streaks.run() == 0
+    row.last_read = edge - timedelta(days=1)
+    row.save()
+    assert tasks.purge_expired_reading_streaks.run() == 1
+    assert not ReadingStreak.objects.exists()
+    assert tasks.purge_expired_reading_streaks.run() == 0
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("show", [True, False])
+def test_sweep_purges_blog_only_for_visible_choice(customer, settings, show):
+    settings.DISABLE_CACHE = False
+    ReadingStreak.objects.create(
+        user=customer,
+        last_read=timezone.localdate()
+        - timedelta(days=settings.LOYALTY_STREAK_RETENTION_DAYS + 1),
+        show_badge=show,
+    )
+    with (
+        patch("core.tasks.invalidate_cache_surfaces_task.apply_async"),
+        patch("core.cache.service.CacheService.purge") as purge,
+    ):
+        purge.return_value.failed_surfaces = []
+        assert tasks.purge_expired_reading_streaks.run() == 1
+        assert invalidation.run_queued_purge() == (["blog"] if show else [])

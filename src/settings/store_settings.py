@@ -1429,7 +1429,7 @@ EXTRA_SETTINGS_DEFAULTS = [
         "name": "LOYALTY_STREAK_DAYS",
         "type": "int",
         "value": 7,
-        "validator": "core.setting_validators.validate_whole_from_one_setting",
+        "validator": "loyalty.setting_validators.validate_streak_days",
         "subject": "loyalty",
         "label": _("Reading days for a reward"),
         "help": _(
@@ -1442,7 +1442,7 @@ EXTRA_SETTINGS_DEFAULTS = [
         "name": "LOYALTY_STREAK_GRACE_DAYS",
         "type": "int",
         "value": 1,
-        "validator": "core.setting_validators.validate_whole_from_zero_setting",
+        "validator": "loyalty.setting_validators.validate_streak_grace",
         "subject": "loyalty",
         "label": _("Days a reader can miss"),
         "help": _(

@@ -19,6 +19,7 @@ from loyalty.setting_validators import (
     validate_streak_grace,
     validate_xp_per_level_setting,
 )
+from tenant.settings_metadata import sync_setting_metadata
 
 
 @pytest.mark.parametrize(
@@ -33,12 +34,23 @@ from loyalty.setting_validators import (
         ("LOYALTY_REFERRAL_MAX_FRIENDS", -1, 5),
         ("LOYALTY_STREAK_POINTS", -1, 0),
         ("LOYALTY_STREAK_DAYS", 0, 7),
+        (
+            "LOYALTY_STREAK_DAYS",
+            settings.LOYALTY_STREAK_MAX_DAYS + 1,
+            settings.LOYALTY_STREAK_MAX_DAYS,
+        ),
+        (
+            "LOYALTY_STREAK_GRACE_DAYS",
+            settings.LOYALTY_STREAK_MAX_GRACE_DAYS + 1,
+            settings.LOYALTY_STREAK_MAX_GRACE_DAYS,
+        ),
         ("LOYALTY_STREAK_GRACE_DAYS", -1, 1),
     ],
 )
 def test_a_store_saves_only_a_usable_value(name, refused, accepted):
     """``full_clean`` is what the admin's form runs before saving, against
     the validator path on the store's own row."""
+    sync_setting_metadata()
     row = Setting.objects.get(name=name)
     row.value = refused
 

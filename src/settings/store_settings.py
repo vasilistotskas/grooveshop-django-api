@@ -1409,6 +1409,70 @@ EXTRA_SETTINGS_DEFAULTS = [
         "unit": "friends",
     },
     {
+        "name": "LOYALTY_STREAK_POINTS",
+        "type": "int",
+        "value": 0,
+        "validator": "loyalty.setting_validators.validate_referral_setting",
+        "subject": "loyalty",
+        "label": _("Points for daily reading"),
+        "help": _(
+            "A customer with a verified email earns these points for each "
+            "completed reading streak. Keep the reward small because the "
+            "browser reports the read. Publish the rules in your loyalty "
+            "terms before turning this on."
+        ),
+        "unit": "points",
+        "none": _("Off"),
+    },
+    {
+        "name": "LOYALTY_STREAK_DAYS",
+        "type": "int",
+        "value": 7,
+        "validator": "core.setting_validators.validate_whole_from_one_setting",
+        "subject": "loyalty",
+        "label": _("Reading days for a reward"),
+        "help": _(
+            "How many days a customer must read to earn the points. "
+            "Each day counts once. Changes apply on the next reading day."
+        ),
+        "unit": "days",
+    },
+    {
+        "name": "LOYALTY_STREAK_GRACE_DAYS",
+        "type": "int",
+        "value": 1,
+        "validator": "core.setting_validators.validate_whole_from_zero_setting",
+        "subject": "loyalty",
+        "label": _("Days a reader can miss"),
+        "help": _(
+            "How many days a customer can miss in each streak without "
+            "starting again. Missed days do not count towards the reward."
+        ),
+        "unit": "days",
+    },
+    {
+        "name": "LOYALTY_STREAK_BADGE_EL",
+        "type": "string",
+        "value": "Διαβάζω καθημερινά",
+        "subject": "loyalty",
+        "label": _("Reading badge in Greek"),
+        "help": _(
+            "Shown beside comments while a reading streak is active and "
+            "the reader wants the badge. Leave blank to hide it."
+        ),
+    },
+    {
+        "name": "LOYALTY_STREAK_BADGE_EN",
+        "type": "string",
+        "value": "Daily reader",
+        "subject": "loyalty",
+        "label": _("Reading badge in English"),
+        "help": _(
+            "Shown beside comments while a reading streak is active and "
+            "the reader wants the badge. Leave blank to hide it."
+        ),
+    },
+    {
         "name": "LOYALTY_QUIZ_POINTS",
         "type": "int",
         "value": 0,

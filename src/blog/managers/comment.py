@@ -23,7 +23,7 @@ class BlogCommentQuerySet(TreeTranslatableQuerySet):
 
     def with_user(self) -> Self:
         """Select related user."""
-        return self.select_related("user")
+        return self.select_related("user__reading_streak")
 
     def with_post(self) -> Self:
         """Select related post with category and author."""

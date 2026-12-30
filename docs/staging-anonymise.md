@@ -124,7 +124,7 @@ cache-invalidated by the rewrite, and `updated_at` keeps its value.
   substring.
 - **Deleted**: the answers to the forms of a store's pages (a store asks what
   it likes, so no rule can tell a name from a colour), sessions, Knox tokens, MFA and WebAuthn authenticators, social
-  accounts and tokens, e-mail confirmations, OIDC tokens, GDPR export rows,
+  accounts and tokens, e-mail confirmations, OIDC tokens, GDPR export rows, reading streaks and badge preferences,
   search queries, notifications, stock reservations, admin log entries, the email log, its provider
   events and the suppression list (hashes under the production key),
   Conversions API logs, the agent gateway's order events (production's to

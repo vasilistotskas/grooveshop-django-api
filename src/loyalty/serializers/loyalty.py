@@ -36,6 +36,27 @@ class LoyaltySummarySerializer(serializers.Serializer):
     )
 
 
+class ReadingStreakSerializer(serializers.Serializer):
+    days = serializers.IntegerField()
+    longest = serializers.IntegerField()
+    grace_used = serializers.IntegerField()
+    completed = serializers.BooleanField()
+    read_today = serializers.BooleanField()
+    show_badge = serializers.BooleanField()
+    target = serializers.IntegerField()
+    grace_days = serializers.IntegerField()
+    points = serializers.IntegerField()
+
+
+class BadgePreferenceSerializer(serializers.Serializer):
+    show_badge = serializers.BooleanField()
+
+
+class CustomerLoyaltySummarySerializer(LoyaltySummarySerializer):
+    # Reading activity is private to the customer, outside the agent scope.
+    streak = ReadingStreakSerializer(read_only=True, allow_null=True)
+
+
 class ReferralSummarySerializer(serializers.Serializer):
     """The signed-in shopper's referral code and what it has earned.
 

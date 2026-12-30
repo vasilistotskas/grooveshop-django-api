@@ -26,6 +26,7 @@ NEW_CUSTOMER = gettext_noop("New customer bonus")
 NEW_CUSTOMER_REVERSED = gettext_noop(
     "New customer bonus reversed for order #%(order)s"
 )
+STREAK_REWARD = gettext_noop("Daily reading reward")
 QUIZ_REWARD = gettext_noop("Quiz reward")
 REFERRAL_REWARD = gettext_noop("Referral reward")
 REFERRAL_REWARD_TAKEN_BACK = gettext_noop("Referral reward taken back")
@@ -40,6 +41,7 @@ _SENTENCES = (
     EXPIRED,
     NEW_CUSTOMER,
     NEW_CUSTOMER_REVERSED,
+    STREAK_REWARD,
     QUIZ_REWARD,
     REFERRAL_REWARD,
     REFERRAL_REWARD_TAKEN_BACK,

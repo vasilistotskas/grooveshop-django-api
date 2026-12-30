@@ -3,6 +3,38 @@
 
 
 
+## v3.387.0 (2026-12-30)
+
+### Features
+
+* feat(agent): the shoppers' chat can read the store's brand guide (#1530)
+
+The gateway can read a store's brand guide for the shoppers' chat (the first step of vasilistotskas/grooveshop-agent-gateway#295).
+
+- A store setting, "Brand guide in the chat assistant", off by default.
+- `GET /api/v1/agent/internal/brand-guide`, for the gateway alone (its shared secret; 404 to anyone else). While the setting is off or no guide is saved it says only that; else the form of address, the words never translated and, per language the store serves, about, tone and examples. What to avoid is written for staff and is never in it.
+
+The line of `api-contract/ignore.txt` that expired with the storefront's v3.450.0 is gone.
+
+**Order:** the setting shows in the admin with this release, so it is merged only when the gateway's half (vasilistotskas/grooveshop-agent-gateway#340) is ready to follow at once.
+
+What's new: whats-new/chat-follows-brand-guide.yaml
+
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai -->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+* **New Features**
+  * Store administrators can enable the chat assistant to use selected brand-guide details, including tone, description, examples, preferred form of address, and terms to preserve. The setting is off by default and uses the AI budget.
+  * Added an internal gateway endpoint to provide this guidance to the chat assistant. It returns no guide details when the feature is disabled or no guide is available.
+* **Documentation**
+  * Updated product and brand-guide documentation to describe the chat assistant’s use of brand guidance and the new setting.
+
+<!-- end of auto-generated comment: release notes by coderabbit.ai --> ([`8c7e534`](https://github.com/vasilistotskas/grooveshop-django-api/commit/8c7e53483579627c7b3767d1881c4127e1047348))
+
 ## v3.386.2 (2026-12-29)
 
 ### Bug fixes

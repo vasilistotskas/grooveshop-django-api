@@ -14,16 +14,16 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='historicaltenant',
             name='vapid_public_key',
-            field=models.CharField(db_default='', default='', editable=False, max_length=87),
+            field=models.CharField(db_default='', default='', editable=False, max_length=87, verbose_name='VAPID public key'),
         ),
         migrations.AddField(
             model_name='tenant',
             name='vapid_private_key',
-            field=core.db.encrypted_fields.EncryptedCharField(db_column='vapid_private_key_encrypted', db_default='', default='', editable=False, max_length=256, serialize=False),
+            field=core.db.encrypted_fields.EncryptedCharField(db_column='vapid_private_key_encrypted', db_default='', default='', editable=False, max_length=256, serialize=False, verbose_name='VAPID private key'),
         ),
         migrations.AddField(
             model_name='tenant',
             name='vapid_public_key',
-            field=models.CharField(db_default='', default='', editable=False, max_length=87),
+            field=models.CharField(db_default='', default='', editable=False, max_length=87, verbose_name='VAPID public key'),
         ),
     ]

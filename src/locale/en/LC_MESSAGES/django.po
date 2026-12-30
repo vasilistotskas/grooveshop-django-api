@@ -3915,6 +3915,12 @@ msgstr "Break down by"
 msgid "Browser"
 msgstr "Browser"
 
+msgid "Browser authentication secret"
+msgstr "Browser authentication secret"
+
+msgid "Browser public key"
+msgstr "Browser public key"
+
 msgid "Budget (€0-€20)"
 msgstr "Budget (€0-€20)"
 
@@ -6966,6 +6972,9 @@ msgstr "Ended at"
 
 msgid "Ended: ACS answered"
 msgstr "Ended: ACS answered"
+
+msgid "Endpoint digest"
+msgstr "Endpoint digest"
 
 msgid "Ends At"
 msgstr "Ends At"
@@ -11336,6 +11345,9 @@ msgstr "Last run"
 #, python-format
 msgid "Last sent %(ago)s ago"
 msgstr "Last sent %(ago)s ago"
+
+msgid "Last subscribed"
+msgstr "Last subscribed"
 
 msgid "Last synced at"
 msgstr "Last synced at"
@@ -16274,6 +16286,9 @@ msgstr "Purpose"
 
 msgid "Purpose of movement"
 msgstr "Purpose of movement"
+
+msgid "Push endpoint"
+msgstr "Push endpoint"
 
 msgid "Push subscription"
 msgstr "Push subscription"
@@ -24842,6 +24857,12 @@ msgstr "Users with Subscriptions"
 
 msgid "Users without Subscriptions"
 msgstr "Users without Subscriptions"
+
+msgid "VAPID private key"
+msgstr "VAPID private key"
+
+msgid "VAPID public key"
+msgstr "VAPID public key"
 
 msgid "VAT"
 msgstr "VAT"

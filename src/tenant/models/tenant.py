@@ -1335,6 +1335,7 @@ class Tenant(TenantMixin, TimeStampMixinModel, UUIDModel):
     )
 
     vapid_private_key = EncryptedCharField(
+        verbose_name=_("VAPID private key"),
         serialize=False,
         max_length=256,
         editable=False,
@@ -1343,7 +1344,11 @@ class Tenant(TenantMixin, TimeStampMixinModel, UUIDModel):
         db_column="vapid_private_key_encrypted",
     )
     vapid_public_key = models.CharField(
-        max_length=87, editable=False, default="", db_default=""
+        _("VAPID public key"),
+        max_length=87,
+        editable=False,
+        default="",
+        db_default="",
     )
 
     # Audit trail for the platform control plane (plan changes,

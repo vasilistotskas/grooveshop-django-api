@@ -3921,6 +3921,12 @@ msgstr "Ανάλυση ανά"
 msgid "Browser"
 msgstr "Πρόγραμμα περιήγησης"
 
+msgid "Browser authentication secret"
+msgstr "Μυστικό ελέγχου ταυτότητας του προγράμματος περιήγησης"
+
+msgid "Browser public key"
+msgstr "Δημόσιο κλειδί του προγράμματος περιήγησης"
+
 msgid "Budget (€0-€20)"
 msgstr "Οικονομικό (€0-€20)"
 
@@ -6972,6 +6978,9 @@ msgstr "Έληξε στις"
 
 msgid "Ended: ACS answered"
 msgstr "Έληξε: η ACS απάντησε"
+
+msgid "Endpoint digest"
+msgstr "Σύνοψη της διεύθυνσης ειδοποιήσεων"
 
 msgid "Ends At"
 msgstr "Λήξη"
@@ -11347,6 +11356,9 @@ msgstr "Τελευταία εκτέλεση"
 #, python-format
 msgid "Last sent %(ago)s ago"
 msgstr "Τελευταία αποστολή πριν από %(ago)s"
+
+msgid "Last subscribed"
+msgstr "Τελευταία εγγραφή"
 
 msgid "Last synced at"
 msgstr "Τελευταίος συγχρονισμός"
@@ -16285,6 +16297,9 @@ msgstr "Σκοπός"
 
 msgid "Purpose of movement"
 msgstr "Σκοπός διακίνησης"
+
+msgid "Push endpoint"
+msgstr "Διεύθυνση ειδοποιήσεων"
 
 msgid "Push subscription"
 msgstr "Εγγραφή για ειδοποιήσεις στη συσκευή"
@@ -24847,6 +24862,12 @@ msgstr "Χρήστες με συνδρομές"
 
 msgid "Users without Subscriptions"
 msgstr "Χρήστες χωρίς συνδρομές"
+
+msgid "VAPID private key"
+msgstr "Ιδιωτικό κλειδί VAPID"
+
+msgid "VAPID public key"
+msgstr "Δημόσιο κλειδί VAPID"
 
 msgid "VAT"
 msgstr "ΦΠΑ"

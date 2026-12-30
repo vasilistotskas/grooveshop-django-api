@@ -57,8 +57,8 @@ from tenant.staff_actors import (
 )
 lazy from user.models.account import UserAccount
 
-#: Maximum length of an AI app's name stored on builder records and in presence
-#: (matches ``allauth.idp.oidc.models.Client.name``).
+#: Maximum length of an AI app's name stored on builder records
+#: (matches ``allauth.idp.oidc.models.Client.name`` and ``Client.id``).
 AGENT_MAX_LENGTH = 100
 
 

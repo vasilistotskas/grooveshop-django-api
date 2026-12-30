@@ -62,8 +62,7 @@ NEW_DOCUMENT_REVISION = 0
 
 
 def _agent_name(user: Any) -> str:
-    agent = agent_client(user)
-    return presence.bound_agent_name(agent) if agent is not None else ""
+    return agent_client(user) or ""
 
 
 def _note_agent_presence(user: Any, document_key: str) -> None:

@@ -41,12 +41,12 @@ class PresenceView(StaffView):
             "list; ones left out are let go of). Answers who ELSE has each "
             "of them open, `{documents: {key: [{id, name, since, agent}]}}`, "
             "the caller's own entry excluded (`agent` is the AI app's name "
-            "for an app's write, `null` for a person; the caller's own AI "
-            "apps are listed). A person lapses `BUILDER_PRESENCE_TTL_"
-            "SECONDS` after their last heartbeat and an AI app lapses "
-            "`BUILDER_AGENT_PRESENCE_TTL_SECONDS` after its last draft "
-            "write. It is a hint: the draft's `If-Match` revision still "
-            "decides a save."
+            "for an app, `null` for a person; the caller's own AI apps are "
+            "listed). A person lapses `BUILDER_PRESENCE_TTL_SECONDS` after "
+            "their last heartbeat; an AI app need not send a heartbeat, and "
+            "lapses `BUILDER_AGENT_PRESENCE_TTL_SECONDS` after its last "
+            "draft write or heartbeat. It is a hint: the draft's `If-Match` "
+            "revision still decides a save."
         ),
     )
     def post(self, request: Request) -> Response:

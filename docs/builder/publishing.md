@@ -393,17 +393,22 @@ caller's own AI apps are listed). It is a hint, not a lock: the draft's
 
 - Kept in the cache under the active schema (a heartbeat or app write on one
   store is invisible on another, `tests_mt/test_builder_presence_isolation.py`),
-  never in the database: a record per person and document for
-  `BUILDER_PRESENCE_TTL_SECONDS`, a separate record per `(staff, app)` and
-  document for `BUILDER_AGENT_PRESENCE_TTL_SECONDS` (written post-commit on a
-  successful AI app `save_draft`, `restore_version` or `discard_draft`; a
-  cache error is logged and never fails the save), a Redis set of members per
-  document so a read never scans, and a set of what each person has open
+  never in the database, with people and AI apps in separate keys so each kind
+  keeps its own set and record shape: for a person,
+  `builder:presence:who:<document>:<staff id>` (`{name, since}`, for
+  `BUILDER_PRESENCE_TTL_SECONDS`), the per-document set
+  `builder:presence:on:<document>`, and `builder:presence:open:<staff id>`
   (never touched by an AI app, so an app's write or heartbeat never closes the
-  person's own open documents and signing out never clears an app's record). A
-  member whose record expired drops out of the answer and out of the set at
-  the next read; `since` survives repeated heartbeats or app writes and starts
-  again after a lapse.
+  person's own open documents and signing out never clears an app's record);
+  for an AI app, `builder:presence:app:<document>:<member>`
+  (`{id, name, since, agent}`, for `BUILDER_AGENT_PRESENCE_TTL_SECONDS`,
+  written post-commit on a successful AI app `save_draft`, `restore_version` or
+  `discard_draft`, or on an app's heartbeat — an app need not send a heartbeat,
+  though one it sends counts too; a post-commit cache error is logged and never
+  fails the save) and the per-document set
+  `builder:presence:apps:<document>`. A member whose record expired drops out
+  of the answer and out of its set at the next read; `since` survives repeated
+  heartbeats or app writes and starts again after a lapse.
 - A key that is not a document key is `400 invalid_document` (`invalid_key`),
   more than `BUILDER_PRESENCE_MAX_DOCUMENTS` is `too_many_documents`; a
   refused heartbeat or refused draft write changes nothing.

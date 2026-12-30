@@ -7,14 +7,13 @@ from unittest.mock import patch
 import pytest
 from allauth.idp.oidc.models import Client
 from django.core.cache import cache
+from django.db import transaction
 from django.urls import reverse
 from redis.exceptions import ConnectionError as RedisConnectionError
 from rest_framework import status
 
 from agent.staff import STAFF_CLIENT_SCOPES
-from builder import presence
-from builder.models import AGENT_MAX_LENGTH
-from builder.presence import _agent_member, _on_key, _who_key
+from builder.presence import _agent_member, _app_key, _apps_key
 from tests.integration.builder.agent_writes.support import (
     HOME,
     PAGE,
@@ -125,19 +124,63 @@ class TestAgentPresence:
             )
 
         member = _agent_member(admin.pk, "Claude")
-        who_redis_key = cache.make_and_validate_key(_who_key(HOME, member))
-        ttl = cache._cache.get_client(who_redis_key).ttl(who_redis_key)
+        app_redis_key = cache.make_and_validate_key(_app_key(HOME, member))
+        ttl = cache._cache.get_client(app_redis_key).ttl(app_redis_key)
         assert 0 < ttl <= settings.BUILDER_AGENT_PRESENCE_TTL_SECONDS
 
-        # A person's shorter heartbeat must not shorten the per-document set
-        # below the agent's own TTL.
+        # A person's shorter heartbeat must not shorten the app's set below
+        # the agent's own TTL.
         assert _beat(api_as(admin), HOME).status_code == status.HTTP_200_OK
-        on_redis_key = cache.make_and_validate_key(_on_key(HOME))
-        set_ttl = cache._cache.get_client(on_redis_key).ttl(on_redis_key)
+        apps_redis_key = cache.make_and_validate_key(_apps_key(HOME))
+        set_ttl = cache._cache.get_client(apps_redis_key).ttl(apps_redis_key)
         assert set_ttl > settings.BUILDER_AGENT_PRESENCE_TTL_SECONDS
 
-        cache.touch(_who_key(HOME, member), 0)
+        cache.touch(_app_key(HOME, member), 0)
         assert _beat(api_as(admin), HOME).json()["documents"][HOME] == []
+
+    def test_person_keys_and_record_match_origin_main_and_stay_apart_from_apps(
+        self, admin, staff, app, django_capture_on_commit_callbacks
+    ):
+        assert _beat(api_as(admin), HOME).status_code == status.HTTP_200_OK
+        with django_capture_on_commit_callbacks(execute=True):
+            assert put(bearer(app, admin), "ai edit", 0).status_code == (
+                status.HTTP_200_OK
+            )
+
+        seen_by_staff = _beat(api_as(staff), HOME).json()["documents"][HOME]
+        person_entry = next(
+            e
+            for e in seen_by_staff
+            if e["id"] == admin.pk and e["agent"] is None
+        )
+        app_entry = next(
+            e
+            for e in seen_by_staff
+            if e["id"] == admin.pk and e["agent"] == "Claude"
+        )
+
+        # Person keys and record shape are byte for byte what origin/main
+        # writes: integer-string staff ids in the set, {name, since} in the
+        # record, and no app members mixed in.
+        assert cache.set_members(f"builder:presence:on:{HOME}") == {
+            str(admin.pk),
+            str(staff.pk),
+        }
+        assert cache.set_members(f"builder:presence:open:{admin.pk}") == {HOME}
+        assert cache.get(f"builder:presence:who:{HOME}:{admin.pk}") == {
+            "name": _display_name(admin),
+            "since": person_entry["since"],
+        }
+
+        # Apps live in their own set and record keys.
+        member = _agent_member(admin.pk, "Claude")
+        assert cache.set_members(f"builder:presence:apps:{HOME}") == {member}
+        assert cache.get(f"builder:presence:app:{HOME}:{member}") == {
+            "id": admin.pk,
+            "name": _display_name(admin),
+            "since": app_entry["since"],
+            "agent": "Claude",
+        }
 
     def test_repeated_app_writes_keep_since_and_two_apps_stay_apart(
         self, admin, app, django_capture_on_commit_callbacks
@@ -251,17 +294,33 @@ class TestAgentPresence:
         assert response.json()["draftRevision"] == 1
         assert response.json()["agent"] == "Claude"
 
-    def test_app_name_is_bounded_to_page_history_length(self, admin):
-        long_name = "A" * (AGENT_MAX_LENGTH + 40)
-        presence.record_agent(
-            staff=admin.pk,
-            name=_display_name(admin),
-            agent=long_name,
-            document=HOME,
-        )
+    @pytest.mark.django_db(transaction=True)
+    def test_rolled_back_app_save_records_no_presence(self, admin, app):
+        class _Abort(Exception):
+            pass
 
-        (entry,) = _beat(api_as(admin), HOME).json()["documents"][HOME]
-        assert entry["agent"] == "A" * AGENT_MAX_LENGTH
+        client = bearer(app, admin)
+        with pytest.raises(_Abort):
+            with transaction.atomic():
+                assert put(client, "ai edit", 0).status_code == (
+                    status.HTTP_200_OK
+                )
+                raise _Abort()
+
+        assert _beat(api_as(admin), HOME).json()["documents"][HOME] == []
+
+    def test_unchanged_app_save_records_no_presence_and_keeps_saver(
+        self, admin, app, django_capture_on_commit_callbacks
+    ):
+        save(admin, "unchanged", 0)
+
+        with django_capture_on_commit_callbacks(execute=True):
+            response = put(bearer(app, admin), "unchanged", 1)
+
+        assert response.status_code == status.HTTP_200_OK
+        assert response.json()["draftRevision"] == 1
+        assert response.json()["agent"] is None
+        assert _beat(api_as(admin), HOME).json()["documents"][HOME] == []
 
     def test_app_presence_calls_do_not_touch_persons_open_documents(
         self, admin, staff, app

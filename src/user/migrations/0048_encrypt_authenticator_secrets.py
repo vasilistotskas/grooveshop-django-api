@@ -1,38 +1,60 @@
 """Store the authenticator secrets of every row encrypted.
 
-``core.adapter.MFAAdapter`` encrypts the secret of an authenticator app and the
-seed of its recovery codes; this brings the rows there are to the same form.
 ``mfa_authenticator`` is allauth's table, in ``public`` for the staff and in
 every store's schema for its customers. ``user`` is in both lists of apps too,
 so its migration runs in each of them, on that schema's own rows.
 
-The release before keeps serving meanwhile, and reads both forms. Each row is
-read under its lock and written in a transaction of its own
-(``core.authenticator_secrets.rewrite``), hence ``atomic = False``: a sign-in
-waits for one short write, never for the whole table, and no two rows are held
-at once, so none can deadlock with a sign-in that holds both of its own. A
-recovery code spent just before stays spent; one spent just after finds the
-encrypted seed.
+Everything it does is written here, and nothing of it is shared with the code
+that reads these rows today (``core.authenticator_secrets``): what a migration
+does never changes, that code may.
 
-It can run again: a row that is encrypted is left alone. That is also how a run
-that met a lock it could not get in time goes on. ``manage.py
-rotate_tenant_secrets`` covers the same rows (``docs/secret-encryption.md``).
+Each row is read under its lock, the one allauth takes to spend a recovery
+code, and written in a transaction of its own, hence ``atomic = False``: a
+sign-in waits for one short write, never for the whole table, and no two rows
+are held at once, so none can deadlock with a sign-in that holds both of its
+own. Only the secrets change, never which codes are spent.
 
-Backwards it changes nothing: the release before reads the encrypted form.
+It can run again: a value that is encrypted is left alone, whatever its key.
+That is also how a run that met a lock it could not get in time goes on.
+Backwards it changes nothing.
 """
 
-from django.db import migrations
+from django.db import migrations, transaction
 
-from core.authenticator_secrets import encrypted, rewrite, rows_with_secrets
+from core.db.encrypted_fields import encrypt_value
+
+#: How every Fernet token begins (its version byte and the high bytes of its
+#: time, in base64); neither a base32 secret nor a hexadecimal seed can.
+FERNET_TOKEN_PREFIX = "gAAAAA"
+
+
+def _encrypted(value):
+    return (
+        value if value.startswith(FERNET_TOKEN_PREFIX) else encrypt_value(value)
+    )
 
 
 def encrypt_authenticator_secrets(apps, schema_editor):
-    model = apps.get_model("mfa", "Authenticator")
+    rows = apps.get_model("mfa", "Authenticator").objects.filter(
+        type__in=("totp", "recovery_codes")
+    )
     # A list: every row is written, and committed, while the loop goes on.
-    for pk in list(
-        rows_with_secrets(model).order_by("pk").values_list("pk", flat=True)
-    ):
-        rewrite(model, pk, encrypted)
+    for pk in list(rows.order_by("pk").values_list("pk", flat=True)):
+        with transaction.atomic():
+            row = rows.select_for_update().filter(pk=pk).first()
+            if row is None:
+                continue
+            data = dict(row.data)
+            for name in ("secret", "seed"):
+                if name in data:
+                    data[name] = _encrypted(data[name])
+            if data.get("migrated_codes") is not None:
+                data["migrated_codes"] = [
+                    _encrypted(code) for code in data["migrated_codes"]
+                ]
+            if data != row.data:
+                row.data = data
+                row.save(update_fields=["data"])
 
 
 class Migration(migrations.Migration):

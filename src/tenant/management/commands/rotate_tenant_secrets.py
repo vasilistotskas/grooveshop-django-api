@@ -7,9 +7,6 @@ and the authenticator secrets of ``public`` (staff) and of every store's
 schema, suspended stores included (their customers). Afterwards the old key
 can be removed from the setting.
 
-An authenticator secret that is not encrypted yet is encrypted, and counted
-apart.
-
 Idempotent: a token the primary key already opens is left alone, so a
 second run rewrites nothing. The tenant tokens are rewritten as they are, in
 SQL, never through the model (which would encrypt a token again), and
@@ -28,10 +25,10 @@ from django.db import connection, transaction
 from django_tenants import utils as tenant_utils
 
 from core.authenticator_secrets import (
-    Rewrite,
-    rewrite,
+    Rotation,
+    rotate,
+    rotated,
     rows_with_secrets,
-    under_primary_key,
     with_secrets,
 )
 from core.db.encrypted_fields import (
@@ -107,32 +104,29 @@ class Command(BaseCommand):
 
     def _refuse_unreadable_authenticators(self, schema: str) -> None:
         with tenant_utils.schema_context(schema):
-            for pk, data in rows_with_secrets(Authenticator).values_list(
-                "pk", "data"
-            ):
+            for pk, data in rows_with_secrets().values_list("pk", "data"):
                 try:
-                    with_secrets(data, under_primary_key)
+                    with_secrets(data, rotated)
                 except DecryptionError as exc:
                     raise self._unreadable(schema, pk, exc) from exc
 
     def _rotate_authenticators(self, schemas: list[str]) -> None:
-        done: Counter[Rewrite] = Counter()
+        done: Counter[Rotation] = Counter()
         for schema in schemas:
             with tenant_utils.schema_context(schema):
                 for pk in list(
-                    rows_with_secrets(Authenticator)
+                    rows_with_secrets()
                     .order_by("pk")
                     .values_list("pk", flat=True)
                 ):
                     try:
-                        done[rewrite(Authenticator, pk, under_primary_key)] += 1
+                        done[rotate(pk)] += 1
                     except DecryptionError as exc:
                         raise self._unreadable(schema, pk, exc) from exc
         self.stdout.write(
             f"Authenticators in {len(schemas)} schema(s): re-encrypted "
-            f"{done[Rewrite.ROTATED]}, encrypted {done[Rewrite.ENCRYPTED]} "
-            f"that were not yet; {done[Rewrite.UNCHANGED]} already under the "
-            "primary key."
+            f"{done[Rotation.ROTATED]}; {done[Rotation.UNCHANGED]} already "
+            "under the primary key."
         )
 
     @staticmethod

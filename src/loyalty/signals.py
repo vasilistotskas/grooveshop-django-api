@@ -9,7 +9,7 @@ from django.dispatch import Signal, receiver
 from django.http import HttpRequest
 
 from core.cache import invalidation
-from loyalty import referrals
+from loyalty import reading, referrals
 from loyalty import tasks as loyalty_tasks
 from loyalty.models import ReadingStreak
 from loyalty.models.tier import LoyaltyTier
@@ -402,6 +402,12 @@ on_switch_change(
 
 
 @receiver(post_delete, sender=ReadingStreak)
-def purge_deleted_badge(sender, instance: ReadingStreak, **kwargs) -> None:
+def purge_for_deleted_record(sender, instance: ReadingStreak, **kwargs) -> None:
     if instance.show_badge:
         invalidation.mark_surface_stale("blog")
+    # With rewards off the privacy policy describes daily reading only while
+    # a record is kept. Marked for every deletion, with no look for the last
+    # one: the purge is queued by the deletion's own commit, so a retry cannot
+    # lose it, and two last deletions at once cannot each see the other's row.
+    if reading.current_terms() is None:
+        invalidation.mark_surface_stale("page_config")

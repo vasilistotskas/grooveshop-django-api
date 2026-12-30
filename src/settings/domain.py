@@ -397,7 +397,9 @@ ORDER_SHIPMENT_CANCEL_SWEEP_AFTER_SECONDS = int(
 ORDER_SHIPMENT_CANCEL_RETRY_HOURS = int(
     getenv("ORDER_SHIPMENT_CANCEL_RETRY_HOURS", "24")
 )
-# A store can reward a month of reading with up to a week of missed days.
+# The longest run the validators of the two run settings accept
+# (``loyalty.setting_validators``). A reading record is kept longer than that,
+# or the sweep would delete one in the middle of a run.
 LOYALTY_STREAK_MAX_DAYS = 31
 LOYALTY_STREAK_MAX_GRACE_DAYS = 7
 LOYALTY_STREAK_RETENTION_DAYS = int(

@@ -5,12 +5,11 @@ from django.conf import settings
 from django.utils import timezone
 
 from core import celery_app
-from core.cache import invalidation
 from core.monitored_task import MonitoredTask
 from core.retention import delete_in_batches
 from core.retry import TRANSIENT_DB_ERRORS, TRANSIENT_ERRORS
 from core.utils.tenant_urls import storefront_path
-from loyalty import reading, referrals
+from loyalty import referrals
 from loyalty.models import ReadingStreak
 from loyalty.models.tier import LoyaltyTier
 from loyalty.services import LoyaltyService
@@ -193,21 +192,12 @@ def notify_loyalty_tier_up_live(self, user_id: int) -> dict:
     retry_backoff=True,
 )
 def purge_expired_reading_streaks() -> int:
-    """A badge chosen before the first read has no last reading date."""
     cutoff = timezone.localdate() - timedelta(
         days=settings.LOYALTY_STREAK_RETENTION_DAYS
     )
-    deleted = delete_in_batches(
-        ReadingStreak.objects.filter(last_read__lt=cutoff)
+    return delete_in_batches(
+        ReadingStreak.objects.filter(updated_on__lte=cutoff)
     )
-    # With rewards off, deleting the last record changes the served policy.
-    if (
-        deleted
-        and reading.current_terms() is None
-        and not ReadingStreak.objects.exists()
-    ):
-        invalidation.mark_surface_stale("page_config")
-    return deleted
 
 
 @celery_app.task(

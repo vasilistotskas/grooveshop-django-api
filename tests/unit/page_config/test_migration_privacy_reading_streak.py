@@ -15,6 +15,7 @@ from unittest import mock
 
 import pytest
 from django.apps import apps as live_apps
+from django.conf import settings
 from django.db import transaction
 from django.template.loader import render_to_string
 from django.test import TestCase
@@ -24,7 +25,6 @@ from django_tenants.utils import get_public_schema_name, tenant_context
 from core.utils.sanitize import sanitize_html
 from page_config.content_pages import pending_legal_reviews
 from page_config.legal_disclosures import served_body
-from page_config.legal_documents import current_legal_revision
 from page_config.legal_texts import (
     PRIVACY,
     PRIVACY_NEWSLETTER_CHOICE,
@@ -63,18 +63,9 @@ def _current(language: str) -> str:
     return render(migration_module.CURRENT[language])
 
 
-def test_the_new_text_is_the_live_document_at_its_revision():
-    """New stores are seeded from ``legal_texts``; migrated stores get the
-    migration's copy. Both must be the same text at the same revision."""
-    assert (migration_module.REVISION, migration_module.CURRENT) == (
-        current_legal_revision("privacy"),
-        PRIVACY,
-    )
-
-
 @pytest.mark.parametrize("language", LANGUAGES)
 def test_the_new_text_is_the_previous_one_with_the_section_added(language):
-    added = PRIVACY_READING_STREAK[language]
+    added = migration_module._ADDED[language]
     current = migration_module.CURRENT[language]
 
     assert current.count(f'{added}<section id="newsletter-choice">') == 1
@@ -99,7 +90,12 @@ def test_the_policy_shows_daily_reading_only_while_rewarded(language, points):
         following = PRIVACY_NEWSLETTER_CHOICE[language]
         with translation.override(language):
             section = (
-                render_to_string("legal/reading_streak.html") if points else ""
+                render_to_string(
+                    "legal/reading_streak.html",
+                    {"days": settings.LOYALTY_STREAK_RETENTION_DAYS},
+                )
+                if points
+                else ""
             )
 
         assert PRIVACY[language].count('<div id="reading-streak">') == 1
@@ -183,7 +179,7 @@ class TestPrivacyReadingStreak(TestCase):
         assert [
             (page.slug, update.revision, update.sections)
             for page, update in pending_legal_reviews()
-        ] == [("privacy", 17, PRIVACY_READING_STREAK)]
+        ] == [("privacy", 18, PRIVACY_READING_STREAK)]
 
     def test_a_merchant_translation_keeps_the_page_flagged(self):
         own = "<p>Our own privacy policy.</p>"

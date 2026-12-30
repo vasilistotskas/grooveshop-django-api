@@ -16,7 +16,6 @@ from django.test import RequestFactory
 from django.urls import reverse
 from django.utils import timezone
 from djmoney.money import Money
-from knox.models import get_token_model
 from rest_framework import status
 from rest_framework.test import APIClient
 
@@ -42,6 +41,7 @@ from promotion.factories.promotion import PromotionFactory
 from promotion.models import CartPromotionCode, PromotionCode
 from tests.utils.checkout_reminders import left_checkout, set_reminder_hours
 from tests.utils.concurrency import in_thread, race, wait_for_a_blocked_backend
+from tests.utils.login import signed_in_token
 from tests.utils.staff import store_staff, store_tenant
 from tests.utils.store_settings import switch_store_settings
 from user.factories.account import UserAccountFactory
@@ -682,7 +682,7 @@ class TestTheSignInMerge:
     def test_the_assistant_s_read_leaves_it_to_the_shopper(self, left_out):
         client, own, guest = left_out
         client.get(reverse("cart-item-list"), HTTP_X_CART_ID=str(guest.uuid))
-        login, _token = get_token_model().objects.create(user=own.user)
+        login, _token = signed_in_token(own.user)
         assistant = APIClient(
             headers={"X-Cart-Token": mint_cart_token(own, login)}
         )

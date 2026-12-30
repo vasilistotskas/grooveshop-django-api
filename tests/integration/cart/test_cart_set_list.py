@@ -20,7 +20,6 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 from djmoney.money import Money
-from knox.models import get_token_model
 from rest_framework import status
 from rest_framework.test import APIClient
 lazy from rest_framework.response import _MonkeyPatchedResponse
@@ -41,6 +40,7 @@ from promotion.models import CartPromotionCode
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tests.utils.concurrency import Worker, in_thread
 from tests.utils.guest_checkout import STOCK, GuestCheckout
+from tests.utils.login import signed_in_token
 from tests.utils.staff import (
     bind_store_tenant,
     store_staff,
@@ -100,7 +100,7 @@ def _signed_in(user) -> APIClient:
 
 
 def _agent(cart: Cart, **headers) -> APIClient:
-    login, _raw = get_token_model().objects.create(cart.user)
+    login, _raw = signed_in_token(cart.user)
     return APIClient(
         headers={
             "Accept-Language": "en",

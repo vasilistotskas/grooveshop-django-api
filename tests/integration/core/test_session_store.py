@@ -148,8 +148,8 @@ def _sign_in(email: str) -> str:
 
 
 def test_a_login_ended_by_an_email_change_stays_ended():
-    """A request of the other login, made after its session was ended and
-    before the change is committed."""
+    """The other login's session, read after it was ended and before the
+    change is committed."""
     account = UserAccountFactory(plain_password=PASSWORD)
     EmailAddress.objects.filter(user=account).delete()
     EmailAddress.objects.create(
@@ -166,28 +166,18 @@ def test_a_login_ended_by_an_email_change_stays_ended():
     )
     end_other_logins = logins.end_other_logins
     failures: list[BaseException] = []
-    requests = []
 
-    def then_the_other_calls(request, user):
+    def then_the_other_is_read(request, user):
         ended = end_other_logins(request, user)
         assert ended["sessions"] == 1
-        # It reads its session, then waits for this transaction to record
-        # its activity.
-        worker = in_thread(
-            lambda: _call("get", "/auth/session", session=other), failures
-        )
-        requests.append(worker)
-        assert worker.blocked_within(WAIT), failures
-        assert cache.get(_entry(other)), "it read its session"
+        in_thread(lambda: SessionStore(other).load(), failures).finish(WAIT)
+        assert cache.get(_entry(other)), "the read filled the cache"
         return ended
 
-    with patch.object(logins, "end_other_logins", then_the_other_calls):
+    with patch.object(logins, "end_other_logins", then_the_other_is_read):
         confirmed = _call("post", "/auth/email/verify", {"key": code}, own)
-    for worker in requests:
-        worker.finish(WAIT)
-
+    assert failures == []
     assert confirmed.status_code == status.HTTP_200_OK
-    assert len(requests) == 1
     assert (
         _call("get", "/auth/session", session=other).status_code
         == status.HTTP_410_GONE

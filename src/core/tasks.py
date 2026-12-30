@@ -71,7 +71,9 @@ def clear_expired_sessions_task():
             # truth: the rows allauth and knox would only clean when the
             # same user came back.
             orphaned_user_sessions = purge_orphaned_user_sessions()
-            expired_tokens = purge_expired_auth_tokens()
+        # Once the sessions are gone for good: a session ended meanwhile takes
+        # its token before its row, and two orders would wait for each other.
+        expired_tokens = purge_expired_auth_tokens()
 
         return {
             "status": "success",

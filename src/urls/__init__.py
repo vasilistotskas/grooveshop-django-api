@@ -1,13 +1,18 @@
 import re
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from functools import wraps
 from inspect import iscoroutinefunction, unwrap
 from urllib.parse import urlsplit
 
+from allauth.headless.base.response import UnauthorizedResponse
+from allauth.headless.base.views import APIView as HeadlessView
+from allauth.headless.internal import authkit
 from allauth.headless.socialaccount.views import ProviderTokenView
 from allauth.idp.oidc import views as oidc_views
 from django.conf import settings
 from django.conf.urls.i18n import i18n_patterns
 from django.contrib import admin
+from django.contrib.sessions.backends.base import UpdateError
 from django.contrib.staticfiles.urls import staticfiles_urlpatterns
 from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
@@ -245,6 +250,36 @@ def _waits_on_a_provider(callback) -> bool:
     )
 
 
+def _is_headless(callback) -> bool:
+    view_class = getattr(unwrap(callback), "view_class", None)
+    return view_class is not None and issubclass(view_class, HeadlessView)
+
+
+def _gives_the_session_back(view: Callable) -> Callable:
+    """A headless *view* that fails leaves the request with the browser's own
+    session. allauth puts the app's in its place while the view runs, saves it
+    last, and puts the browser's back after that: a save that fails would leave
+    the app's to Django's middleware, which saves it and sets it as a cookie.
+
+    A save that finds no row (``UpdateError``, ``core.session_store``) means
+    that another request ended the session meanwhile: the answer is the 410
+    that its next request gets. Any other fault goes on as it is."""
+
+    @wraps(view)
+    def answer(request, *args, **kwargs):
+        browser_session = request.session
+        try:
+            return view(request, *args, **kwargs)
+        except Exception as error:
+            request.session = browser_session
+            authkit.purge_request_user_cache(request)
+            if isinstance(error, UpdateError):
+                return UnauthorizedResponse(request, status=410)
+            raise
+
+    return answer
+
+
 def _atomic(patterns: list) -> None:
     """Run every view under *patterns* in one transaction.
 
@@ -273,14 +308,17 @@ def _atomic(patterns: list) -> None:
         if isinstance(pattern, URLResolver):
             _atomic(pattern.url_patterns)
         elif isinstance(pattern, URLPattern):
-            if _waits_on_a_provider(pattern.callback):
-                continue
-            if iscoroutinefunction(pattern.callback):
-                raise ImproperlyConfigured(
-                    f"{pattern.lookup_str} is async: a customer identity "
-                    "view must be sync to run in one transaction"
-                )
-            pattern.callback = transaction.atomic(pattern.callback)
+            callback = pattern.callback
+            if not _waits_on_a_provider(callback):
+                if iscoroutinefunction(callback):
+                    raise ImproperlyConfigured(
+                        f"{pattern.lookup_str} is async: a customer identity "
+                        "view must be sync to run in one transaction"
+                    )
+                callback = transaction.atomic(callback)
+            if _is_headless(callback):
+                callback = _gives_the_session_back(callback)
+            pattern.callback = callback
 
 
 _atomic(

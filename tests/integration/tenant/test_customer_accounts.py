@@ -31,7 +31,11 @@ from b2b.services import B2BService
 from blog.factories.post import BlogPostFactory
 from cart.factories import CartFactory, CartItemFactory
 from core import tickets
-from core.api.tokens import BoundedTokenAuthentication, is_auth_token_live
+from core.api.tokens import (
+    BoundedTokenAuthentication,
+    is_auth_token_live,
+    login_of,
+)
 from core.middleware.channels import _authenticate_ticket_inner
 from country.factories import CountryFactory
 from emails.registry import registry
@@ -54,6 +58,7 @@ from tenant.permissions import REFUSED_MESSAGE, IsCustomerAccountsEnabled
 from tests.utils.checkout import quoted_body
 from tests.utils.emails import open_email_gates  # noqa: F401
 from tests.utils.legal import shown_legal_documents
+from tests.utils.login import signed_in_token
 from tests.utils.mail import multipart_email
 from tests.utils.routes import routes
 from tests.utils.shipping import enable_rate
@@ -370,7 +375,7 @@ def test_a_customer_token_is_no_sign_in_without_accounts(
 
     switch_store_settings(CUSTOMER_ACCOUNTS_ENABLED=on)
     _store_host(bind_tenant_and_schema)
-    _instance, token = AuthToken.objects.create(shopper)
+    _instance, token = signed_in_token(shopper)
 
     result = BoundedTokenAuthentication().authenticate(
         Request(_bearer_request(token))
@@ -385,7 +390,7 @@ def test_an_ignored_token_is_not_renewed(shopper, bind_tenant_and_schema):
 
     switch_store_settings(CUSTOMER_ACCOUNTS_ENABLED=False)
     _store_host(bind_tenant_and_schema)
-    instance, token = AuthToken.objects.create(shopper)
+    instance, token = signed_in_token(shopper)
     expiry = instance.expiry
 
     BoundedTokenAuthentication().authenticate(Request(_bearer_request(token)))
@@ -400,7 +405,7 @@ def test_an_account_endpoint_refuses_a_token_from_before_the_switch_off(
 ):
     switch_store_settings(CUSTOMER_ACCOUNTS_ENABLED=on)
     _store_host(bind_tenant_and_schema)
-    _instance, token = AuthToken.objects.create(shopper)
+    _instance, token = signed_in_token(shopper)
     client = APIClient()
     client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
 
@@ -485,7 +490,7 @@ def test_the_cart_agent_token_dies_with_the_accounts(
 
     switch_store_settings(CUSTOMER_ACCOUNTS_ENABLED=on)
     _store_host(bind_tenant_and_schema)
-    instance, _token = AuthToken.objects.create(shopper)
+    instance, _token = signed_in_token(shopper)
 
     assert is_auth_token_live(shopper.pk, instance.digest) is on
 
@@ -497,13 +502,13 @@ def test_a_websocket_ticket_from_before_the_switch_off_is_refused(
 
     switch_store_settings(CUSTOMER_ACCOUNTS_ENABLED=on)
     _store_host(bind_tenant_and_schema)
-    instance, _token = AuthToken.objects.create(shopper)
+    instance, _token = signed_in_token(shopper)
     ticket = tickets.mint(tickets.WEBSOCKET, instance.digest, 60)
 
     user, login = _authenticate_ticket_inner(ticket, AuthToken)
 
     assert (user == shopper) is on
-    assert login == (instance.digest if on else None)
+    assert login == (login_of(instance.digest) if on else None)
     if not on:
         assert isinstance(user, AnonymousUser)
 
@@ -511,7 +516,7 @@ def test_a_websocket_ticket_from_before_the_switch_off_is_refused(
 def test_the_platform_host_is_never_gated(shopper):
     """On the public schema every identity is the platform's own."""
 
-    _instance, token = AuthToken.objects.create(shopper)
+    _instance, token = signed_in_token(shopper)
     switch_store_settings(CUSTOMER_ACCOUNTS_ENABLED=False)
 
     result = BoundedTokenAuthentication().authenticate(
@@ -659,7 +664,7 @@ def test_a_guest_checks_out_on_a_store_without_accounts(
     product = ProductFactory(stock=5, num_images=0, num_reviews=0, active=True)
     cart = CartFactory(user=None)
     CartItemFactory(cart=cart, product=product, quantity=1)
-    _instance, token = AuthToken.objects.create(shopper)
+    _instance, token = signed_in_token(shopper)
     switch_store_settings(
         CATALOGUE_ENABLED=True,
         CART_ENABLED=True,

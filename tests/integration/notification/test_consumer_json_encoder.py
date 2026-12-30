@@ -3,6 +3,7 @@
 must reach the socket instead of raising ``TypeError``."""
 
 import json
+import time
 import uuid
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -15,6 +16,8 @@ from notification.consumers import NotificationConsumer
 @pytest.mark.asyncio
 async def test_send_notification_serializes_non_json_types():
     consumer = NotificationConsumer()
+    # It has just looked at its login: this is about the message alone.
+    consumer.looked_at = time.monotonic()
     sent_payloads: list[str] = []
 
     async def fake_send(text_data=None, bytes_data=None):

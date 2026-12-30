@@ -32,7 +32,7 @@ from knox.settings import CONSTANTS, knox_settings
 from knox.signals import token_expired
 from rest_framework import exceptions
 
-from core.api.tokens import BoundedTokenAuthentication
+from core.api.tokens import BoundedTokenAuthentication, session_signs_in
 
 # Set on every user object this class authenticates. Imported from the
 # auth-backends module so the stamp is ONE symbol project-wide — the
@@ -75,6 +75,8 @@ class PlatformStaffTokenAuthentication(BoundedTokenAuthentication):
       ``TenantRolePermissionBackend`` grants to — so a staff API
       request resolves ``user.has_perm(...)`` through the same policy
       as the admin, and an id- or email-colliding customer never can.
+    - **The admin sign-in behind a builder session.** A ``builder`` token
+      works only while the admin session it was opened from exists.
     - **A per-request ``is_staff`` check.** knox's ``validate_user``
       checks only ``is_active``; the standing revocation flow clears
       ``is_staff``, and an outstanding token must die with it — not at
@@ -83,9 +85,9 @@ class PlatformStaffTokenAuthentication(BoundedTokenAuthentication):
     ``authenticate_credentials`` reimplements knox's lookup loop
     because knox 5.1.0 hardwires ``get_token_model()`` inside the
     method — there is no model hook to override. The loop is kept
-    byte-for-byte in shape (cleanup, digest compare, AUTO_REFRESH
-    renewal) so behavioural parity with the customer path survives
-    knox upgrades reviewably.
+    byte-for-byte in shape (cleanup, digest compare), but for the
+    AUTO_REFRESH renewal, which comes after every check, so behavioural
+    parity with the customer path survives knox upgrades reviewably.
     """
 
     token_model_name = "tenant.PlatformStaffToken"
@@ -98,14 +100,25 @@ class PlatformStaffTokenAuthentication(BoundedTokenAuthentication):
         if result is None:
             return None
         auth_token = result[1]
-        if (
-            auth_token.scope == StaffTokenScope.BUILDER
-            and not _on_builder_route(request)
-        ):
-            raise exceptions.AuthenticationFailed(
-                _("This staff token is for the page builder only."),
-                code="staff_token_scope",
-            )
+        if auth_token.scope == StaffTokenScope.BUILDER:
+            if not _on_builder_route(request):
+                raise exceptions.AuthenticationFailed(
+                    _("This staff token is for the page builder only."),
+                    code="staff_token_scope",
+                )
+            # The admin's sessions are in the store's schema, bound here. The
+            # key is read again with the session, in one statement: it may be
+            # moving to a new one.
+            if not session_signs_in(
+                self.token_model.objects.filter(pk=auth_token.pk).values(
+                    "session_key"
+                ),
+                result[0],
+                staff=True,
+            ):
+                raise exceptions.AuthenticationFailed(
+                    _("Invalid staff token."), code="invalid_token"
+                )
         if membership.outside_staff_surface(request, result[0]):
             return None
         return result
@@ -145,7 +158,7 @@ class PlatformStaffTokenAuthentication(BoundedTokenAuthentication):
         """A builder session ends at its expiry; only an API token is
         pushed forward by use."""
         if auth_token.scope == StaffTokenScope.API:
-            super().renew_token(auth_token)
+            self.renew_in_knox(auth_token)
 
     def authenticate_header(self, request):
         # Doubles as the Authorization keyword knox matches on AND the
@@ -176,8 +189,6 @@ class PlatformStaffTokenAuthentication(BoundedTokenAuthentication):
                 if not compare_digest(digest, auth_token.digest):
                     continue
 
-                if knox_settings.AUTO_REFRESH and auth_token.expiry:
-                    self.renew_token(auth_token)
                 user, auth_token = self.validate_user(auth_token)
                 self.enforce_absolute_age(auth_token)
                 setattr(user, PLATFORM_IDENTITY_ATTR, True)
@@ -189,6 +200,11 @@ class PlatformStaffTokenAuthentication(BoundedTokenAuthentication):
         # about the tenant the REQUEST is on, and inside that block
         # ``connection`` reports public.
         self._require_store_access(authenticated[0])
+        # Renewed once nothing refuses it.
+        auth_token = authenticated[1]
+        if knox_settings.AUTO_REFRESH and auth_token.expiry:
+            with schema_context(get_public_schema_name()):
+                self.renew_token(auth_token)
         return authenticated
 
     def _require_store_access(self, user):

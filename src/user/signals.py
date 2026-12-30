@@ -10,9 +10,11 @@ from allauth.account.signals import (
     email_confirmed,
     password_changed,
     password_reset,
+    password_set,
     user_signed_up,
 )
 from allauth.socialaccount.models import SocialLogin
+from allauth.usersessions.models import UserSession
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.signals import (
@@ -22,10 +24,13 @@ from django.contrib.auth.signals import (
 )
 from django.db.models.signals import post_save, pre_delete
 from django.dispatch import receiver
+from django.utils import timezone
 from knox.models import get_token_model
 
+from core.session_store import session_key_changed
 from tenant.celery import dispatch_on_commit
 from user import tasks
+from user.models.login_token import LoginToken
 from user.models.photo_removal import PhotoRemoval
 from user.models.subscription import SubscriptionTopic, UserSubscription
 from user.services import logins, mailbox_proof, photo_removal
@@ -50,6 +55,15 @@ logger = logging.getLogger(__name__)
 # allauth's authentication_step_completed adds the per-step granularity
 # (e.g. password accepted but 2FA still pending). Never log credentials.
 # ---------------------------------------------------------------------------
+
+
+@receiver(user_logged_in, dispatch_uid="user.date_the_login")
+def date_the_login(sender, request, user, **kwargs):
+    """A sign-in over a session that is signed in already (a passkey) keeps the
+    session and allauth's row of it: the login starts anew."""
+    UserSession.objects.filter(session_key=request.session.session_key).update(
+        created_at=timezone.now()
+    )
 
 
 @receiver(user_logged_in, dispatch_uid="user.log_auth_login")
@@ -93,6 +107,23 @@ def log_auth_login_failed(sender, credentials, request=None, **kwargs):
     )
 
 
+@receiver(session_key_changed, dispatch_uid="user.follow_session_key")
+def follow_session_key(sender, session, former, **kwargs):
+    """A customer's session under a new key keeps its API token, and its row
+    in the list of the customer's sessions."""
+    for model in (LoginToken, UserSession):
+        model.objects.filter(session_key=former).update(
+            session_key=session.session_key
+        )
+
+
+@receiver(user_logged_out, dispatch_uid="user.clear_up_on_logout")
+def clear_up_on_logout(sender, request, **kwargs):
+    """Django sends the signal while the session is still there. Its user may
+    be none: a deactivated customer signs out too."""
+    logins.clear_up([request.session.session_key])
+
+
 @receiver(user_logged_out, dispatch_uid="user.log_auth_logout")
 def log_auth_logout(sender, request, user, **kwargs):
     logger.info(
@@ -123,11 +154,13 @@ def _broadcast_force_logout(user) -> None:
 
 
 @receiver(
-    password_changed, dispatch_uid="user.revoke_knox_tokens_on_password_change"
+    [password_changed, password_set],
+    dispatch_uid="user.revoke_knox_tokens_on_password_change",
 )
 def revoke_knox_tokens_on_password_change(request, user, **kwargs):
     """
-    Revoke all Knox access tokens when the user changes their password.
+    Revoke all Knox access tokens when the user changes their password, or
+    sets a first one.
     ACCOUNT_LOGOUT_ON_PASSWORD_CHANGE = True handles allauth sessions;
     this ensures Knox tokens (used for REST API + WebSocket) are also
     invalidated so any active API clients lose access immediately.

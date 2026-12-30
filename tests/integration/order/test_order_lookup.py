@@ -26,6 +26,7 @@ from order.factories.order import OrderFactory
 from order.models.order import Order
 from order.throttles import OrderLookupThrottle
 from order.views.order.viewset import OrderViewSet
+from tests.utils.login import signed_in_token
 from user.factories.account import UserAccountFactory
 
 pytestmark = pytest.mark.django_db
@@ -56,7 +57,7 @@ def _guest_order():
 
 
 def _cart_token_for(user) -> str:
-    auth_token, _raw = AuthToken.objects.create(user)
+    auth_token, _raw = signed_in_token(user)
     cart = CartFactory(user=user, num_cart_items=0)
     return mint_cart_token(cart, auth_token)
 

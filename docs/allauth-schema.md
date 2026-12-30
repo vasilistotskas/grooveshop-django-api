@@ -80,6 +80,87 @@ A new correction is a hook on the adapter where allauth offers one, otherwise
 an entry in `CORRECTIONS`, and in both cases a case in the contract test that
 fails without it.
 
+## A token works only while its login exists
+
+The API token (`meta.access_token`) belongs to the session it was given with
+(`X-Session-Token`). A row of `user.LoginToken` links the two, written with the
+token, and one session has one token. Every request with the token looks the
+session up (`core.api.tokens.session_signs_in`, one query): its row in
+`django_session` exists and has not expired, and it still signs the customer in, as
+Django decides it for the session's own requests. Otherwise the answer is 401,
+however the session ended:
+
+* signed out, or ended from another one, or with all of them;
+* run out, or replaced by another customer's sign-in in the same session;
+* refused, because the account's password was set, changed, reset or hashed anew
+  since, or the account is not active.
+
+A token with no link is refused too.
+
+**Every sign-in brings a token.** An answer that says the customer is signed in
+(`meta.is_authenticated`) carries `meta.access_token` when the session has no token
+that is there (`TenantHeadlessAdapter.populate_response_meta`): where the same
+customer signed in once more, by a provider for one, which makes a new session and
+ends the one before; where the customer's eleventh sign-in took the oldest login's
+token (`TOKEN_LIMIT_PER_USER`); and where it ran out while the session goes on. Of two
+answers at once one brings it. Such a token takes no other login's place. Clients read
+tokens from these answers alone, so no other brings one, the changed email address below
+excepted.
+
+**How long.** The token is renewed by use, once a day at most, to seven days from
+then and to thirty from the sign-in, and the session's row is moved with it
+(`BoundedTokenAuthentication.renew_token`). knox skips a renewal that adds less than
+a day, so a customer who comes every day signs in again in the course of the
+thirtieth day. One who stays away goes on with a new token as long as the session's
+row lasts, fourteen days from the last time it was saved, and never past thirty days
+from the sign-in. Every token of a session counts its age from the last sign-in
+(`created_at` of allauth's row of the session): a passkey used over a session that is
+signed in starts it anew; a changed email address does not, since its code proves the new
+mailbox and allauth asks for no fresh confirmation of the person
+(`ACCOUNT_REAUTHENTICATION_REQUIRED` is off).
+
+**A new key for the same session.** When the secret key was replaced, Django gives a
+signed-in session a new key. Whatever names a session by its key moves with it, in
+the same transaction, in a receiver of `core.session_store.session_key_changed`; a
+new field that holds such a key fails `tests/unit/core/test_session_key_fields.py`
+until that is decided. A session ended from another one while it is getting its new key
+ends under that key; when the ending is the first of the two, by milliseconds, it does
+not reach the new key, and that session goes on until it is ended again. The two can
+also wait for each other: PostgreSQL then stops one of them, and nothing of it is kept.
+
+The shopping assistant's cart token ([`docs/cart-agent-token.md`](cart-agent-token.md))
+asks the same. An open socket belongs to the session: it asks whether that signs the
+customer in, whatever token or key the session has by now, so it goes on when the token
+was replaced, taken by the limit or ran out. It asks when it has joined its group and
+when a sign-out or another ending tells the customer's sockets to look (`push_force_logout`), and closes
+with 4003. After an ending that tells nobody (a session that ran out, a deactivated
+customer) it asks at the next ping or before the next message, at most once in
+`NOTIFICATION_LOGIN_LOOK_SECONDS` (20):
+
+* a message reaches the socket at most 20 seconds after such an ending;
+* a socket that pings, every 30 seconds as the storefront's does, is closed at most 50
+  seconds after it; one that sends no ping stays open until the next message for it,
+  which it does not get.
+
+A look that fails (the database is away) says nothing of the login: the socket stays and
+goes on, and the next look due asks again.
+
+`UserSessionsAdapter` and the `user_logged_out` receiver delete the token of a
+session that ends (`user.services.logins.clear_up`), so that ended ones do not use
+up the customer's limit; the nightly clean-up deletes what is left. No refusal waits
+for either. Two endings at once wait for each other. A request whose own session is
+ended while it runs answers the 410 that its next one gets, and changes nothing where
+the view runs in a transaction (all but those that wait on a provider, `urls._atomic`).
+Another fault while the session is saved is a 500 and ends nothing.
+
+**In the admin,** deleting a row of "API Tokens" or "User Sessions", or a selection of
+them, ends the login it belongs to in the same way (`admin.system`); a token that no
+session has is only deleted. Neither is added there: a sign-in alone makes one. On the platform's admin a row of "User Sessions" is a staff
+member's, and their session ends on whichever host it is.
+
+The AI agents the customer connected hold tokens of their own, which a sign-out
+leaves: they belong to the account, not to a browser.
+
 ## Changing the email address
 
 `ACCOUNT_CHANGE_EMAIL` is on: a confirmed address replaces the one before it.
@@ -93,18 +174,17 @@ The change ends every login of the customer but the one that made it
   old token answers 401 from then on. `X-Session-Token` stays the same.
 * Every other session (410), API token, WebSocket ticket and AI agent token of
   the customer ends. A session ends in the cache at the commit too
-  (`src/core/session_store.py`, the project's `SESSION_ENGINE`). The forced
-  logout names the login that goes on (`user.tasks.push_force_logout`), so its
-  sockets stay open and the others close with 4003. A session knows its own token by the digest that
-  `core.api.tokens.SessionTokenStrategy` notes in it.
+  (`src/core/session_store.py`, the project's `SESSION_ENGINE`). Their sockets
+  close; those of the session that goes on stay open.
 * A request with no signed-in app session of that customer (a sign-up confirming
   its address, allauth's own pages) gets no token from the change; the sign-up's
   sign-in brings its own. A password reset finished in a signed-in session gets
   none either: it ends that session.
 * Choosing the address that is primary already ends nothing.
 
-A password change or reset ends every login, the caller's included
-(`ACCOUNT_LOGOUT_ON_PASSWORD_CHANGE`), and the customer signs in again.
+A password set for the first time, changed or reset ends every login, the
+caller's included (`ACCOUNT_LOGOUT_ON_PASSWORD_CHANGE`), and the customer signs in
+again.
 
 An address another account holds answers the add as a free one does. Its code
 goes to that mailbox, and only entering it says `email_taken`.

@@ -32,6 +32,7 @@ from knox.crypto import hash_token
 from knox.models import get_token_model
 from rest_framework import status
 
+from core.api.tokens import is_login_live, login_of
 from core.middleware.channels import _authenticate_ticket_inner
 from tests.utils.dispatch import assert_published_once
 from user.factories.account import UserAccountFactory
@@ -197,12 +198,15 @@ def test_another_customer_keeps_every_login(account):
     assert AgentToken.objects.filter(user=stranger).count() == 1
 
 
-def test_the_forced_logout_spares_the_session_through_later_changes(
+def test_its_sockets_go_on_through_one_change_after_another(
     account, django_capture_on_commit_callbacks
 ):
-    own = _sign_in(account)
-    _sign_in(account)
-    kept = own.digest
+    """A socket belongs to the session: the token it was opened with is
+    replaced, the login is not."""
+    own, other = _sign_in(account), _sign_in(account)
+    its_login, other_login = login_of(own.digest), login_of(other.digest)
+    assert its_login is not None
+    assert other_login is not None
 
     for address in (NEW_ADDRESS, "second.address@example.com"):
         code = _add_address(own, address)
@@ -210,13 +214,14 @@ def test_the_forced_logout_spares_the_session_through_later_changes(
             patch(PUSH) as push,
             django_capture_on_commit_callbacks(execute=True),
         ):
-            confirmed = _confirm(own, code)
-        renewed = hash_token(confirmed.json()["meta"]["access_token"])
-        assert_published_once(push)
-        user_id, _revoked_at, *logins = push.call_args.kwargs["args"]
-        assert user_id == account.pk
-        assert logins == [kept, renewed]
-        kept = renewed
+            assert _confirm(own, code).status_code == status.HTTP_200_OK
+        assert is_login_live(its_login) is True
+        assert is_login_live(other_login) is False
+        # The first change ended the other login; the second ended none.
+        if address == NEW_ADDRESS:
+            assert_published_once(push, [account.pk, 0])
+        else:
+            push.assert_not_called()
 
 
 def test_the_token_is_on_the_answer_that_changed_the_address_only(account):
@@ -337,8 +342,7 @@ def test_a_change_with_no_request_keeps_no_login(account):
 def test_a_sign_up_that_confirms_its_address_spares_no_login(
     django_capture_on_commit_callbacks,
 ):
-    """Its token comes from its sign-in, and its push is any other change's:
-    two values."""
+    """Its token comes from its sign-in, and there is no other to tell."""
     mail.outbox.clear()
     created = _call(
         "post", "/auth/signup", {"email": NEW_ADDRESS, "password": PASSWORD}
@@ -358,7 +362,7 @@ def test_a_sign_up_that_confirms_its_address_spares_no_login(
 
     assert confirmed.status_code == status.HTTP_200_OK
     account = UserAccount.objects.get(email=NEW_ADDRESS)
-    assert [len(call.kwargs["args"]) for call in push.call_args_list] == [2]
+    push.assert_not_called()
     assert list(
         AuthToken.objects.filter(user=account).values_list("digest", flat=True)
     ) == [hash_token(confirmed.json()["meta"]["access_token"])]
@@ -405,16 +409,3 @@ def test_choosing_the_address_that_is_primary_already_ends_nothing(account):
         assert _session_status(login) == status.HTTP_200_OK
         assert _account_status(account, login.api) == status.HTTP_200_OK
     assert AgentToken.objects.filter(user=account).count() == 1
-
-
-def test_a_session_from_before_the_note_was_kept_gets_a_token_too(account):
-    """Its sockets are closed with the others, and come back with the token."""
-    own = _sign_in(account)
-    session = SessionStore(session_key=own.session)
-    del session["grooveshop_login"]
-    session.save()
-
-    renewed = _change_address(own).json()["meta"]["access_token"]
-
-    assert _account_status(account, renewed) == status.HTTP_200_OK
-    assert _session_status(own) == status.HTTP_200_OK

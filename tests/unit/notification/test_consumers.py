@@ -1,15 +1,31 @@
 import json
-import time
-from unittest.mock import AsyncMock, MagicMock, patch
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock, call, patch
 
+import pytest
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
+from django.db import OperationalError
 from django.test import SimpleTestCase
 from uvicorn.protocols.utils import ClientDisconnected
 
-from notification.consumers import NotificationConsumer
+from notification.consumers import (
+    HEARTBEAT_PING,
+    HEARTBEAT_PONG,
+    NotificationConsumer,
+)
 
 User = get_user_model()
+
+
+@pytest.fixture(autouse=True)
+def login_goes_on():
+    """The look at the database, answered here: the login goes on."""
+    with patch(
+        "notification.consumers.channels.login_goes_on",
+        AsyncMock(return_value=True),
+    ) as look:
+        yield look
 
 
 # The consumer only reads attributes off the scope's user, so unsaved
@@ -23,7 +39,7 @@ class TestNotificationConsumer(SimpleTestCase):
         user = _user()
 
         consumer = NotificationConsumer()
-        consumer.scope = {"user": user}
+        consumer.scope = {"user": user, "login": 7}
         consumer.channel_layer = MagicMock()
         consumer.channel_layer.group_add = AsyncMock()
         consumer.channel_layer.group_discard = AsyncMock()
@@ -60,7 +76,7 @@ class TestNotificationConsumer(SimpleTestCase):
         staff_user = _user(is_staff=True)
 
         consumer = NotificationConsumer()
-        consumer.scope = {"user": staff_user}
+        consumer.scope = {"user": staff_user, "login": 7}
         consumer.channel_layer = MagicMock()
         consumer.channel_layer.group_add = AsyncMock()
         consumer.channel_layer.group_discard = AsyncMock()
@@ -85,7 +101,7 @@ class TestNotificationConsumer(SimpleTestCase):
         user = _user()
 
         consumer = NotificationConsumer()
-        consumer.scope = {"user": user}
+        consumer.scope = {"user": user, "login": 7}
         consumer.channel_layer = MagicMock()
         consumer.channel_layer.group_add = AsyncMock()
         consumer.channel_name = "test_channel"
@@ -202,7 +218,7 @@ class TestNotificationConsumer(SimpleTestCase):
 
     @patch("notification.consumers.logger")
     async def test_send_notification_with_logging(self, mock_logger):
-        consumer = NotificationConsumer()
+        consumer = await _connected()
         consumer.send = AsyncMock()
 
         event = {"type": "test", "message": "Test notification"}
@@ -214,7 +230,7 @@ class TestNotificationConsumer(SimpleTestCase):
     async def test_receive_answers_the_heartbeat_ping_with_pong(self):
         """The storefront closes a socket that does not answer its ping
         within 5 seconds, so the answer is what keeps the socket open."""
-        consumer = NotificationConsumer()
+        consumer = await _connected()
         consumer.send = AsyncMock()
 
         await consumer.receive(text_data="ping")
@@ -236,7 +252,7 @@ class TestNotificationConsumer(SimpleTestCase):
 
 async def _connected(**scope):
     consumer = NotificationConsumer()
-    consumer.scope = {"user": _user(), **scope}
+    consumer.scope = {"user": _user(), "login": 7, **scope}
     consumer.channel_layer = MagicMock()
     consumer.channel_layer.group_add = AsyncMock()
     consumer.channel_layer.group_discard = AsyncMock()
@@ -247,81 +263,127 @@ async def _connected(**scope):
     return consumer
 
 
-class TestForceLogoutKeepsALaterSignIn(SimpleTestCase):
-    """The force.logout push follows the change on Celery, so it can arrive
-    after the user signed in again. A socket that authenticated after the
-    revocation is the new sign-in, not a revoked session."""
+class TestASocketClosesWithItsLogin(SimpleTestCase):
+    """It looks when it has joined its group, when it is told that a login of
+    the customer ended, and at each heartbeat."""
 
-    async def test_a_logout_revoked_before_the_socket_signed_in_is_ignored(
-        self,
-    ):
+    @pytest.fixture(autouse=True)
+    def _login(self, login_goes_on, settings):
+        self.login_goes_on = login_goes_on
+        self.settings_ = settings
+        settings.NOTIFICATION_LOGIN_LOOK_SECONDS = 0
+
+    async def test_it_looks_at_its_own_login_in_its_own_store(self):
+        tenant = SimpleNamespace(schema_name="a_store")
+
+        await _connected(tenant=tenant)
+
+        self.login_goes_on.assert_awaited_once_with(7, tenant)
+
+    async def test_a_login_that_ended_before_it_joined_closes_it(self):
+        self.login_goes_on.return_value = False
+
         consumer = await _connected()
 
-        await consumer.force_logout(
-            {"type": "force.logout", "revoked_at": time.time() - 60}
-        )
+        consumer.accept.assert_awaited_once_with()
+        consumer.close.assert_awaited_once_with(code=4003)
 
-        consumer.close.assert_not_called()
-
-    async def test_a_logout_revoked_after_the_socket_signed_in_closes_it(
-        self,
-    ):
+    async def test_told_of_an_ending_it_closes_only_with_its_own_login(self):
         consumer = await _connected()
 
-        await consumer.force_logout(
-            {"type": "force.logout", "revoked_at": time.time() + 60}
-        )
+        await consumer.force_logout({"type": "force.logout", "revoked_at": 0})
+        consumer.close.assert_not_called()
 
+        self.login_goes_on.return_value = False
+        await consumer.force_logout({"type": "force.logout", "revoked_at": 0})
         consumer.close.assert_awaited_once_with(code=4003)
 
+    async def test_a_heartbeat_of_an_ended_login_is_not_answered(self):
+        consumer = await _connected()
+        consumer.send = AsyncMock()
 
-class TestForceLogoutSparesTheLoginThatMadeTheChange(SimpleTestCase):
-    @staticmethod
-    def _logout(kept, renewed):
-        return {
-            "type": "force.logout",
-            "revoked_at": time.time() + 60,
-            "kept_login": kept,
-            "renewed_login": renewed,
-        }
+        await consumer.receive(text_data=HEARTBEAT_PING)
+        consumer.send.assert_awaited_once_with(text_data=HEARTBEAT_PONG)
+        consumer.close.assert_not_called()
 
-    async def test_its_socket_stays_open_through_one_change_after_another(
-        self,
+        self.login_goes_on.return_value = False
+        await consumer.receive(text_data=HEARTBEAT_PING)
+        consumer.send.assert_awaited_once()
+        consumer.close.assert_awaited_once_with(code=4003)
+
+    async def test_pings_inside_the_period_are_answered_without_a_look(self):
+        self.settings_.NOTIFICATION_LOGIN_LOOK_SECONDS = 20
+        consumer = await _connected()
+        consumer.send = AsyncMock()
+        self.login_goes_on.return_value = False
+
+        for _ in range(3):
+            await consumer.receive(text_data=HEARTBEAT_PING)
+
+        assert consumer.send.await_count == 3
+        self.login_goes_on.assert_awaited_once()
+
+        consumer.looked_at -= 20
+        await consumer.receive(text_data=HEARTBEAT_PING)
+        consumer.close.assert_awaited_once_with(code=4003)
+
+    async def test_a_message_is_not_passed_on_to_an_ended_login(self):
+        consumer = await _connected()
+        consumer.send = AsyncMock()
+        await consumer.send_notification({"message": "first"})
+        consumer.send.assert_awaited_once()
+
+        self.login_goes_on.return_value = False
+        for _ in range(2):
+            await consumer.send_notification({"message": "later"})
+
+        consumer.send.assert_awaited_once()
+        consumer.close.assert_awaited_once_with(code=4003)
+        consumer.channel_layer.group_discard.assert_awaited_once()
+        assert self.login_goes_on.await_count == 3, "closed once, for good"
+
+    async def test_messages_and_pings_share_one_look_in_a_period(self):
+        self.settings_.NOTIFICATION_LOGIN_LOOK_SECONDS = 20
+        consumer = await _connected()
+        consumer.send = AsyncMock()
+
+        await consumer.send_notification({"message": "at once"})
+        self.login_goes_on.assert_awaited_once()
+        consumer.looked_at -= 20
+        await consumer.send_notification({"message": "due"})
+        await consumer.receive(text_data=HEARTBEAT_PING)
+
+        assert consumer.send.await_count == 3
+        assert self.login_goes_on.await_count == 2
+
+    @patch("notification.consumers.logger")
+    async def test_a_look_that_fails_keeps_the_socket_and_is_logged_once(
+        self, logger
     ):
-        consumer = await _connected(login="first")
+        self.login_goes_on.side_effect = OperationalError("away")
+        consumer = await _connected()
+        consumer.send = AsyncMock()
 
-        await consumer.force_logout(self._logout("first", "second"))
-        await consumer.force_logout(self._logout("second", "third"))
-
-        consumer.close.assert_not_called()
-
-    async def test_its_socket_stays_open_when_the_push_arrives_twice(self):
-        consumer = await _connected(login="first")
-
-        await consumer.force_logout(self._logout("first", "second"))
-        await consumer.force_logout(self._logout("first", "second"))
+        await consumer.receive(text_data=HEARTBEAT_PING)
+        await consumer.receive(text_data=HEARTBEAT_PING)
+        await consumer.force_logout({"type": "force.logout", "revoked_at": 0})
+        await consumer.send_notification({})
 
         consumer.close.assert_not_called()
+        assert consumer.send.await_args_list == [
+            call(text_data=HEARTBEAT_PONG),
+            call(text_data=HEARTBEAT_PONG),
+            call(text_data="{}"),
+        ]
+        logger.exception.assert_called_once()
 
-    async def test_its_socket_closes_when_another_login_makes_the_next(self):
-        consumer = await _connected(login="first")
-
-        await consumer.force_logout(self._logout("first", "second"))
-        await consumer.force_logout(self._logout("first", "third"))
-
+        self.login_goes_on.side_effect = None
+        self.login_goes_on.return_value = False
+        await consumer.receive(text_data=HEARTBEAT_PING)
         consumer.close.assert_awaited_once_with(code=4003)
 
-    async def test_the_socket_of_another_login_closes(self):
-        consumer = await _connected(login="other")
-
-        await consumer.force_logout(self._logout("first", "second"))
-
-        consumer.close.assert_awaited_once_with(code=4003)
-
-    async def test_no_login_is_never_the_kept_one(self):
+    async def test_a_socket_of_no_login_closes(self):
         consumer = await _connected(login=None)
-
-        await consumer.force_logout(self._logout(None, None))
 
         consumer.close.assert_awaited_once_with(code=4003)
 
@@ -339,7 +401,7 @@ class TestHandshakeClientDisconnect(SimpleTestCase):
     ):
         user = _user()
         consumer = NotificationConsumer()
-        consumer.scope = {"user": user}
+        consumer.scope = {"user": user, "login": 7}
         consumer.channel_layer = MagicMock()
         consumer.channel_layer.group_add = AsyncMock()
         consumer.channel_layer.group_discard = AsyncMock()
@@ -425,7 +487,7 @@ class TestHandshakeClientDisconnect(SimpleTestCase):
             with self.subTest(code=code):
                 user = _user()
                 consumer = NotificationConsumer()
-                consumer.scope = {"user": user}
+                consumer.scope = {"user": user, "login": 7}
                 consumer.channel_layer = MagicMock()
                 consumer.channel_layer.group_add = AsyncMock()
                 consumer.channel_layer.group_discard = AsyncMock()

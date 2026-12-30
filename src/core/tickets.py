@@ -18,8 +18,8 @@ schema in front, so a ticket minted on one store finds nothing on another.
 can never be spent as a page builder one. It also says what a ticket names: a
 WebSocket ticket one login, by the digest of its API token, so the socket ends
 with that login and with no other of the same customer; a page builder ticket
-the sign-in it came from (``StaffSignIn``): the staff member, and the hash their
-sessions are checked against, so the ticket ends when that sign-in does.
+the sign-in it came from (``StaffSignIn``): the staff member, their admin session
+and the hash it was checked against, so the ticket ends when that sign-in does.
 """
 
 from __future__ import annotations
@@ -49,8 +49,11 @@ class StaffSignIn:
 
     staff_id: int
     #: ``get_session_auth_hash`` then: it changes with the password and with
-    #: the authenticator app. Whoever spends the ticket compares it.
+    #: the authenticator app, also when the session that changed them goes on.
+    #: Whoever spends the ticket compares it.
     auth_hash: str = field(repr=False)
+    #: The admin session, which must still sign them in.
+    session_key: str = field(repr=False)
 
 
 def _stored(purpose: str, names: str | StaffSignIn) -> Any:
@@ -60,7 +63,7 @@ def _stored(purpose: str, names: str | StaffSignIn) -> Any:
         case "ws", str():
             return names
         case "builder-editor", StaffSignIn():
-            return (names.staff_id, names.auth_hash)
+            return (names.staff_id, names.auth_hash, names.session_key)
     raise TypeError(f"a {purpose!r} ticket does not name {type(names)!r}")
 
 
@@ -69,11 +72,31 @@ def _named(purpose: str, value: Any) -> str | StaffSignIn | None:
     match purpose, value:
         case "ws", str():
             return value
-        case "builder-editor", (staff_id, str(auth_hash)) if (
-            type(staff_id) is int
-        ):
-            return StaffSignIn(staff_id, auth_hash)
+        case "builder-editor", (
+            staff_id,
+            str(auth_hash),
+            str(session_key),
+        ) if type(staff_id) is int:
+            return StaffSignIn(staff_id, auth_hash, session_key)
     return None
+
+
+def _moved_key(session_key: str) -> str:
+    return f"{STRICT_NAMESPACE}ticket-session:{session_key}"
+
+
+def session_moved(former: str, session_key: str, ttl_seconds: int) -> None:
+    """The session under *former* goes on under *session_key*: note it for as
+    long as a ticket that names it can live. A ticket is found by its own
+    random key alone, so it cannot be changed in place."""
+    cache.set(_moved_key(former), session_key, ttl_seconds)
+
+
+def session_now(session_key: str) -> str:
+    """The key that a ticket's session has by now."""
+    while moved := cache.get(_moved_key(session_key)):
+        session_key = moved
+    return session_key
 
 
 def _key(purpose: str, ticket: str) -> str:

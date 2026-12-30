@@ -43,6 +43,7 @@ from promotion.factories import PromotionCodeFactory, PromotionFactory
 from promotion.models import CartPromotionCode
 from shipping.models import ShippingProvider
 from tests.utils.boxnow import nearest_locker
+from tests.utils.login import signed_in_token
 from tests.utils.staff import (
     bind_store_tenant,
     store_tenant,
@@ -57,7 +58,7 @@ AuthToken = get_token_model()
 
 def _login(user):
     """A real knox login: the instance and a client sending its bearer."""
-    auth_token, raw = AuthToken.objects.create(user)
+    auth_token, raw = signed_in_token(user)
     client = APIClient()
     client.credentials(HTTP_AUTHORIZATION=f"Bearer {raw}")
     return auth_token, client
@@ -580,7 +581,7 @@ class TestTenantScope:
     def test_token_minted_on_one_store_is_unknown_on_another(self):
         user = UserAccountFactory(num_addresses=0)
         cart = CartFactory(user=user, num_cart_items=0)
-        auth_token, _raw = AuthToken.objects.create(user)
+        auth_token, _raw = signed_in_token(user)
         tenant_a = store_tenant("cart_token_a")
         tenant_b = store_tenant("cart_token_b")
 

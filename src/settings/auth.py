@@ -225,6 +225,7 @@ ACCOUNT_REAUTHENTICATION_TIMEOUT = int(
 
 LOGIN_REDIRECT_URL = NUXT_BASE_URL + "/account"
 USERSESSIONS_TRACK_ACTIVITY = True
+USERSESSIONS_ADAPTER = "user.adapter.UserSessionsAdapter"
 
 # Client IP resolution for allauth's session/rate-limit machinery is handled
 # by UserAccountAdapter.get_client_ip, which uses core.client_ip's

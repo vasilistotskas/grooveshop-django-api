@@ -7,6 +7,8 @@ is spent on store B: replay across stores is structural, not a check.
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
 from django_tenants.utils import schema_context
 
@@ -28,7 +30,11 @@ setattr(_Staff, PLATFORM_IDENTITY_ATTR, True)
 @pytest.mark.django_db
 def test_a_ticket_cannot_be_spent_on_another_store(mt_tenant, mt_tenant_b):
     with schema_context(mt_tenant.schema_name):
-        ticket = staff_session.mint_ticket(_Staff())
+        ticket = staff_session.mint_ticket(
+            SimpleNamespace(
+                user=_Staff(), session=SimpleNamespace(session_key="key")
+            )
+        )
 
     with schema_context(mt_tenant_b.schema_name):
         assert tickets.spend(tickets.BUILDER_EDITOR, ticket) is None
@@ -36,5 +42,5 @@ def test_a_ticket_cannot_be_spent_on_another_store(mt_tenant, mt_tenant_b):
     with schema_context(mt_tenant.schema_name):
         assert tickets.spend(
             tickets.BUILDER_EDITOR, ticket
-        ) == tickets.StaffSignIn(_Staff.pk, "hash")
+        ) == tickets.StaffSignIn(_Staff.pk, "hash", "key")
         assert tickets.spend(tickets.BUILDER_EDITOR, ticket) is None

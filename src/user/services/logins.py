@@ -1,21 +1,27 @@
-"""The logins of a customer, and ending all of them but one.
+"""The logins of a customer, and ending one, or all of them but one.
 
 A login is an allauth session (the storefront's ``X-Session-Token``) with the
 API token it was given (Knox, ``Authorization: Bearer``) and the sockets opened
 with that token. An AI agent the customer connected holds tokens of its own.
 
+The session is the login: the token works only while its session signs the
+customer in, which is looked up on every request (``core.api.tokens``), and an
+open socket looks once in a period, before it answers a ping or passes a message
+on (``NotificationConsumer``). So nothing here has to run for a token to be
+refused; it clears up and tells the sockets sooner (``clear_up``).
+
 A new email address ends every login but the one that changed it
 (``email_changed``): whoever held the account under the old address must sign in
 again, and the customer who just typed the code from the new mailbox goes on.
 That session gets a new API token in place of its old one, on the answer to the
-same request (``meta.access_token``, as on a sign-in), and its open sockets are
-told so instead of being closed. A password change or reset ends every login,
-its own included (``ACCOUNT_LOGOUT_ON_PASSWORD_CHANGE``, ``user.signals``).
+same request (``meta.access_token``, as on a sign-in), and its open sockets stay
+open. A password set, changed or reset ends every login, its own included
+(``ACCOUNT_LOGOUT_ON_PASSWORD_CHANGE``, ``user.signals``).
 """
 
 from __future__ import annotations
 
-import time
+from collections.abc import Collection
 
 from allauth.core.internal.sessionkit import get_session_user
 from allauth.headless import app_settings as headless_settings
@@ -23,13 +29,15 @@ from allauth.headless.constants import Client
 from allauth.idp.oidc.models import Token as AgentToken
 from allauth.usersessions.adapter import get_adapter as get_sessions_adapter
 from allauth.usersessions.models import UserSession
+from django.db import transaction
+from django.db.models import QuerySet
 from django.http import HttpRequest
 from knox.models import get_token_model
 
-from core.api.tokens import session_login
 from tenant import celery as tenant_celery
 from user import tasks
 from user.models.account import UserAccount
+from user.models.login_token import LoginToken
 
 #: Set on the request by ``keep_only_this_login``: the API token its session
 #: was just given, for the answer (``renewed_token``).
@@ -41,6 +49,47 @@ def end_agent_access(user: UserAccount) -> int:
     code not yet traded for them. Returns how many went. Of the issuer whose
     schema is bound: a store's for its customer, ``public`` for the staff."""
     return AgentToken.objects.filter(user=user).delete()[0]
+
+
+def clear_up(session_keys: Collection[str | None]) -> None:
+    """Delete the API tokens given to the sessions under *session_keys*, which
+    are ending, and have the customer's sockets look whether they go on.
+
+    The tokens before the sessions, in the caller's transaction: every ending
+    takes the two in this order, so of two at once one waits.
+    """
+    # Staff sessions end through here too, and ``public`` has no customer
+    # tokens: only a token's digest leads to their table.
+    digests = list(
+        LoginToken.objects.filter(session_key__in=session_keys).values_list(
+            "digest", flat=True
+        )
+    )
+    if not digests:
+        return
+    tokens = get_token_model().objects.filter(digest__in=digests)
+    user_ids = set(tokens.values_list("user_id", flat=True))
+    tokens.delete()
+    for user_id in user_ids:
+        tenant_celery.dispatch_on_commit(tasks.push_force_logout, [user_id, 0])
+
+
+@transaction.atomic
+def end_logins(tokens: QuerySet) -> None:
+    """End the logins that these API *tokens* were given to, and delete the
+    tokens: a token deleted alone would be replaced at the session's next
+    answer. One that no session has is only deleted. Like a sign-out, it
+    leaves the AI apps, which belong to the account."""
+    digests = list(tokens.values_list("pk", flat=True))
+    keys = list(
+        LoginToken.objects.filter(digest__in=digests).values_list(
+            "session_key", flat=True
+        )
+    )
+    get_sessions_adapter().end_sessions(
+        list(UserSession.objects.filter(session_key__in=keys))
+    )
+    get_token_model().objects.filter(pk__in=digests).delete()
 
 
 def end_other_logins(
@@ -82,23 +131,13 @@ def keep_only_this_login(
     request: HttpRequest | None, user: UserAccount
 ) -> dict[str, int]:
     """End every login of *user* but *request*'s own, which gets a new API
-    token, and close the sockets of the others. A request of no signed-in
-    storefront session of *user* gets no token. Returns what was ended, for
-    the log."""
-    kept = renewed = None
+    token. A request of no signed-in storefront session of *user* gets no
+    token. Returns what was ended, for the log."""
     own = _is_signed_in_app_session(request, user)
-    if own:
-        kept = session_login(request)
     ended = end_other_logins(request, user)
     if own:
         token = headless_settings.TOKEN_STRATEGY.create_access_token(request)
         setattr(request, _RENEWED_TOKEN, token)
-        renewed = session_login(request)
-    # With no login to spare, the push of any other change.
-    spared = [] if kept is None else [kept, renewed]
-    tenant_celery.dispatch_on_commit(
-        tasks.push_force_logout, [user.pk, time.time(), *spared]
-    )
     return ended
 
 

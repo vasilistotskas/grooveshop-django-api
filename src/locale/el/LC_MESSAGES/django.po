@@ -10749,6 +10749,9 @@ msgstr "Μη έγκυρη μορφή start_date. Χρησιμοποιήστε μ
 msgid "Invalid status transition."
 msgstr "Μη έγκυρη μετάβαση κατάστασης."
 
+msgid "Invalid token."
+msgstr "Μη έγκυρο token."
+
 msgid "Invalid topic ID."
 msgstr "Μη έγκυρο ID θέματος."
 
@@ -11785,6 +11788,12 @@ msgstr "Καταγραφή κλικ σε αποτέλεσμα αναζήτηση
 
 msgid "Log in"
 msgstr "Σύνδεση"
+
+msgid "Login Token"
+msgstr "Token σύνδεσης"
+
+msgid "Login Tokens"
+msgstr "Tokens σύνδεσης"
 
 msgid "Logo"
 msgstr "Λογότυπο"
@@ -23988,6 +23997,9 @@ msgstr "Εναλλαγή επισήμανσης άρθρου"
 msgid "Toggle sorting"
 msgstr "Αλλαγή ταξινόμησης"
 
+msgid "Token digest"
+msgstr "Σύνοψη token"
+
 msgid "Token for email confirmation if required"
 msgstr "Token για επιβεβαίωση email, αν απαιτείται"
 
@@ -28432,9 +28444,6 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "Divider"
 #~ msgstr "Διαχωριστικό"
-
-#~ msgid "Download Token"
-#~ msgstr "Token Λήψης"
 
 #~ msgid "Download a GDPR data export bundle"
 #~ msgstr "Λήψη πακέτου εξαγωγής δεδομένων GDPR"

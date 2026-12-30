@@ -1,13 +1,18 @@
 import logging
 
+from allauth.usersessions.adapter import get_adapter as get_sessions_adapter
+from django import db
 from django.contrib import admin
+from django.contrib.admin import ModelAdmin as DjangoModelAdmin
 from django.contrib.admin.exceptions import NotRegistered
+from django.db import transaction
 from django.utils.translation import gettext_lazy as _
 from django_celery_results.admin import (
     GroupResultAdmin as BaseGroupResultAdmin,
 )
 from django_celery_results.admin import TaskResultAdmin as BaseTaskResultAdmin
 from django_celery_results.models import GroupResult, TaskResult
+from django_tenants import utils as tenant_utils
 from django_tenants.utils import get_public_schema_name
 from unfold.admin import ModelAdmin
 from unfold.contrib.filters.admin import DropdownFilter
@@ -22,9 +27,53 @@ from admin.mixins import (
 from admin.store_settings import register_setting_admin
 from core.cache.models import CachePurgeLog
 from core.result_backend import ran_in_store, ran_on_platform, store_of
+from core.session_store import SessionStore
 from tenant.models import Tenant
+from user.services import logins
 
 logger = logging.getLogger(__name__)
+
+
+class EndsTheLogin(DjangoModelAdmin):
+    """Deleting a row, or a selection of them, ends the login it belongs to
+    (``user.services.logins``). Django's own delete would leave the session,
+    which goes on without its row and is given another token. A sign-in alone
+    makes a row: one added by hand would belong to no login."""
+
+    def has_add_permission(self, request):
+        return False
+
+    def delete_model(self, request, obj):
+        self.delete_queryset(
+            request, self.model._default_manager.filter(pk=obj.pk)
+        )
+
+
+class EndsTheTokensLogin(EndsTheLogin):
+    def delete_queryset(self, request, queryset):
+        logins.end_logins(queryset)
+
+
+class EndsTheSession(EndsTheLogin):
+    @transaction.atomic
+    def delete_queryset(self, request, queryset):
+        sessions = list(queryset)
+        get_sessions_adapter().end_sessions(sessions)
+        if db.connection.schema_name != get_public_schema_name():
+            return
+        # The staff's rows are here; the session itself is in the schema of
+        # the host whose admin they signed in to.
+        for store in Tenant.objects.stores():
+            with tenant_utils.schema_context(store.schema_name):
+                for session in sessions:
+                    SessionStore().delete(session.session_key)
+
+
+#: What a third-party admin gets beside the common guards, by model.
+ENDS_THE_LOGIN = {
+    "knox.AuthToken": EndsTheTokensLogin,
+    "usersessions.UserSession": EndsTheSession,
+}
 
 
 def override_third_party_admins():
@@ -69,6 +118,8 @@ def override_third_party_admins():
             if model._meta.app_label == "djstripe"
             else (WithheldOnTenantHostModelAdmin,)
         )
+        if ends_the_login := ENDS_THE_LOGIN.get(model._meta.label):
+            guards = (*guards, ends_the_login)
         new_admin_class = type(
             f"{model.__name__}AdminOverride",
             (

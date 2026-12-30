@@ -22,7 +22,6 @@ from django.urls import URLPattern, URLResolver, get_resolver, reverse
 from django_tenants.test.client import TenantClient
 from django_tenants.utils import get_public_schema_name, schema_context
 from extra_settings.models import Setting
-from knox.models import AuthToken
 
 from order.factories.order import OrderFactory
 from tenant.enum import StaffTokenScope, TenantMembershipRole
@@ -32,6 +31,7 @@ from tenant.models import (
     UserTenantMembership,
 )
 from tenant.permissions import REFUSED_MESSAGE
+from tests.utils.login import signed_in_token
 from tests.utils.staff import staff_sign_in
 from urls import CUSTOMER_IDENTITY_VIEWS
 from user.factories.account import UserAccountFactory
@@ -200,7 +200,7 @@ def shopper_token(mt_tenant):
         shopper = UserAccount.objects.create_user(
             email="mt-accounts-shopper@example.com", password=PASSWORD
         )
-        _instance, token = AuthToken.objects.create(shopper)
+        _instance, token = signed_in_token(shopper)
     return shopper, token
 
 

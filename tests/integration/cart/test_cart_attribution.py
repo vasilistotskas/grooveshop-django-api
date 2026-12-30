@@ -31,6 +31,7 @@ from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
 from order.models.item import OrderItem
 from product.factories import ProductFactory
+from tests.utils.login import signed_in_token
 from user.factories.account import UserAccountFactory
 
 pytestmark = pytest.mark.django_db
@@ -62,7 +63,7 @@ def _add(client, product, attribution=None, **headers):
 
 
 def _signed_in(user) -> APIClient:
-    _auth_token, raw = AuthToken.objects.create(user)
+    _auth_token, raw = signed_in_token(user)
     client = APIClient()
     client.credentials(HTTP_AUTHORIZATION=f"Bearer {raw}")
     return client
@@ -191,7 +192,7 @@ class TestCaptureOnAdd:
     def test_the_cart_token_path_records_direct_without_attribution(self):
         user = UserAccountFactory(num_addresses=0)
         cart = CartFactory(user=user, num_cart_items=0)
-        auth_token, _client = AuthToken.objects.create(user)
+        auth_token, _client = signed_in_token(user)
         token = mint_cart_token(cart, auth_token)
         gateway = APIClient()
         gateway.credentials(HTTP_X_CART_TOKEN=token)
@@ -208,7 +209,7 @@ class TestCaptureOnAdd:
     def test_the_cart_token_path_records_a_capture_it_is_given(self):
         user = UserAccountFactory(num_addresses=0)
         cart = CartFactory(user=user, num_cart_items=0)
-        auth_token, _raw = AuthToken.objects.create(user)
+        auth_token, _raw = signed_in_token(user)
         gateway = APIClient()
         gateway.credentials(HTTP_X_CART_TOKEN=mint_cart_token(cart, auth_token))
 

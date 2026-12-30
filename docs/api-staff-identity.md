@@ -433,7 +433,7 @@ link and `manage.py changepassword`.
 |---|---|
 | A session, on any host; a sign-in or a change half-way | the session hash, on the next request |
 | A staff token (`PlatformStaffToken`, both scopes) | deleted with the change (`admin.staff_access.end_tokens`); one being minted waits for the account's row (`staff_mfa.hold_account`) and is refused after it |
-| A page builder ticket (`tickets.StaffSignIn`) | it carries the session hash, compared under the same lock when it is spent (`builder.staff_session.open_session`) |
+| A page builder ticket (`tickets.StaffSignIn`) | it names the admin session, which must still sign the person in, checked under the same lock when it is spent (`builder.staff_session.open_session`) |
 | An AI app's access and refresh tokens, and a code not yet traded for them | allauth stores the session hash with each and compares it on every use (`Token.check_user_auth_hash`); the change also deletes the rows (`user.services.logins.end_agent_access`), because allauth accepts one that carries no hash |
 | A change an AI app proposed and nobody approved yet | the app is no longer connected (`agent.actions.proposals`, `app_not_connected`) |
 
@@ -608,6 +608,12 @@ editor"): it is never renewed, ends at its expiry, and
 `PlatformStaffTokenAuthentication` refuses it outside the `builder` URL
 namespace (`staff_token_scope`). The role and `is_staff` re-checks apply to
 both.
+
+A `builder` token also works only while the admin session it was opened from exists.
+An `api` token has no session behind it: it is a sign-in of its own (password and
+second factor at the platform login), so it goes on until its expiry, its own
+`.../auth/logout` or a change of the password or the authenticator app, whatever
+happens to the person's admin sessions.
 
 ## Staff members named on store rows
 

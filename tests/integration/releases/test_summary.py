@@ -19,6 +19,7 @@ from tenant.models import PlatformStaffToken, TenantDomain
 from tests.utils.openapi import assert_matches_response
 from tests.utils.staff import (
     bind_store_tenant,
+    builder_ticket,
     store_staff,
     store_tenant,
     unbind_store_tenant,
@@ -81,7 +82,7 @@ class TestWhatsNewSummary:
         )
 
         # Open a real builder session token (StaffTokenScope.BUILDER).
-        ticket = staff_session.mint_ticket(staff)
+        ticket = builder_ticket(staff)
         session = staff_session.open_session(ticket)
         client = _staff_bearer_client(session.token)
 
@@ -129,7 +130,7 @@ class TestWhatsNewSummary:
 
     def test_forwarded_storefront_host_returns_store_api_host_url(self, tenant):
         staff = store_staff(tenant, role=TenantMembershipRole.STAFF)
-        ticket = staff_session.mint_ticket(staff)
+        ticket = builder_ticket(staff)
         session = staff_session.open_session(ticket)
         client = _staff_bearer_client(session.token)
 

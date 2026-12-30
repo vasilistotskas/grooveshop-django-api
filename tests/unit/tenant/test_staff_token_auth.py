@@ -9,6 +9,7 @@ composable, and revocation kills outstanding tokens immediately.
 
 from __future__ import annotations
 
+from contextlib import nullcontext
 from datetime import timedelta
 
 import pytest
@@ -207,6 +208,37 @@ class TestAStaffTokenIsNotACustomerOfTheStoreItDials:
             unbind_store_tenant(previous)
 
         assert "no access to this store" in str(excinfo.value)
+
+    @pytest.mark.parametrize("why", ["no role here", "no longer staff", None])
+    def test_only_a_token_that_is_accepted_is_renewed(self, why):
+        tenant = store_tenant("staff_token_renewal")
+        user = (
+            UserAccountFactory(is_staff=True)
+            if why == "no role here"
+            else store_staff(tenant)
+        )
+        instance, token = _mint(user)
+        if why == "no longer staff":
+            type(user).objects.filter(pk=user.pk).update(is_staff=False)
+        soon = timezone.now() + timedelta(hours=1)
+        row = PlatformStaffToken.objects.filter(pk=instance.pk)
+        row.update(expiry=soon)
+
+        previous = bind_store_tenant(tenant)
+        try:
+            with (
+                nullcontext()
+                if why is None
+                else pytest.raises(exceptions.AuthenticationFailed)
+            ):
+                PlatformStaffTokenAuthentication().authenticate(
+                    staff_surface(_request(f"StaffBearer {token}"))
+                )
+        finally:
+            unbind_store_tenant(previous)
+
+        [expiry] = row.values_list("expiry", flat=True)
+        assert (expiry > soon) is (why is None)
 
     def test_a_staff_member_of_this_store_still_authenticates(self):
         tenant = store_tenant("staff_token_with_role")

@@ -20,7 +20,7 @@ from tenant.enum import StaffTokenScope, TenantMembershipRole
 from tenant.models import PlatformStaffToken, UserTenantMembership
 from tests.utils.builder import document, hero, reviewed_now
 from tests.utils.openapi import assert_matches_response
-from tests.utils.staff import store_staff
+from tests.utils.staff import admin_request, builder_ticket, store_staff
 from user.factories.account import UserAccountFactory
 
 pytestmark = pytest.mark.django_db
@@ -28,8 +28,10 @@ pytestmark = pytest.mark.django_db
 STAFF_BACKEND = "tenant.auth_backends.PlatformStaffBackend"
 
 
-def _sign_in(user) -> tickets.StaffSignIn:
-    return tickets.StaffSignIn(user.pk, user.get_session_auth_hash())
+def _sign_in(user, session_key: str) -> tickets.StaffSignIn:
+    return tickets.StaffSignIn(
+        user.pk, user.get_session_auth_hash(), session_key
+    )
 
 
 def spend(ticket: str, client: APIClient | None = None):
@@ -47,7 +49,7 @@ def bearer(token: str) -> APIClient:
 @pytest.fixture
 def session(admin):
     """A session opened the way the storefront does."""
-    return spend(staff_session.mint_ticket(admin)).json()
+    return spend(builder_ticket(admin)).json()
 
 
 class TestMinting:
@@ -66,7 +68,9 @@ class TestMinting:
         (ticket,) = parse_qs(target.query)["ticket"]
         assert len(ticket) >= 40
         assert "no-store" in response["Cache-Control"]
-        assert tickets.spend(tickets.BUILDER_EDITOR, ticket) == _sign_in(admin)
+        assert tickets.spend(tickets.BUILDER_EDITOR, ticket) == _sign_in(
+            admin, client.session.session_key
+        )
 
     def test_staff_who_may_only_look_are_sent_too(self, staff, tenant):
         client = Client()
@@ -77,7 +81,9 @@ class TestMinting:
 
         assert response.status_code == status.HTTP_302_FOUND
         (ticket,) = parse_qs(urlsplit(response["Location"]).query)["ticket"]
-        assert tickets.spend(tickets.BUILDER_EDITOR, ticket) == _sign_in(staff)
+        assert tickets.spend(tickets.BUILDER_EDITOR, ticket) == _sign_in(
+            staff, client.session.session_key
+        )
 
     def test_someone_who_cannot_see_the_pages_is_refused(self, admin, tenant):
         client = Client()
@@ -104,22 +110,27 @@ class TestMinting:
 
     def test_a_ticket_lives_as_long_as_the_setting_says(self, admin, settings):
         settings.BUILDER_STAFF_TICKET_TTL_SECONDS = 7
+        request = admin_request(admin)
 
         with mock.patch("builder.staff_session.tickets.mint") as mint:
-            staff_session.mint_ticket(admin)
+            staff_session.mint_ticket(request)
 
-        mint.assert_called_once_with(tickets.BUILDER_EDITOR, _sign_in(admin), 7)
+        mint.assert_called_once_with(
+            tickets.BUILDER_EDITOR,
+            _sign_in(admin, request.session.session_key),
+            7,
+        )
 
     def test_only_a_staff_identity_gets_a_ticket(self, tenant):
         shopper = UserAccountFactory()
 
         with pytest.raises(PermissionDenied):
-            staff_session.mint_ticket(shopper)
+            builder_ticket(shopper)
 
 
 class TestOpening:
     def test_a_ticket_is_traded_for_a_session(self, admin, tenant):
-        response = spend(staff_session.mint_ticket(admin))
+        response = spend(builder_ticket(admin))
 
         assert response.status_code == status.HTTP_200_OK
         body = response.json()
@@ -135,12 +146,12 @@ class TestOpening:
     def test_the_owner_role_is_reported(self, tenant):
         owner = store_staff(tenant, role=TenantMembershipRole.OWNER)
 
-        body = spend(staff_session.mint_ticket(owner)).json()
+        body = spend(builder_ticket(owner)).json()
 
         assert body["staff"]["role"] == TenantMembershipRole.OWNER
 
     def test_a_ticket_is_single_use(self, admin):
-        ticket = staff_session.mint_ticket(admin)
+        ticket = builder_ticket(admin)
 
         first = spend(ticket)
         second = spend(ticket)
@@ -167,14 +178,14 @@ class TestOpening:
         assert "ticket" in response.json()["fields"]
 
     def test_staff_open_a_session_that_reports_their_role(self, staff, tenant):
-        response = spend(staff_session.mint_ticket(staff))
+        response = spend(builder_ticket(staff))
 
         assert response.status_code == status.HTTP_200_OK
         assert response.json()["staff"]["role"] == TenantMembershipRole.STAFF
 
     def test_every_refusal_looks_the_same(self, admin, tenant):
         gone = store_staff(tenant, role=TenantMembershipRole.STAFF)
-        ticket = staff_session.mint_ticket(gone)
+        ticket = builder_ticket(gone)
         UserTenantMembership.objects.filter(user=gone).update(is_active=False)
         unknown = spend("unknown").json()
 
@@ -184,17 +195,17 @@ class TestOpening:
 
     def test_a_deactivated_membership_or_account_is_refused(self, tenant):
         member = store_staff(tenant, role=TenantMembershipRole.ADMIN)
-        ticket = staff_session.mint_ticket(member)
+        ticket = builder_ticket(member)
         UserTenantMembership.objects.filter(user=member).update(is_active=False)
         assert spend(ticket).status_code == status.HTTP_400_BAD_REQUEST
 
         gone = store_staff(tenant, role=TenantMembershipRole.ADMIN)
-        ticket = staff_session.mint_ticket(gone)
+        ticket = builder_ticket(gone)
         type(gone).objects.filter(pk=gone.pk).update(is_staff=False)
         assert spend(ticket).status_code == status.HTTP_400_BAD_REQUEST
 
         inactive = store_staff(tenant, role=TenantMembershipRole.ADMIN)
-        ticket = staff_session.mint_ticket(inactive)
+        ticket = builder_ticket(inactive)
         type(inactive).objects.filter(pk=inactive.pk).update(is_active=False)
         assert spend(ticket).status_code == status.HTTP_400_BAD_REQUEST
 
@@ -203,7 +214,7 @@ class TestOpening:
             tenant, role=TenantMembershipRole.STAFF, is_superuser=True
         )
 
-        body = spend(staff_session.mint_ticket(superuser)).json()
+        body = spend(builder_ticket(superuser)).json()
 
         assert body["staff"]["role"] == staff_session.SUPERUSER_ROLE
 
@@ -330,7 +341,7 @@ class TestTheToken:
     def test_a_staff_session_reads_and_writes_nothing(
         self, staff, tenant, catalogue, features_on
     ):
-        token = spend(staff_session.mint_ticket(staff)).json()["token"]
+        token = spend(builder_ticket(staff)).json()["token"]
         client = bearer(token)
         home = {"key": "template:home"}
 

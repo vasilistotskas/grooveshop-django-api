@@ -16,11 +16,11 @@ from unittest import mock
 import pytest
 from django.conf import settings
 from django.test import Client, override_settings
-from knox.models import AuthToken
 from rest_framework.test import APIClient
 
 from core.cache_backend import STRICT_CACHE_UNAVAILABLE_MESSAGE
 from core.middleware import strict_cache
+from tests.utils.login import signed_in_token
 from tests.utils.redis import stopped_default_cache
 from tests.utils.viva import CREDENTIALS
 from user.factories.account import UserAccountFactory
@@ -90,7 +90,7 @@ def test_an_accounts_page_answers_an_html_page(redis_down, user):
 
 def test_a_drf_route_answers_the_error_contract(redis_down, user):
     # The ticket is minted for a caller with a live session.
-    login, _token = AuthToken.objects.create(user)
+    login, _token = signed_in_token(user)
     client = APIClient()
     client.force_authenticate(user, login)
 

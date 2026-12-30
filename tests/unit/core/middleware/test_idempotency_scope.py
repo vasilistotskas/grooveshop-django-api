@@ -29,6 +29,7 @@ from core.middleware.idempotency import (
     IdempotencyMiddleware,
 )
 from tests.utils.idempotency import enter, plain_view
+from tests.utils.login import signed_in_token
 from tests.utils.staff import stamp_platform_identity
 from user.factories.account import UserAccountFactory
 from user.models import UserAccount
@@ -54,7 +55,7 @@ takes_no_credentials = _TakesNoCredentials.as_view()
 
 
 def _bearer(user=None) -> dict[str, str]:
-    _token, raw = AuthToken.objects.create(user or UserAccountFactory())
+    _token, raw = signed_in_token(user or UserAccountFactory())
     return {"HTTP_AUTHORIZATION": f"Bearer {raw}"}
 
 

@@ -1,0 +1,11 @@
+kind: new
+area: settings
+audience: staff
+feature: null
+guide: /admin/getting-started/sign-in
+el:
+  title: Συνδέετε μόνοι σας το καινούριο κινητό σας στο διαχειριστικό
+  body: 'Νέο κινητό ή λίγοι κωδικοί ανάκτησης; Πατήστε το όνομά σας στο μενού και μετά «Επαλήθευση σε δύο βήματα»: εκεί συνδέετε άλλη εφαρμογή ή φτιάχνετε νέους κωδικούς. Για κάθε τέτοια αλλαγή παίρνετε email, ώστε να το μάθετε αν δεν την κάνατε εσείς.'
+en:
+  title: Connect your new phone to the admin yourself
+  body: 'New phone, or few recovery codes left? Click your name in the menu, then "Two-step verification": there you connect another app or make new codes. You get an email about every such change, so you know if it was not you.'

@@ -13,8 +13,8 @@ Source: `src/emails/` (`types.py`, `declare.py`, `registry.py`, `gates.py`,
 **Scope.** Every email the platform sends is on the pipeline: the order,
 shipping, product, gift card, B2B, contact, account, cart, operational alert
 and allauth (account, MFA and social sign-in) emails and the platform's own
-mail (billing notices, the staff password reset, the health and backup
-alerts); see Registered types in [`types.md`](types.md). The recorded golden
+mail (billing notices, the staff password reset and the notice of a changed
+second factor, the health and backup alerts); see Registered types in [`types.md`](types.md). The recorded golden
 files keep each email's output stable (see Tests in [`delivery.md`](delivery.md)).
 
 ## Which file to read

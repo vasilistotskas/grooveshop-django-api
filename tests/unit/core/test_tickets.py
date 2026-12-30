@@ -14,7 +14,10 @@ from core.cache_backend import STRICT_NAMESPACE, _is_strict
 
 @pytest.mark.parametrize(
     ("purpose", "names"),
-    [(tickets.WEBSOCKET, "digest"), (tickets.BUILDER_EDITOR, 42)],
+    [
+        (tickets.WEBSOCKET, "digest"),
+        (tickets.BUILDER_EDITOR, tickets.StaffSignIn(42, "hash")),
+    ],
 )
 def test_a_ticket_names_its_holder_once(purpose, names):
     ticket = tickets.mint(purpose, names, 60)
@@ -50,6 +53,37 @@ def test_an_unknown_purpose_is_a_bug_not_a_miss():
         tickets.spend("anything", "t")
 
 
+@pytest.mark.parametrize(
+    ("purpose", "names"),
+    [
+        (tickets.WEBSOCKET, tickets.StaffSignIn(42, "hash")),
+        (tickets.BUILDER_EDITOR, "digest"),
+    ],
+)
+def test_a_ticket_is_not_minted_for_what_its_purpose_does_not_name(
+    purpose, names
+):
+    with pytest.raises(TypeError, match="does not name"):
+        tickets.mint(purpose, names, 60)
+
+
+def test_the_cache_holds_plain_values():
+    """A release without the class still reads what this one stored, as a
+    value of another kind."""
+    ticket = tickets.mint(
+        tickets.BUILDER_EDITOR, tickets.StaffSignIn(42, "hash"), 60
+    )
+
+    stored = cache.get(tickets._key(tickets.BUILDER_EDITOR, ticket))
+
+    assert stored == (42, "hash")
+    assert type(stored) is tuple
+
+
+def test_a_sign_in_does_not_show_its_hash():
+    assert "secret" not in repr(tickets.StaffSignIn(42, "secret"))
+
+
 def test_a_ticket_expires():
     ticket = tickets.mint(tickets.WEBSOCKET, "digest", 60)
     key = cache.make_and_validate_key(tickets._key(tickets.WEBSOCKET, ticket))
@@ -64,7 +98,10 @@ def test_a_ticket_expires():
     [
         (tickets.WEBSOCKET, 42),
         (tickets.BUILDER_EDITOR, "digest"),
-        (tickets.BUILDER_EDITOR, True),
+        (tickets.BUILDER_EDITOR, 42),
+        (tickets.BUILDER_EDITOR, (42,)),
+        (tickets.BUILDER_EDITOR, (True, "hash")),
+        (tickets.BUILDER_EDITOR, (42, None)),
     ],
 )
 def test_a_value_of_another_kind_names_nobody(purpose, value):

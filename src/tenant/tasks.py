@@ -2,20 +2,17 @@ from __future__ import annotations
 
 import logging
 from datetime import timedelta
+from typing import Any
 
 from celery.result import AsyncResult
 from django import db as django_db
-from django import urls as django_urls
 from django.conf import settings
-from django.contrib.auth.tokens import default_token_generator
 from django.core.cache import cache
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.db import connections
 from django.db.models import Count, Max, Q, Sum
-from django.utils import timezone, translation
-from django.utils.encoding import force_bytes
-from django.utils.http import urlsafe_base64_encode
+from django.utils import timezone
 
 from core import celery_app
 from core.cache import edge
@@ -34,18 +31,16 @@ from emails.send import send_email
 from order.enum.status import PaymentStatus
 from order.models.order import Order
 from tenant import billing as tenant_billing
-from tenant import media_flush, offboarding
+from tenant import media_flush, offboarding, staff_mail
 from tenant.celery import TenantTask, describe_error, run_for_all_tenants
-from tenant.credentials import tenant_site_name
-from tenant.emails import BackupFailed, HealthAlert, StaffPasswordReset
-from tenant.membership import bound_tenant, resolve_current_tenant
+from tenant.emails import BackupFailed, HealthAlert
+from tenant.membership import resolve_current_tenant
 from tenant.models import (
     DeferredDispatch,
     Tenant,
     TenantArchive,
     TenantStatsSnapshot,
 )
-lazy from admin.password_reset import StaffPasswordResetForm
 
 logger = logging.getLogger(__name__)
 
@@ -608,15 +603,7 @@ def fanout_refresh_stats_snapshots():
     retry_jitter=True,
     max_retries=5,
 )
-def send_staff_password_reset_email(
-    self,
-    *,
-    email: str,
-    host: str,
-    secure: bool,
-    site_name: str,
-    urlconf: str,
-) -> dict[str, int]:
+def send_staff_password_reset_email(self, **mail: Any) -> dict[str, int]:
     """Mail the admin "forgot password" link to the staff accounts on
     ``email`` that can sign in to the admin that asked.
 
@@ -628,37 +615,27 @@ def send_staff_password_reset_email(
     sends the mail (``platform.staff_password_reset``) and the link points
     at the host the request came in on.
     """
-    tenant = bound_tenant()
-    language = getattr(tenant, "default_locale", None) or settings.LANGUAGE_CODE
-    # The mail is built under ``public`` (the platform sends it), which
-    # knows only the platform's name: the store is named from this schema.
-    store_name = tenant_site_name()
-    sent = 0
-    for user in StaffPasswordResetForm().get_users(email):
-        # The link is built in the store's language: the admin's URLs carry
-        # a language prefix, and the page it opens answers in that language.
-        with translation.override(language):
-            path = django_urls.reverse(
-                "admin:admin_password_reset_confirm",
-                kwargs={
-                    "uidb64": urlsafe_base64_encode(force_bytes(user.pk)),
-                    "token": default_token_generator.make_token(user),
-                },
-                current_app=site_name,
-                urlconf=urlconf,
-            )
-        send_email(
-            "platform.staff_password_reset",
-            StaffPasswordReset(
-                address=user.email,
-                language=language,
-                reset_url=f"{'https' if secure else 'http'}://{host}{path}",
-                valid_minutes=settings.PASSWORD_RESET_TIMEOUT // 60,
-                store_name=store_name,
-            ),
-        )
-        sent += 1
-    return {"sent": sent}
+    return {"sent": staff_mail.send_password_reset(**mail)}
+
+
+@celery_app.task(
+    base=MonitoredTask,
+    bind=True,
+    autoretry_for=MAIL_TRANSIENT_ERRORS,
+    retry_backoff=True,
+    retry_backoff_max=600,
+    retry_jitter=True,
+    max_retries=5,
+)
+def send_staff_mfa_changed_email(self, **mail: Any) -> dict[str, int]:
+    """Tell a staff member that their second factor changed
+    (``admin.staff_mfa``, ``StaffMfaChange``).
+
+    Runs in the schema of the admin it was changed in, for its language and
+    name, like ``send_staff_password_reset_email``; the account is read in
+    ``public``. The mail goes to the address the account has now.
+    """
+    return {"sent": staff_mail.send_mfa_changed(**mail)}
 
 
 #: The advisory lock one sweep of deferred dispatches holds while it runs.

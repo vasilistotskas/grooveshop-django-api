@@ -10,6 +10,7 @@ PLATFORM_KEYS = {
     "platform.billing_expired",
     "platform.billing_suspended",
     "platform.billing_stage_copy",
+    "platform.staff_mfa_changed",
     "platform.staff_password_reset",
     "platform.health_alert",
     "platform.backup_failed",

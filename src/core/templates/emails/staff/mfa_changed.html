@@ -1,0 +1,36 @@
+{% extends "emails/base/email_base.html" %}
+{% load i18n %}
+
+{% block email_title %}{% blocktrans with store=store_name %}Two-step verification changed for {{ store }}{% endblocktrans %}{% endblock %}
+
+{% block email_content %}
+{% if change == "connected" %}
+<h1>{% trans "An authenticator app was connected to your account" %}</h1>
+
+<p>{% blocktrans with store=store_name %}An authenticator app was connected to your staff account on {{ when }}, in the {{ store }} admin. Signing in now asks for a code from it.{% endblocktrans %}</p>
+{% elif change == "replaced" %}
+<h1>{% trans "Another authenticator app was connected to your account" %}</h1>
+
+<p>{% blocktrans with store=store_name %}Another authenticator app was connected to your staff account on {{ when }}, in the {{ store }} admin. The app you had and its recovery codes no longer work, and the account was signed out everywhere else.{% endblocktrans %}</p>
+{% elif change == "new_codes" %}
+<h1>{% trans "New recovery codes were made for your account" %}</h1>
+
+<p>{% blocktrans with store=store_name %}New recovery codes were made for your staff account on {{ when }}, in the {{ store }} admin. The ones you had no longer work.{% endblocktrans %}</p>
+{% elif change == "removed" %}
+<h1>{% trans "The authenticator app of your account was removed" %}</h1>
+
+<p>{% blocktrans %}The platform team removed the authenticator app of your staff account on {{ when }}, and the account was signed out everywhere. Your next sign-in sets up a new app.{% endblocktrans %}</p>
+{% endif %}
+{% if change != "new_codes" %}
+<p>{% trans "AI apps you had connected to a store were disconnected too. Connect again the ones you use." %}</p>
+{% endif %}
+<p>{% if change == "removed" %}{% trans "If you asked for this, there is nothing else to do." %}{% else %}{% trans "If this was you, there is nothing else to do." %}{% endif %}</p>
+
+<p>{% if change == "removed" %}{% trans "If you did not ask for this, choose a new password at once, then write to the platform team." %}{% else %}{% trans "If this was not you, someone else may be able to sign in to your account. Choose a new password at once, then write to the platform team to check the account and its authenticator app." %}{% endif %}</p>
+
+<p style="text-align: center;"><a href="{{ reset_url }}" class="email-button">{% trans "Choose a new password" %}</a></p>
+
+<p style="word-break: break-all;">{{ reset_url }}</p>
+{% if INFO_EMAIL %}
+<p>{% trans "The platform team:" %} <a href="mailto:{{ INFO_EMAIL }}">{{ INFO_EMAIL }}</a></p>
+{% endif %}{% endblock %}

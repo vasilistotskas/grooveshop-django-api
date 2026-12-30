@@ -28,6 +28,10 @@ pytestmark = pytest.mark.django_db
 STAFF_BACKEND = "tenant.auth_backends.PlatformStaffBackend"
 
 
+def _sign_in(user) -> tickets.StaffSignIn:
+    return tickets.StaffSignIn(user.pk, user.get_session_auth_hash())
+
+
 def spend(ticket: str, client: APIClient | None = None):
     return (client or APIClient()).post(
         reverse("builder:staff-session"), {"ticket": ticket}, format="json"
@@ -62,7 +66,7 @@ class TestMinting:
         (ticket,) = parse_qs(target.query)["ticket"]
         assert len(ticket) >= 40
         assert "no-store" in response["Cache-Control"]
-        assert tickets.spend(tickets.BUILDER_EDITOR, ticket) == admin.pk
+        assert tickets.spend(tickets.BUILDER_EDITOR, ticket) == _sign_in(admin)
 
     def test_staff_who_may_only_look_are_sent_too(self, staff, tenant):
         client = Client()
@@ -73,7 +77,7 @@ class TestMinting:
 
         assert response.status_code == status.HTTP_302_FOUND
         (ticket,) = parse_qs(urlsplit(response["Location"]).query)["ticket"]
-        assert tickets.spend(tickets.BUILDER_EDITOR, ticket) == staff.pk
+        assert tickets.spend(tickets.BUILDER_EDITOR, ticket) == _sign_in(staff)
 
     def test_someone_who_cannot_see_the_pages_is_refused(self, admin, tenant):
         client = Client()
@@ -104,7 +108,7 @@ class TestMinting:
         with mock.patch("builder.staff_session.tickets.mint") as mint:
             staff_session.mint_ticket(admin)
 
-        mint.assert_called_once_with(tickets.BUILDER_EDITOR, admin.pk, 7)
+        mint.assert_called_once_with(tickets.BUILDER_EDITOR, _sign_in(admin), 7)
 
     def test_only_a_staff_identity_gets_a_ticket(self, tenant):
         shopper = UserAccountFactory()

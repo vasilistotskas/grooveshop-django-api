@@ -1,7 +1,10 @@
 """The tenant app's choices: a store's plan, vertical and suspension
-reason, a member's role, and a staff token's scope."""
+reason, a member's role, a staff token's scope, and what changed in a staff
+member's second factor."""
 
 from __future__ import annotations
+
+from enum import StrEnum
 
 from django.db import models
 from django.utils.translation import gettext_lazy as _
@@ -78,6 +81,16 @@ class StaffTokenScope(models.TextChoices):
 
     API = "api", _("API")
     BUILDER = "builder", _("Page builder session")
+
+
+class StaffMfaChange(StrEnum):
+    """What happened to a staff member's second factor, for the email that
+    tells them (``tenant.emails``)."""
+
+    CONNECTED = "connected"
+    REPLACED = "replaced"
+    NEW_CODES = "new_codes"
+    REMOVED = "removed"
 
 
 class AIProvider(models.TextChoices):

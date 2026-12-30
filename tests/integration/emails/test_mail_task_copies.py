@@ -66,7 +66,10 @@ from shipping_boxnow.factories import (
     BoxNowShipmentFactory,
 )
 from shipping_boxnow.tasks import boxnow_send_arrival_notification
-from tenant.tasks import send_staff_password_reset_email
+from tenant.tasks import (
+    send_staff_mfa_changed_email,
+    send_staff_password_reset_email,
+)
 from tests.utils.staff import store_staff
 from user.emails import ALLAUTH_TYPES, AllauthMail
 from user.factories.account import UserAccountFactory
@@ -167,6 +170,21 @@ def _staff_password_reset(tenant) -> Dispatch:
             "host": "shop.example",
             "secure": True,
             "site_name": "admin",
+            "urlconf": settings.ROOT_URLCONF,
+        },
+    )
+
+
+def _staff_mfa_changed(tenant) -> Dispatch:
+    return Dispatch(
+        send_staff_mfa_changed_email,
+        [],
+        {
+            "user_id": store_staff(tenant).pk,
+            "change": "replaced",
+            "changed_at": "2026-12-30T21:05:00+00:00",
+            "host": "shop.example",
+            "secure": True,
             "urlconf": settings.ROOT_URLCONF,
         },
     )
@@ -273,6 +291,7 @@ DISPATCHES: dict[str, Callable[[Any], Dispatch]] = {
     "form_answers_place": _form_answers_place,
     "feedback": _feedback,
     "staff password reset": _staff_password_reset,
+    "staff mfa changed": _staff_mfa_changed,
     "allauth": _allauth,
     "data export": _data_export,
     "alert confirmation": _alert_confirmation,

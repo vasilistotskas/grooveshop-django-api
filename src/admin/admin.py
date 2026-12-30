@@ -23,6 +23,7 @@ from admin.password_reset import StaffPasswordResetMixin
 from admin.permissions import opens_changelist
 from admin.profit import ProfitCsvView, ProfitView, ProfitXlsxView
 from admin.search import CommandSearchMixin
+from admin.staff_mfa_page import StaffMfaMixin
 from admin.turnover import (
     TurnoverCsvView,
     TurnoverReceiptsCsvView,
@@ -84,6 +85,7 @@ def _purge_log_table(logs) -> dict:
 
 class MyAdminSite(
     StaffPasswordResetMixin,
+    StaffMfaMixin,
     CommandSearchMixin,
     AdminFooterMixin,
     AdminWhatsNewMixin,

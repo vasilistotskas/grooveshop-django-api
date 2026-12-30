@@ -1,0 +1,14 @@
+New recovery codes were made for your account
+
+New recovery codes were made for your staff account on 12/30/2026 11:05 p.m., in the Acme Gadgets admin. The ones you had no longer work.
+
+If this was you, there is nothing else to do.
+
+If this was not you, someone else may be able to sign in to your account. Choose a new password at once, then write to the platform team to check the account and its authenticator app.
+
+https://admin.store.test/admin/password_reset/
+
+The platform team: info@platform.test
+
+---
+Grooveshop

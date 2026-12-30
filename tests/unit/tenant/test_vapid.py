@@ -45,7 +45,9 @@ def test_existing_stores_get_distinct_pairs_once():
     Tenant.objects.filter(pk__in=[first.pk, second.pk]).update(
         vapid_private_key="", vapid_public_key=""
     )
-    migration = import_module("tenant.migrations.0090_vapid_keys")
+    migration = import_module(
+        "tenant.migrations.0091_vapid_keys_of_existing_stores"
+    )
     migration.provision(apps, None)
     first.refresh_from_db()
     second.refresh_from_db()

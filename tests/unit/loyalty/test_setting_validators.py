@@ -19,6 +19,7 @@ from loyalty.setting_validators import (
     validate_streak_grace,
     validate_xp_per_level_setting,
 )
+from tenant.settings_metadata import sync_setting_metadata
 
 
 @pytest.mark.parametrize(
@@ -52,6 +53,39 @@ def test_a_store_saves_only_a_usable_value(name, refused, accepted):
     row.save()
 
     assert store_setting(name) == accepted
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("name", "lowest", "highest"),
+    [
+        ("LOYALTY_STREAK_DAYS", 1, settings.LOYALTY_STREAK_MAX_DAYS),
+        (
+            "LOYALTY_STREAK_GRACE_DAYS",
+            0,
+            settings.LOYALTY_STREAK_MAX_GRACE_DAYS,
+        ),
+    ],
+)
+def test_streak_setting_bounds_are_enforced_by_declared_validator(
+    name, lowest, highest
+):
+    """The declared validator on the row accepts both ends of the range and
+    refuses one below and one above with extra-settings' validation message."""
+    sync_setting_metadata()
+    row = Setting.objects.get(name=name)
+
+    for accepted in (lowest, highest):
+        row.value = accepted
+        row.full_clean()
+        row.save()
+        assert store_setting(name) == accepted
+
+    for refused in (lowest - 1, highest + 1):
+        row.value = refused
+        with pytest.raises(ValidationError) as error:
+            row.full_clean()
+        assert f"Invalid value for setting {name!r}" in error.value.messages[0]
 
 
 @pytest.mark.parametrize("value", [1, 100, 1000])

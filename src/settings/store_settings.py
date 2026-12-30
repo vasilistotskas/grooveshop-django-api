@@ -10,7 +10,15 @@ about the setting beside it. It holds no logic to separate, and the one
 place a default lives is this list, so splitting it across modules would
 only mean joining the pieces back into the one list the library takes."""
 
+from django.conf import settings as django_settings
+from django.utils.functional import lazy
+from django.utils.text import format_lazy
 from django.utils.translation import gettext_lazy as _
+
+_STREAK_MAX_DAYS = lazy(lambda: django_settings.LOYALTY_STREAK_MAX_DAYS, int)()
+_STREAK_MAX_GRACE_DAYS = lazy(
+    lambda: django_settings.LOYALTY_STREAK_MAX_GRACE_DAYS, int
+)()
 
 # Store settings are per-store rows read through
 # ``core.store_settings.store_setting``, which falls back to the value
@@ -1429,12 +1437,16 @@ EXTRA_SETTINGS_DEFAULTS = [
         "name": "LOYALTY_STREAK_DAYS",
         "type": "int",
         "value": 7,
-        "validator": "core.setting_validators.validate_whole_from_one_setting",
+        "validator": "loyalty.setting_validators.validate_streak_days",
         "subject": "loyalty",
         "label": _("Reading days for a reward"),
-        "help": _(
-            "How many days a customer must read to earn the points. "
-            "Each day counts once. Changes apply on the next reading day."
+        "help": format_lazy(
+            _(
+                "How many days a customer must read to earn the points, "
+                "from 1 to {max}. Each day counts once. Changes apply on "
+                "the next reading day."
+            ),
+            max=_STREAK_MAX_DAYS,
         ),
         "unit": "days",
     },
@@ -1442,12 +1454,16 @@ EXTRA_SETTINGS_DEFAULTS = [
         "name": "LOYALTY_STREAK_GRACE_DAYS",
         "type": "int",
         "value": 1,
-        "validator": "core.setting_validators.validate_whole_from_zero_setting",
+        "validator": "loyalty.setting_validators.validate_streak_grace",
         "subject": "loyalty",
         "label": _("Days a reader can miss"),
-        "help": _(
-            "How many days a customer can miss in each streak without "
-            "starting again. Missed days do not count towards the reward."
+        "help": format_lazy(
+            _(
+                "How many days a customer can miss in each streak without "
+                "starting again, from 0 to {max}. Missed days do not count "
+                "towards the reward."
+            ),
+            max=_STREAK_MAX_GRACE_DAYS,
         ),
         "unit": "days",
     },

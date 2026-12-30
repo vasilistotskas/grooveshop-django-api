@@ -74,6 +74,7 @@ indexnow.tasks.submit_pending_urls
 loyalty.tasks.notify_loyalty_tier_up_live
 loyalty.tasks.process_order_points
 loyalty.tasks.process_points_expiration
+loyalty.tasks.purge_expired_reading_streaks
 loyalty.tasks.reverse_order_points
 loyalty.tasks.sync_loyalty_pause
 meili.delete_document
@@ -236,6 +237,7 @@ tenant.tasks.fanout_purge_expired_ga4_mp_event_logs
 tenant.tasks.fanout_purge_expired_google_ads_dm_event_logs
 tenant.tasks.fanout_purge_expired_meta_capi_event_logs
 tenant.tasks.fanout_purge_expired_pending_payment_fees
+tenant.tasks.fanout_purge_expired_reading_streaks
 tenant.tasks.fanout_purge_expired_recommendation_events
 tenant.tasks.fanout_purge_expired_youtube_videos
 tenant.tasks.fanout_purge_unconfirmed_guest_alerts

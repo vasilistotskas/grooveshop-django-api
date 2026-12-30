@@ -232,8 +232,10 @@ LEGAL_TEXT_UPDATES: tuple[LegalTextUpdate, ...] = (
     # (grooveshop-storefront-ui-node-nuxt#897).
     LegalTextUpdate(revision=16, slug="privacy", sections=PRIVACY_PAGE_FORMS),
     # Daily reading and the public comment badge (grooveshop-django-api#1091).
+    # Revision 18 took 17's place: the same box, whose note says the section
+    # also stays while reading records are kept (grooveshop-django-api#1538).
     LegalTextUpdate(
-        revision=17, slug="privacy", sections=PRIVACY_READING_STREAK
+        revision=18, slug="privacy", sections=PRIVACY_READING_STREAK
     ),
 )
 """Every platform change to a legal document, oldest first.

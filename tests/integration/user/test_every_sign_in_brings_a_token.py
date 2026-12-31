@@ -441,8 +441,6 @@ def test_the_oldest_login_gets_another_token_when_the_limit_took_its_own():
 def _days_later(monkeypatch, days: float) -> None:
     now = timezone.now
     monkeypatch.setattr(timezone, "now", lambda: now() + timedelta(days=days))
-    # Redis' clock does not move with it.
-    cache.clear()
     clear_expired_sessions_task()
 
 

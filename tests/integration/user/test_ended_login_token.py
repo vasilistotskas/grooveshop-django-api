@@ -416,16 +416,6 @@ def test_a_session_whose_data_cannot_be_read_has_no_token(account):
     assert _token_status(account, other) == status.HTTP_200_OK
 
 
-def test_the_row_decides_and_not_the_sessions_cache_entry(account):
-    own = _sign_in(account)
-    # A read fills the cache.
-    SessionStore(own.session).load()
-    Session.objects.filter(session_key=own.session).delete()
-    assert SessionStore(own.session).get(SESSION_KEY) == str(account.pk)
-
-    assert _token_status(account, own) == status.HTTP_401_UNAUTHORIZED
-
-
 def test_a_token_that_no_login_has_is_refused(account):
     """As one made by a pod of the release before."""
     own = _sign_in(account)
@@ -570,8 +560,6 @@ def test_a_customer_who_comes_every_day_signs_in_again_on_the_thirtieth(
 
     for day in range(29):
         monkeypatch.setattr(timezone, "now", lambda d=day: now() + timedelta(d))
-        # Its entry would have run out in Redis, whose clock does not move.
-        cache.clear()
         clear_expired_sessions_task()
         assert _works(account, own) == LIVE, f"day {day}"
         with CaptureQueriesContext(connection) as again:
@@ -584,7 +572,6 @@ def test_a_customer_who_comes_every_day_signs_in_again_on_the_thirtieth(
     assert timedelta(days=29) < session.expire_date - started
     assert session.expire_date - started < timedelta(days=30, minutes=1)
     monkeypatch.setattr(timezone, "now", lambda: now() + timedelta(days=30))
-    cache.clear()
     assert _token_status(account, own) == status.HTTP_401_UNAUTHORIZED
 
 

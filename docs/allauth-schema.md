@@ -214,9 +214,8 @@ The change ends every login of the customer but the one that made it
   customer picks another of their verified addresses. The client stores it; the
   old token answers 401 from then on. `X-Session-Token` stays the same.
 * Every other session (410), API token, WebSocket ticket and AI agent token of
-  the customer ends. A session ends in the cache at the commit too
-  (`src/core/session_store.py`, the project's `SESSION_ENGINE`). Their sockets
-  close; those of the session that goes on stay open.
+  the customer ends. Their sockets close; those of the session that goes on stay
+  open.
 * A request with no signed-in app session of that customer (a sign-up confirming
   its address, allauth's own pages) gets no token from the change; the sign-up's
   sign-in brings its own. A password reset finished in a signed-in session gets

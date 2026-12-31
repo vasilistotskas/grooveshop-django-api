@@ -16,7 +16,6 @@ from allauth.usersessions.models import UserSession
 from django.conf import settings
 from django.contrib.admin import AdminSite
 from django.contrib.sessions.models import Session
-from django.core.cache import cache
 from django.db import connection
 from django.test import RequestFactory
 from django.urls import reverse
@@ -213,7 +212,6 @@ def test_a_replaced_secret_key_signs_no_staff_out_of_a_stores_admin(
     pages = [client.get(reverse("admin:two_step_verification")).status_code]
     # What that request saved is enough without the former key.
     settings.SECRET_KEY_FALLBACKS = []
-    cache.clear()
     pages.append(client.get(reverse("admin:two_step_verification")).status_code)
 
     assert pages == [200, 200]

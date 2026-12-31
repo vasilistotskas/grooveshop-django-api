@@ -126,7 +126,6 @@ def test_the_login_goes_on_as_it_is(settings, first):
     assert _brings_no_new_token(answer)
     # What the first request saved is enough without the former key.
     settings.SECRET_KEY_FALLBACKS = []
-    cache.clear()
     assert _works(account, login) == LIVE
     assert _device_is_current(login) == [True]
     assert _digests(account) == {login.digest}
@@ -159,7 +158,6 @@ def test_of_two_first_requests_at_once_both_keep_the_login(settings, first):
     ] * 2
     assert all(_brings_no_new_token(answer) for answer in answers)
     settings.SECRET_KEY_FALLBACKS = []
-    cache.clear()
     assert _works(account, login) == LIVE
     assert Session.objects.count() == 1
 
@@ -217,8 +215,6 @@ def test_a_first_request_that_fails_leaves_the_new_hash_to_the_next(settings):
     assert failed.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
     assert following == [status.HTTP_200_OK] * 3
     settings.SECRET_KEY_FALLBACKS = []
-    assert _works(account, login) == LIVE
-    cache.clear()
     assert _works(account, login) == LIVE
 
 

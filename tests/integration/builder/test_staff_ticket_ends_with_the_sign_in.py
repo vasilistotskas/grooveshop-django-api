@@ -220,7 +220,6 @@ def test_a_replaced_secret_key_ends_no_admin_session_and_no_editor(
     later = staff_session.open_session(unspent).token
     # What that request saved is enough without the former key.
     settings.SECRET_KEY_FALLBACKS = []
-    cache.clear()
 
     assert client.session.session_key == former
     assert client.get(page).status_code == status.HTTP_200_OK

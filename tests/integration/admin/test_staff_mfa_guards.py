@@ -119,8 +119,7 @@ class TestWhereTheRecoveryCodesAre:
     def _stored(self, client) -> str:
         key = client.session.session_key
         row = Session.objects.get(session_key=key)
-        entry = cache.get(SessionStore.cache_key_prefix + key)
-        return f"{SessionStore().decode(row.session_data)} {entry}"
+        return str(SessionStore().decode(row.session_data))
 
     def test_a_change_leaves_none_in_the_session(self, person):
         client = person.browser()

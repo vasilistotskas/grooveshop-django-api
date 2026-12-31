@@ -51,7 +51,12 @@ ledger in time order and says what the books should hold. The invariants:
 8. a line has had back exactly the units the oracle asked for in requests
    that hold in full, whatever was declined before them, so no unit of theirs
    is offered for refund again (points included: value back, though no
-   credit).
+   credit);
+9. there is a receipt exactly when the store kept something of what was paid
+   for the sale;
+10. once everything paid is back, the books agree with the money that came in
+   and went out, by a second oracle that knows no rule at all (``money``; orders
+   that lost money or closed unpaid are drawn in ``test_money``).
 
 The oracle encodes the product rules of ``docs/order/index.md`` §7 from
 first principles, never through the code's formulas (see ``Oracle``). The
@@ -86,8 +91,8 @@ from tests.integration.order.credit_allocation.support import CENT
 
 pytestmark = [pytest.mark.django_db, pytest.mark.assert_english]
 
-#: Fewer than the others: the rule differs by a cent alone.
-CENT_OVER_SEEDS = range(30, 40)
+#: Fewer than the others: the rules differ by a cent alone.
+CENT_OFF_SEEDS = "30-39"
 
 
 @pytest.mark.parametrize("seed", invariant_seeds())
@@ -96,9 +101,11 @@ def test_credit_invariants(seed):
     assert failure is None, failure
 
 
-@pytest.mark.parametrize("seed", CENT_OVER_SEEDS)
-def test_credit_invariants_of_an_order_captured_a_cent_over(seed):
-    """The receipt holds none of that cent: it goes back first, as the rest of
-    a duplicate payment does."""
-    failure = run_seed(seed, over=CENT)
+@pytest.mark.parametrize("off", [CENT, -CENT], ids=["over", "short"])
+@pytest.mark.parametrize("seed", invariant_seeds(CENT_OFF_SEEDS))
+def test_credit_invariants_of_an_order_captured_a_cent_off(seed, off):
+    """The receipt holds nothing of a cent captured above the price: it goes
+    back first, as the rest of a duplicate payment does. A cent that was never
+    captured is on the receipt, and nobody can be paid it back."""
+    failure = run_seed(seed, over=off)
     assert failure is None, failure

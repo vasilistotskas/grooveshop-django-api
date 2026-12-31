@@ -99,22 +99,10 @@ def _blocks(order: Order, owing: Owing, claim: RefundAttempt) -> bool:
     it alone, with no refund, would change what the source owes."""
     if claim.pk in owing.exclude:
         return False
-    excess = ZERO
-    if owing.has_excess:
-        excess = Overcharge.refundable_excess(
-            order, before=owing.before, exclude=owing.exclude
-        )
-        freed = Overcharge.refundable_excess(
-            order,
-            before=owing.before,
-            exclude=(*owing.exclude, claim.pk),
-        )
-        if min(freed, owing.amount) > min(excess, owing.amount):
-            return True
-    owed = min(
-        owing.amount - min(excess, owing.amount),
-        owing.amount - owing.reversed_,
-    )
+    share = allocation.share_of(order, owing)
+    if allocation.share_of(order, owing, released=(claim.pk,)) != share:
+        return True
+    owed = min(share.goods, owing.amount - owing.reversed_)
     if owed <= 0 or not room.has_rates(order):
         return False
     return sum(
@@ -169,25 +157,25 @@ def blocking_claims(order: Order) -> list[RefundAttempt]:
     ]
 
 
-def excess_holders(
+def share_holders(
     order: Order, amount: Decimal, *, exclude: Collection[int] = ()
 ) -> list[RefundAttempt]:
-    """The PENDING provider claims that hold part of the order's duplicate
-    payment that a refund of *amount* claimed now would take: releasing
-    one alone would leave it more excess."""
-    held = min(Overcharge.refundable_excess(order, exclude=exclude), amount)
-    return [
-        claim
-        for claim in RefundAttempt.objects.live()
+    """The PENDING provider claims that decide how a refund of *amount* claimed
+    now would divide (``Overcharge.share``): those whose release alone changes
+    it, or every one when only several together do."""
+    claims = list(
+        RefundAttempt.objects.live()
         .filter(order=order, kind=RefundAttemptKind.PROVIDER)
         .exclude(pk__in=exclude)
         .order_by("pk")
-        if min(
-            Overcharge.refundable_excess(order, exclude=(*exclude, claim.pk)),
-            amount,
-        )
-        > held
-    ]
+    )
+    share = Overcharge.share(order, amount, exclude=exclude)
+    return [
+        claim
+        for claim in claims
+        if Overcharge.share(order, amount, exclude=(*exclude, claim.pk))
+        != share
+    ] or claims
 
 
 def describe_blockers(

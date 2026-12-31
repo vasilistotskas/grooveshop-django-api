@@ -8,6 +8,7 @@ line, the order list's filter and "Issue receipt" ask one rule
 from __future__ import annotations
 
 from collections.abc import Callable
+from decimal import Decimal
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -332,6 +333,49 @@ def test_a_failed_first_receipt_leaves_the_list_when_the_sale_ends(aade, end):
     else:
         RefundService.refund_order(order)
     assert Invoice.objects.of(order) is None
+    assert _listed() == []
+
+
+def test_nothing_waits_for_the_receipt_of_a_payment_a_cent_short(aade):
+    """Refunded in full, the store kept nothing of it: the order is on neither
+    list, the button says why, and no task asks for the receipt again."""
+    order = _first_receipt()
+    order.payment_transactions.update(amount=eur("99.99"))
+    with (
+        _failing(),
+        pytest.raises(RuntimeError, match="^the counter is locked$"),
+    ):
+        _last_try(order)
+    assert _listed() == [order.pk]
+
+    RefundService.refund_order(order)
+
+    assert _listed() == []
+    assert not Order.objects.receipt_deferred().exists()
+    assert issue_receipt_for_staff(order) == (
+        f"Order #{order.pk} was refunded in full before its receipt was "
+        "issued, so there is no sale to document."
+    )
+    allocate_credit_sources()
+    assert Invoice.objects.of(order) is None
+
+
+def test_a_part_payment_given_back_leaves_the_sale_waiting(aade):
+    """60.00 of 100.00 never settled the order: its price is what has to go
+    back, so staff still find it and the button issues the receipt."""
+    order = _first_receipt()
+    order.payment_transactions.update(amount=eur("60.00"))
+    with (
+        _failing(),
+        pytest.raises(RuntimeError, match="^the counter is locked$"),
+    ):
+        _last_try(order)
+
+    RefundService.refund_order(order)
+
+    assert _listed() == [order.pk]
+    assert issue_receipt_for_staff(order) is None
+    assert Invoice.objects.get(order=order).total.amount == Decimal("40.00")
     assert _listed() == []
 
 

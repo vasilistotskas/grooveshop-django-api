@@ -34,6 +34,7 @@ from order.accounting.invoicing import (
 )
 from order.accounting.receipt_rules import (
     ReceiptNotIssuable,
+    refunded_before_receipt,
 )
 from order.admin.order import OrderAdmin
 from order.admin.order_filters import ChargebackDecisionFilter
@@ -50,7 +51,6 @@ from order.models import (
 )
 from order.models.invoice import MyDataStatus
 from order.models.retail_credit import CreditReason
-from order.payments.payment_ledger import PaymentLedger
 from order.refunds.booking import RefundBooking
 from order.tasks.mydata import (
     send_invoice_to_mydata,
@@ -339,24 +339,7 @@ class TestNoReceiptYetNetsTheReceipt:
 
         decide_chargebacks(order.id, goods_returned=False, user=staff)
 
-        assert PaymentLedger.chargebacks_returned(order) == Decimal(0)
-
-
-class TestLedgerFigure:
-    def test_only_returned_decisions_count_and_by_their_moment(self, staff):
-        order = paid_receipt_order(lines=(("24", "100.00"),))
-        returned = _chargeback(order, "30.00", "dp_a")
-        _chargeback(order, "20.00", "dp_b")
-        ChargebackDecision.objects.create(
-            chargeback=returned, goods_returned=True, decided_by=staff
-        )
-
-        assert PaymentLedger.chargebacks_returned(order) == Decimal("30.00")
-        assert PaymentLedger.charged_back(order) == Decimal("50.00")
-        decided_at = ChargebackDecision.objects.get().decided_at
-        assert PaymentLedger.chargebacks_returned(
-            order, before=decided_at
-        ) == Decimal(0)
+        assert refunded_before_receipt(order) == Decimal(0)
 
 
 class TestAwaitingADecision:

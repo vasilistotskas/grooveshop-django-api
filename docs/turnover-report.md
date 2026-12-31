@@ -126,7 +126,7 @@ Money that went back, in the month it went back:
 | `PaymentTransaction` kind `REFUND`, its goods part only | `created_at` | + |
 | `PaymentTransaction` kind `REFUND_REVERSAL` (a refund the provider reported failed), its goods part only | `created_at` | - |
 | `GiftCardTransaction` kind `REFUND_CREDIT` | `created_at` | + |
-| `PaymentTransaction` kind `CHARGEBACK` with a `ChargebackDecision` `goods_returned` | `decided_at` | + |
+| `PaymentTransaction` kind `CHARGEBACK` with a `ChargebackDecision` `goods_returned`, its goods part only | `decided_at` | + |
 | A shipped order that closed unpaid (`closed_unpaid_at`), whole | `closed_unpaid_at` | + |
 | Of that, the `REFUND_CREDIT` rows and the lost disputes decided as goods returned, from before it closed | `closed_unpaid_at` | - |
 | The sale of such an order put back, because its customer had kept the goods (`docs/order/kept-goods.md`), whole | `sale_restored_at` | - |
@@ -165,8 +165,11 @@ rates per month. Known limit: a refund that is *undecided* when a month closes
 and then drops its duplicate part in the month it was booked.
 
 Gift-card `REFUND_CREDIT` counts whole: a gift card is payment the receipt holds
-and has no duplicate-payment part. A chargeback's decision allocation is capped to
-the receipt's headroom but the chargeback counts whole.
+and has no duplicate-payment part. A chargeback counts for its goods, by the same
+`goods_claimed` (`order.reporting.turnover._disputed_goods`): not what it took
+of the money above the sale, the second of two payments that were both disputed for
+one, which would take the same sale off twice. Its goods count also where the receipt had no
+room to credit them, and a chargeback not decided yet counts whole.
 
 A refund is gross money, not a list of lines. It is brought to net and VAT pro
 rata over the receipt, as a credit document does:
@@ -258,8 +261,10 @@ document works the other way round: it lowers a total.
   which sum the sale as this report counts it.
 - **A sale refunded in full before its receipt** never gets one
   (`receipt_rules.fully_refunded_before_receipt`). When the money went back in
-  the month the parcel left, the report counts nothing for it there either, and
-  it is in no list. When it went back in another month, the parcel is in
+  the month the parcel left, the report counts nothing for it there either (or
+  the cent the provider never captured, when the payment was a cent short), and
+  it is in no list. Money captured after that month, or after the report's last day,
+  does not count towards what had to go back. When it went back in another month, the parcel is in
   `NO_RECEIPT` for the month it left, where the report does count the sale.
 - **When it shows.** Only when the store has a receipt of its own in the range,
   or a list names one of its documents. A receipt is the store's own once myDATA

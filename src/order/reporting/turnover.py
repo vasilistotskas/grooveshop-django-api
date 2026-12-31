@@ -59,10 +59,10 @@ Returns
     rows (their goods part: a duplicate payment given back is no return)
     less REFUND_REVERSAL rows, value returned onto gift cards
     (``REFUND_CREDIT``), a chargeback staff decided was for returned
-    goods (in the month of the decision), and an order that closed unpaid
-    after shipping (in the month it closed), whole: less what had already
-    been counted as returned, and nothing given back later counts
-    again. Points restored are not
+    goods (its goods part too, in the month of the decision), and an order
+    that closed unpaid after shipping (in the month it closed), whole: less
+    what had already been counted as returned, and nothing given back later
+    counts again. Points restored are not
     counted: a loyalty redemption is a discount already taken off the
     sale. A refund is gross money, brought to net and VAT pro rata over
     the receipt, ``amount x order net / receipt gross``, the way a credit
@@ -532,6 +532,28 @@ def _ledger_goods(rows: QuerySet) -> QuerySet:
     )
 
 
+def _disputed_goods(**filters: Any) -> QuerySet:
+    """The lost disputes whose goods staff decided came back (*filters* narrow
+    them), annotated with ``goods``: the part of each that is a return of the
+    sale. What it took beyond the sale (of a second payment, or a cent
+    captured over the price) is no return, as for a refund
+    (:func:`_ledger_goods`): ``CreditAllocation.goods_claimed``, written once
+    at the decision. One with no allocation counts whole."""
+    claimed = Subquery(
+        CreditAllocation.objects.filter(decision__chargeback=OuterRef("pk"))
+        .order_by()
+        .values("decision")
+        .annotate(goods=Sum("goods_claimed"))
+        .values("goods"),
+        output_field=_MONEY,
+    )
+    return PaymentTransaction.objects.filter(
+        kind=PaymentTransactionKind.CHARGEBACK,
+        decision__goods_returned=True,
+        **filters,
+    ).annotate(goods=Coalesce(claimed, F("amount"), output_field=_MONEY))
+
+
 #: An order whose sale the close reversed: one canceled before it left counts
 #: as shipped only since its sale was put back.
 _LEFT_BEFORE_IT_CLOSED = Q(order__shipped_at__lte=F("order__closed_unpaid_at"))
@@ -597,13 +619,8 @@ def _put_back(
             bucket=bucket,
         ),
         _returned(
-            PaymentTransaction.objects.filter(
-                kind=PaymentTransactionKind.CHARGEBACK,
-                decision__goods_returned=True,
-                decision__decided_at__lt=F(when),
-                **then,
-            ),
-            amount="amount",
+            _disputed_goods(decision__decided_at__lt=F(when), **then),
+            amount="goods",
             when=when,
             bucket=bucket,
         ),
@@ -645,14 +662,11 @@ def _returns(
             bucket=bucket,
         ),
         _returned(
-            PaymentTransaction.objects.filter(
-                _before_it_closed("decision__decided_at"),
-                kind=PaymentTransactionKind.CHARGEBACK,
-                decision__goods_returned=True,
+            _disputed_goods(
                 decision__decided_at__gte=start,
                 decision__decided_at__lt=end,
-            ),
-            amount="amount",
+            ).filter(_before_it_closed("decision__decided_at")),
+            amount="goods",
             when="decision__decided_at",
             bucket=bucket,
         ),
@@ -692,15 +706,12 @@ def _returns(
             sign=-1,
         ),
         _returned(
-            PaymentTransaction.objects.filter(
-                _LEFT_BEFORE_IT_CLOSED,
-                kind=PaymentTransactionKind.CHARGEBACK,
-                decision__goods_returned=True,
+            _disputed_goods(
                 decision__decided_at__lt=F("order__closed_unpaid_at"),
                 order__closed_unpaid_at__gte=start,
                 order__closed_unpaid_at__lt=end,
-            ),
-            amount="amount",
+            ).filter(_LEFT_BEFORE_IT_CLOSED),
+            amount="goods",
             when="order__closed_unpaid_at",
             bucket=bucket,
             sign=-1,

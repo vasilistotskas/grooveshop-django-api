@@ -8,6 +8,10 @@ from unittest.mock import patch
 
 import pytest
 
+from tests.utils.mydata import FakeAade, mydata_enabled
+from tests.utils.stripe_refunds import FakeStripeRefunds
+from user.factories import UserAccountFactory
+
 
 @pytest.fixture(autouse=True)
 def _render_and_site(settings):
@@ -21,3 +25,18 @@ def _render_and_site(settings):
         return_value=b"%PDF-1.4 test",
     ):
         yield
+
+
+@pytest.fixture
+def stripe_refunds():
+    with (
+        mydata_enabled(auto_submit=False),
+        FakeAade(),
+        FakeStripeRefunds() as fake,
+    ):
+        yield fake
+
+
+@pytest.fixture
+def staff():
+    return UserAccountFactory(is_staff=True, is_superuser=True)

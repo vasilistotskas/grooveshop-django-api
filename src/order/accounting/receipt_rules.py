@@ -31,6 +31,10 @@ from order.models import CreditAllocation
 from order.models.invoice import Invoice, MyDataStatus
 from order.models.order import Order
 from order.models.retail_credit import RetailCredit
+from order.payments.payment_ledger import (
+    PAYMENT_AMOUNT_TOLERANCE,
+    PaymentLedger,
+)
 from shipping.services import ShippingService
 
 #: Statuses from which a retail receipt may be issued: the goods are on
@@ -182,6 +186,7 @@ def sales_without_receipt() -> QuerySet[Order]:
         .values_list("order")
         .annotate(total=Sum("amount"))
     )
+    captured = PaymentLedger.captured_by_order(orders)
     return Order.objects.filter(
         pk__in=[
             order.pk
@@ -190,6 +195,7 @@ def sales_without_receipt() -> QuerySet[Order]:
                 order,
                 None,
                 refunded=returned.get(order.pk, Decimal(0)),
+                captured=captured.get(order.pk, Decimal(0)),
                 platform_issues=True,
                 issuable=receipt_issuable(
                     order,
@@ -384,13 +390,25 @@ def fully_refunded_before_receipt(
     refunded = refunded_before_receipt(
         order, before=existing.created_at if existing else None
     )
-    return _is_the_whole_sale(order, refunded)
+    return _is_the_whole_sale(order, refunded, PaymentLedger.captured(order))
 
 
-def _is_the_whole_sale(order: Order, refunded: Decimal) -> bool:
-    return refunded > 0 and refunded >= _gross(
-        breakdown_by_rate(order_vat_lines(order))
-    )
+def _is_the_whole_sale(
+    order: Order, refunded: Decimal, captured: Decimal
+) -> bool:
+    """Whether *refunded* gave the whole sale back: its price, or what paid it
+    (*captured*, and the gift card) when that fell short by no more than a
+    provider may and still settle the order (``PAYMENT_AMOUNT_TOLERANCE``, the
+    rule of ``PaymentService.settle_paid``). Once that is back the store keeps
+    nothing, and a receipt for the cent nobody paid would document no
+    consideration. A payment that fell shorter is a part of the price, and the
+    price is still what has to go back."""
+    if refunded <= 0:
+        return False
+    price = _gross(breakdown_by_rate(order_vat_lines(order)))
+    paid = captured + Decimal(order.gift_card_amount.amount)
+    settled = paid >= price - PAYMENT_AMOUNT_TOLERANCE
+    return refunded >= (min(paid, price) if settled else price)
 
 
 def _not_issuable_reason(order: Order) -> str:
@@ -459,6 +477,7 @@ def receipt_refusal(
         else refunded_before_receipt(
             order, before=existing.created_at if existing else None
         ),
+        captured=PaymentLedger.captured(order),
         issuable=issuable,
         platform_issues=mydata_config.load_config().is_ready(),
     )
@@ -469,19 +488,21 @@ def _refusal(
     existing: Invoice | None,
     *,
     refunded: Decimal,
+    captured: Decimal,
     platform_issues: bool,
     issuable: bool,
 ) -> str | None:
     """The one rule for a receipt that is not registered yet, by what its
-    caller read: what was paid back before it (*refunded*), and whether the
-    platform issues the store's receipts (*platform_issues*). A press reads
-    them for one order (:func:`receipt_refusal`), the list for all of them at
-    once (:func:`sales_without_receipt`)."""
+    caller read: what was paid back before it (*refunded*), what was received
+    (*captured*), and whether the platform issues the store's receipts
+    (*platform_issues*). A press reads them for one order
+    (:func:`receipt_refusal`), the list for all of them at once
+    (:func:`sales_without_receipt`)."""
     if (
         why := _refused_by_the_order(order, existing, issuable=issuable)
     ) is not None:
         return why
-    if _is_the_whole_sale(order, refunded):
+    if _is_the_whole_sale(order, refunded, captured):
         return _fully_refunded_reason(order)
     if not platform_issues:
         return _(

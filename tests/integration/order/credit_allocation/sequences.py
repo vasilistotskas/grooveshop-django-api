@@ -59,6 +59,9 @@ from order.tasks.receipts import (
     generate_order_invoice,
 )
 from tests.integration.order.credit_allocation.events import build_order, gen
+from tests.integration.order.credit_allocation.money import (
+    wrong_with_the_money,
+)
 from tests.integration.order.credit_allocation.oracle import Oracle
 from tests.integration.order.credit_allocation.support import (
     CENT,
@@ -95,7 +98,7 @@ class State:
         #: is worth the remainder: what it holds is a value, not its units)
         self.requests: dict[object, tuple[dict[int, int], bool, bool]] = {}
         assert self.order.calculate_order_total_amount().amount == self.total
-        # What the provider captured above it, in the first payment.
+        # What the provider captured above it (or below), in the first payment.
         PaymentTransaction.objects.filter(order=self.order).update(
             amount=F("amount") + over
         )
@@ -263,7 +266,8 @@ class State:
                 self.log.append("chargeback skipped")
                 return
             c, left = options[int(b * len(options)) % len(options)]
-            amt = fraction_of(left, a)
+            # A lost dispute mostly takes the whole payment.
+            amt = left if a < 0.5 else fraction_of(left, a)
             LedgerEntries.record_chargeback(
                 order,
                 charge=c,
@@ -561,6 +565,10 @@ class State:
         )
         if inv is not None and not had and not self.receipt_checked:
             self.receipt_checked = True
+            kept = self.oracle.replay(None, self.stands).kept
+            if kept <= 0:
+                said = f"receipt {inv.total.amount}, and the store kept nothing"
+                self.viol.append(("inv9", said))
             expect = self.oracle.replay(inv.created_at, self.stands).receipt
             if Decimal(inv.total.amount) != expect:
                 said = (
@@ -723,6 +731,9 @@ class State:
         if self.undecided_chargebacks():
             self.viol.append(("inv5", "a chargeback is still undecided"))
         inv = Invoice.objects.filter(order=order).first()
+        kept = self.oracle.replay(None, self.stands).kept
+        if inv is None and kept > 0:
+            self.viol.append(("inv9", f"no receipt, and the store kept {kept}"))
         receipt = Decimal(inv.total.amount) if inv else ZERO
         rows = CreditAllocation.objects.filter(order=order)
         got = {
@@ -740,6 +751,8 @@ class State:
         }
         if got != expected:
             self.viol.append(("inv2", f"code {got} != oracle {expected}"))
+        for wrong in wrong_with_the_money(order, self.receipt_sale):
+            self.viol.append(("inv10", wrong))
 
     def undecided_chargebacks(self):
         return PaymentTransaction.objects.filter(
@@ -814,7 +827,7 @@ def run_seed(seed: int, *, over=ZERO):
                     break
     return (
         f"seed {seed}: lines {lines} points {points} gift {gift} "
-        f"shipping {shipping} captured over {over}\n"
+        f"shipping {shipping} captured {over:+}\n"
         f"violations: {st.viol}\nminimal events: {best_seq}\n"
         "log:\n  " + "\n  ".join(best.log) + f"\nviolations there: {best.viol}"
     )

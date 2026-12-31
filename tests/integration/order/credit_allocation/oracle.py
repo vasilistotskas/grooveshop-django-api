@@ -14,12 +14,14 @@ from order.models import (
     ChargebackDecision,
     Order,
     PaymentTransaction,
+    RetailCredit,
 )
 from order.models.refund_attempt import (
     RefundAttempt,
     RefundAttemptKind,
     RefundAttemptStatus,
 )
+from order.models.retail_credit import CreditReason
 from tests.integration.order.credit_allocation.support import ZERO
 
 
@@ -52,6 +54,8 @@ class Replay:
     uncovered: Decimal
     #: Goods netted from the receipt and reversed after it.
     understated: Decimal
+    #: What the store kept, before any receipt, of what was paid for the sale.
+    kept: Decimal
 
 
 class Oracle:
@@ -67,19 +71,25 @@ class Oracle:
     * a claim is judged when it was made; a refund nobody claimed at its own
       row; a reversal booked later changes no earlier judgement, and comes
       off the duplicate part of the refund first;
-    * a lost dispute (chargeback) is never part of the excess: a goods-kept
+    * a lost dispute (chargeback) takes money of the sale first: a goods-kept
       one never reduces what the order is still for and never eats the
       duplicate payment (owner rule), and a goods-returned one takes as much
       from what is held as it takes from what the order is for, so it nets
       to zero. A chargeback whose decision is open, or was taken after a
       refund, therefore judges that refund exactly as the decision would
       have if taken at the chargeback's own moment. Its goods are a credit
-      source when staff decided they came back, at the decision;
+      source when staff decided they came back, at the decision: at most the
+      sale money that was still left to take, after the refunds, the claims in
+      flight and the disputes before it. What it took beyond that was never
+      the sale's: it is no goods, and no refund can pay it back any more;
     * before any receipt, a source whose money moved is netted from the
       receipt-to-be, capped by the order's own lines (the sale): goods
       claimed beyond what the order sold are ``uncovered``, whether or not a
-      receipt is ever issued (an impossible "goods returned" decision is
-      flagged for staff and the accountant);
+      receipt is ever issued;
+    * there is a receipt exactly when the store kept something of what was
+      paid for the sale: a cent the provider never captured is not kept;
+    * once everything paid went back, the close credits what the receipt still
+      holds: the cent nobody paid (the test's own observation says when);
     * gift card value paid back is goods but not provider money;
     * the receipt is net of the goods that came back before it; what comes
       back after it is credited, up to what the receipt still holds (money
@@ -127,6 +137,10 @@ class Oracle:
             chargeback__order=order, goods_returned=True
         ).select_related("chargeback"):
             events.append((dec.decided_at, 2, dec.pk, "decision", dec))
+        for credit in RetailCredit.objects.filter(
+            order=order, reason=CreditReason.SETTLEMENT
+        ):
+            events.append((credit.created_at, 4, credit.pk, "close", credit))
         for gc in GiftCardTransaction.objects.filter(
             order=order, kind=GiftCardTransactionKind.REFUND_CREDIT
         ):
@@ -140,6 +154,12 @@ class Oracle:
             )
         }
         held = ZERO
+        captured = ZERO
+        closed = ZERO
+        #: chargeback pk -> what it took of the sale; and what the returned
+        #: ones took beyond it, in all
+        disputed: dict[int, Decimal] = {}
+        disputed_excess = ZERO
         provider_goods = ZERO
         receipt_total: Decimal | None = None
         room = ZERO
@@ -228,7 +248,7 @@ class Oracle:
                 assert isinstance(obj, RefundAttempt)
                 # Judged now, against what other claims hold in flight.
                 excess = self._excess(
-                    held,
+                    held - disputed_excess,
                     provider_goods,
                     sum((ex for _s, ex in pending.values()), ZERO),
                 )
@@ -243,13 +263,37 @@ class Oracle:
                 new_source(Decimal(obj.amount), when)
             elif kind == "decision":
                 assert isinstance(obj, ChargebackDecision)
-                new_source(Decimal(obj.chargeback.amount.amount), when)
+                took = Decimal(obj.chargeback.amount.amount)
+                sale_left = (
+                    self.total
+                    - provider_goods
+                    - sum((s.goods for s, _ex in pending.values()), ZERO)
+                    - sum(
+                        (
+                            part
+                            for pk, part in disputed.items()
+                            if pk < obj.chargeback_id
+                        ),
+                        ZERO,
+                    )
+                )
+                goods = min(took, max(sale_left, ZERO))
+                disputed[obj.chargeback_id] = goods
+                disputed_excess += took - goods
+                new_source(goods, when)
+            elif kind == "close":
+                assert isinstance(obj, RetailCredit)
+                closed += Decimal(obj.total.amount)
+                room -= Decimal(obj.total.amount)
             else:
                 assert isinstance(obj, PaymentTransaction)
                 row = obj
                 amount = Decimal(row.amount.amount)
                 if row.kind == PaymentTransactionKind.CHARGE:
                     held += amount
+                    captured += amount
+                elif row.kind == PaymentTransactionKind.CHARGEBACK:
+                    disputed[row.pk] = amount
                 elif row.kind == PaymentTransactionKind.REFUND:
                     claim_pk = claimed_refunds.get(row.pk)
                     if claim_pk in pending:
@@ -260,7 +304,7 @@ class Oracle:
                             src.when = "pre"  # it moved before the receipt
                     else:
                         excess = self._excess(
-                            held,
+                            held - disputed_excess,
                             provider_goods,
                             sum((ex for _s, ex in pending.values()), ZERO),
                         )
@@ -281,10 +325,10 @@ class Oracle:
                         freed = src.goods - keep
                         provider_goods -= freed
                         drop_goods(src, freed, stood)
-                # A CHARGEBACK row: see the class doc, it never moves the
-                # excess.
 
-        credited = sum((s.covered for s in sources if s.when == "post"), ZERO)
+        credited = closed + sum(
+            (s.covered for s in sources if s.when == "post"), ZERO
+        )
         uncovered = sum(
             (
                 s.uncovered
@@ -293,4 +337,8 @@ class Oracle:
             ),
             ZERO,
         )
-        return Replay(receipt_total, credited, uncovered, understated)
+        paid = captured + Decimal(order.gift_card_amount.amount)
+        kept = min(self.sale, paid) - sum(
+            (s.covered for s in sources if s.when == "pre"), ZERO
+        )
+        return Replay(receipt_total, credited, uncovered, understated, kept)

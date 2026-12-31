@@ -22602,6 +22602,10 @@ msgstr "The request could not be processed."
 msgid "The resolved ``ShippingRate`` price (or a live provider quote, or 0 when the rate's free-shipping threshold is met)."
 msgstr "The resolved ``ShippingRate`` price (or a live provider quote, or 0 when the rate's free-shipping threshold is met)."
 
+#, python-format
+msgid "The rest of what was paid for this order has gone back already, so a refund of %(amount)s would pay out more than came in, and nothing was refunded. Up to %(refundable)s can still be refunded."
+msgstr "The rest of what was paid for this order has gone back already, so a refund of %(amount)s would pay out more than came in, and nothing was refunded. Up to %(refundable)s can still be refunded."
+
 msgid "The retail receipt (11.1) this document credits. AADE does not link an 11.4 to its receipt, so the link is kept here only."
 msgstr "The retail receipt (11.1) this document credits. AADE does not link an 11.4 to its receipt, so the link is kept here only."
 

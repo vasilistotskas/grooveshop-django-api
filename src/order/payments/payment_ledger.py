@@ -20,6 +20,7 @@ and ``ledger_sums`` holds the sums they share.
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from datetime import datetime
 from decimal import Decimal
 from typing import NamedTuple
@@ -111,6 +112,19 @@ class PaymentLedger:
         )
 
     @staticmethod
+    def captured_by_order(orders: Collection[Order]) -> dict[int, Decimal]:
+        """:meth:`captured` of each of *orders* that received anything, in one
+        query."""
+        return dict(
+            PaymentTransaction.objects.filter(
+                order__in=orders, kind__in=RECEIPT_KINDS
+            )
+            .order_by()
+            .values_list("order")
+            .annotate(total=Sum("amount", output_field=AMOUNT))
+        )
+
+    @staticmethod
     def refunded(order: Order, *, before: datetime | None = None) -> Decimal:
         """What was paid back out of *order*'s payments, by a provider or
         by the merchant, less refunds a provider reported failed. With
@@ -135,23 +149,6 @@ class PaymentLedger:
                 order=order, kind=PaymentTransactionKind.CHARGEBACK
             )
         )
-
-    @staticmethod
-    def chargebacks_returned(
-        order: Order, *, before: datetime | None = None
-    ) -> Decimal:
-        """What lost disputes took back on *order* where staff decided the
-        goods came back (``ChargebackDecision``): the part of a chargeback
-        that reverses the sale, as a refund does. With *before*, only the
-        decisions made before that moment."""
-        rows = PaymentTransaction.objects.filter(
-            order=order,
-            kind=PaymentTransactionKind.CHARGEBACK,
-            decision__goods_returned=True,
-        )
-        if before is not None:
-            rows = rows.filter(decision__decided_at__lt=before)
-        return rows_total(rows)
 
     @staticmethod
     def dispute_open(order: Order, metadata: dict | None) -> bool:

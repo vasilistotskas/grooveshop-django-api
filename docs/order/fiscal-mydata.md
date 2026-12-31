@@ -183,7 +183,13 @@ longer add up to the receipt) agree. A refund AFTER the receipt row existed
 gets its credit: `create_pending_credits` only reads REFUND rows
 created at or after `invoice.created_at`, which is the other half of this rule.
 If everything was returned before issuance there is no consideration left and
-no receipt: `generate_invoice` refuses with `ReceiptNotIssuable` ("refunded in
+no receipt. Everything is the price, or what paid it when that settled the order
+although it fell short (`receipt_rules._is_the_whole_sale`: what the ledger captured,
+and the gift card). It may fall short by `PAYMENT_AMOUNT_TOLERANCE`, one cent, the
+rule `settle_paid` goes by ([payments](payments.md)): once the 99.99 is back the store
+keeps nothing of the 100.00. A payment that fell shorter never settled the order: it is
+a part of the price, and the price is what has to go back. A cent the store keeps of a
+full payment owes its receipt. Then `generate_invoice` refuses with `ReceiptNotIssuable` ("refunded in
 full before its receipt was issued"; the shipment task logs it and issues
 nothing; an existing receipt is never affected).
 
@@ -234,11 +240,12 @@ CHARGEBACK row (no row = undecided), for every chargeback of the order, with
 `decided_by`, `decided_at` and a note in the order history. Returned goes
 through the one credit path: `create_pending_credits` credits each such
 chargeback once (`RetailCredit.reason` CHARGEBACK, `chargeback` one-to-one with
-the ledger row), for what the chargeback took, capped at what the receipt still
-holds (a receipt with nothing left is refused with a note, as for a
+the ledger row), for what the chargeback took of the sale
+(`Overcharge.excess_of_dispute` says what it took beyond it), capped at what the
+receipt still holds (a receipt with nothing left is refused with a note, as for a
 refund), on the same cut-off as a refund with the decision as
 its moment: a decision made before the receipt row existed nets the receipt
-(`PaymentLedger.chargebacks_returned` inside `refunded_before_receipt`, so a
+(its allocation is one of those `refunded_before_receipt` adds up, so a
 full return means no receipt), one made after it is credited. Kept credits
 nothing. Idempotent. A returned decision can be changed back only until the
 order has a receipt row (after it the receipt was netted or a credit is owed,

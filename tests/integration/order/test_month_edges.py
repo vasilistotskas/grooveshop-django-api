@@ -280,6 +280,74 @@ class TestASaleRefundedBeforeItsReceipt:
         assert _listed(FEBRUARY) == {Edge.NO_RECEIPT: [order.pk]}
         assert _listed(YEAR) == {Edge.NO_RECEIPT: [order.pk]}
 
+    @pytest.mark.parametrize(
+        ("captured", "refunded", "listed"),
+        [
+            ("123.99", "123.99", False),
+            ("123.99", "123.98", True),
+            ("123.98", "123.98", True),
+            ("60.00", "60.00", True),
+        ],
+    )
+    def test_only_a_payment_that_settled_the_order_is_the_whole_of_it(
+        self, captured, refunded, listed
+    ):
+        order = _order(LAST_OF_FEBRUARY)
+        _returned_before_a_receipt(order, refunded, LAST_OF_FEBRUARY)
+        order.payment_transactions.filter(
+            kind=PaymentTransactionKind.CHARGE
+        ).update(amount=eur(captured), created_at=LAST_OF_FEBRUARY)
+
+        assert _listed(FEBRUARY) == (
+            {Edge.NO_RECEIPT: [order.pk]} if listed else {}
+        )
+
+    @pytest.mark.parametrize("put_back", [False, True])
+    def test_money_that_comes_later_changes_no_month_that_is_over(
+        self, put_back
+    ):
+        """A payment a cent short, all of it back in February. In March the
+        customer pays 124.00 more: February, and the year, stay as they were.
+        The same for a sale that was put back in February."""
+        order = _order(LAST_OF_FEBRUARY)
+        if put_back:
+            Order.objects.filter(pk=order.pk).update(
+                closed_unpaid_at=LAST_OF_FEBRUARY - timedelta(days=2),
+                sale_restored_at=LAST_OF_FEBRUARY - timedelta(days=1),
+                shipped_at=LAST_OF_FEBRUARY - timedelta(days=1),
+            )
+        _returned_before_a_receipt(order, "123.99", LAST_OF_FEBRUARY)
+        order.payment_transactions.filter(
+            kind=PaymentTransactionKind.CHARGE
+        ).update(amount=eur("123.99"), created_at=LAST_OF_FEBRUARY)
+        assert _listed(FEBRUARY) == _listed(YEAR) == {}
+
+        later = PaymentTransactionFactory(order=order, amount=eur("124.00"))
+        PaymentTransaction.objects.filter(pk=later.pk).update(
+            created_at=FIRST_OF_MARCH
+        )
+
+        assert _listed(FEBRUARY) == _listed(YEAR) == {}
+
+    def test_nor_a_report_that_ends_before_it(self):
+        """The same within one month: a report up to the 15th does not know of
+        money that came on the 20th."""
+        left = datetime(2026, 2, 10, 10, tzinfo=UTC)
+        order = _order(left)
+        _returned_before_a_receipt(order, "123.99", left)
+        order.payment_transactions.filter(
+            kind=PaymentTransactionKind.CHARGE
+        ).update(amount=eur("123.99"), created_at=left)
+        later = PaymentTransactionFactory(order=order, amount=eur("124.00"))
+        PaymentTransaction.objects.filter(pk=later.pk).update(
+            created_at=left + timedelta(days=10)
+        )
+
+        assert (
+            _orders((date(2026, 2, 1), date(2026, 2, 15)), Edge.NO_RECEIPT)
+            == []
+        )
+
     def test_in_part_still_waits_for_its_receipt(self):
         order = _order(LAST_OF_FEBRUARY)
         _returned_before_a_receipt(order, "123.99", LAST_OF_FEBRUARY)

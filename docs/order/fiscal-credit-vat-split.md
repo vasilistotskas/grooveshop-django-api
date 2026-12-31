@@ -21,7 +21,8 @@ sources: a **refund attempt** (a share of `refund_order`, allocated in
 `_claim_refund`: a bare amount pro rata over the headroom left at that moment,
 a refund by lines its own pieces at their own rates ("Refund by lines" in [§7.2](refunds.md)),
 laid over its shares in order, and the claim is REFUSED before any provider is
-called when the headroom cannot hold it); a **booked refund row no attempt
+called when the headroom cannot hold it, or when some of it would be the store's
+loss); a **booked refund row no attempt
 claimed** (a provider's webhook or dashboard refund,
 `RefundBooking.book_refund`: allocated when booked, pro rata over the
 headroom then, capped, the one rule for money nobody claimed); a
@@ -57,9 +58,13 @@ what it owes. A source with NO row is **undecided**: it owes nothing yet and is
 never credited.
 
 **One rule for both things a PENDING claim holds back, the room and the
-excess:** if releasing every PENDING claim (without a refund) would give the
-source more room, or more excess, than it gets now, it stays undecided
-(`allocate_source` returns `False`); what settled sources and issued credits
+share:** if releasing every PENDING claim (without a refund) would give the
+source more room, or divide it otherwise into money above the sale, goods and loss
+(`Overcharge.share`, below), it stays undecided (`allocate_source` returns
+`False`). The wait ends with the claim, whichever way it goes: the provider's
+webhook or the reconciliation settles or declines it, or staff record its outcome,
+and `allocate_credit_sources` decides the source within five minutes.
+What settled sources and issued credits
 took is final, cut to what fits, kept as `CreditAllocation.uncovered` on the
 source's first row and noted once on the order. `allocate_order` stops at the
 first undecided source, so decisions follow the order of the money and a
@@ -104,22 +109,19 @@ fully-refunded guard) adds up the same rows, so a duplicate payment given back
 is not a return of the sale. (2) The **settlement credit** of a closed order
 waits. (3) A **new refund claim** is refused (`PaymentError`, nothing sent to a
 provider) until the older source is decided, and also while a claim still
-PENDING holds part of the duplicate payment the new refund would be decided
-against (`Overcharge.refundable_excess` with the claims held exceeds the
-same with them released, counting only what the new refund itself would take,
-`min(excess, amount)`: a claim holding excess the refund would not take anyway
+PENDING decides how the new refund would divide (`Overcharge.share` with the
+claims held differs from the same with them released, counting only what the new
+refund itself would take: a claim holding excess the refund would not take anyway
 never makes it wait; the same comparison, per source, decides whether
 `allocate_source` leaves a source undecided); resuming an existing claim is not
 refused. The refusal names only the claims that block
-(`credit_allocation.blockers.blocking_claims`, `excess_holders`: those whose release
-alone would change the outcome), never every live claim.
+(`credit_allocation.blockers.blocking_claims`, `share_holders`: those whose release
+alone would change the outcome, or all of them when only several together do).
 
 **Before any receipt** a source whose money moved is netted from the
 receipt-to-be, capped by the order's own VAT lines (the sale); goods claimed
 beyond what the order sold are `uncovered` whether or not a receipt is ever
-issued, so an impossible "goods returned" decision (a dispute of a duplicate
-payment decided returned after the sale was refunded in full) is flagged for
-staff and the accountant.
+issued.
 
 **Money past the receipt** (`CreditAllocation.uncovered`, kept on the source's
 first row and recomputed when a reversal shrinks what stands: at most what
@@ -169,9 +171,10 @@ holds (captures less refunds less every dispute, `Overcharge.excess_held`),
 so no refund can pay back more than is left.
 
 **An order that closed unpaid** is credited in full by its settlement credit, so
-nothing given back from then on owes a credit of its own: the ledger's money is
-all excess (`Overcharge.excess_held`), and a gift card's part is taken as such
-(`allocate_order`, `RefundClaimAllocation`). A source from before the close
+nothing given back from then on owes a credit of its own: the order is for
+nothing, the ledger's money is all excess (`Overcharge.excess_held`), what is paid
+out beyond it is a loss, and a gift card's part is excess as well
+(`credit_allocation.allocation.share_of`, `RefundClaimAllocation`). A source from before the close
 (`had_closed_unpaid` at its own cut) keeps what it owed, and the settlement
 takes the rest.
 
@@ -180,16 +183,56 @@ because everything its decision reads is as it stood at its own cut (the ledger
 up to its row, the goods and reversals before it, the claims made before it),
 or the source waits while an input that could still change is unresolved.
 
-**A chargeback never moves the excess:** what a lost dispute took is sale money
-lost, never a credit and never what a duplicate payment is measured against, so
-`held` does not take it off and `goods_returned` ignores decisions. A
-goods-kept dispute never reduces what the order is still for and never eats the
-duplicate; a goods-returned one takes as much from what is held as from what
-the order is for, so it nets to zero, and is a credit source at its decision.
+**A lost dispute takes sale money first, a refund the duplicate first.** So of
+two payments, one lost in a dispute and one refunded, the dispute is credited
+(its goods came back) and the refund gives the duplicate back. `held` does not
+take a dispute off and `goods_returned` ignores decisions: a goods-kept dispute
+never reduces what the order is still for and never eats the duplicate; a
+goods-returned one takes as much from what is held as from what the order is
+for, so it nets to zero, and is a credit source at its decision.
+
+**What a dispute took of the money above the sale is no goods**
+(`Overcharge.excess_of_dispute`): the excess there was at the decision
+(`excess_held`'s own terms), less what of it could still be paid back once the
+dispute had taken its money. That is the cent of a payment captured a cent over
+the price, or the second of two payments that were both disputed. The receipt
+never held it, so it owes no credit, is not `uncovered` (nothing for staff or the
+accountant to settle), is no overcharge to refund and is no return in the
+turnover; no refund can pay it back any more, and a refund that fails later does
+not count it again. Both a refund and a dispute go through one function,
+`Overcharge.share`. A claim still PENDING may hold money the
+dispute's figure rests on, so the dispute waits for it when releasing it would
+change the figure.
+
+**What is beyond both is the store's loss, shown once.** A source gives back money
+above the sale, then goods up to what the order is still for,
+and what it took beyond both was paid out although it never came in: a payment
+refunded and then lost in a dispute as well. One function divides whatever gives the
+provider's money back, `Overcharge.share`: a refund staff make, one the provider
+reports, a dispute. Only a refund by lines is goods in full, at its own rates; what it
+paid with money above the sale (possible beside a gift card) is no loss
+(`Overcharge._lines_above`). The loss is `uncovered` with the source that took it and
+asks the receipt for nothing, so it takes no credit the close of the order owes and
+none of a gift card's part, also where the receipt has room. A loss is
+recorded only of money that has gone (a refund the provider reports, a dispute): a
+refund staff make is refused before the provider is asked when some of it would be
+one, by amount or by lines, although the provider may still hold that payment, and the
+message says how much can still go back
+(`RefundClaimAllocation._share_without_loss`). It is refused likewise beyond what the
+order's payments still hold together: received, less refunds and every lost dispute,
+also one whose goods the customer kept, for which the order is still for its goods
+(`Overcharge.money_left`). It waits instead while a claim without
+an answer decides that. What the
+order is still for is its price, or nothing once it closed unpaid, less the goods
+returned (since the close, for one that closed), and it goes below zero by a loss.
+So the sources after a loss know of it, whichever came first, and money that arrives
+later makes it good: given back, it is excess, not a second loss, and staff are not
+told to refund it. The entry stays until staff acknowledge it.
+
 The operational overcharge flag is a different figure
 (`Overcharge.overcharge_held`: what the customer paid above what the order
-is for, in money, counting what a dispute took back and the goods of a returned
-one), so a dispute on the duplicate payment itself clears the flag while the
+is for, in money, counting what a dispute took back and the goods, no more, of a
+returned one), so a dispute on the duplicate payment itself clears the flag while the
 refund of that payment is still judged against the excess. A duplicate payment
 stays a duplicate whether the dispute is undecided, decided kept (goods kept
 means the receipt stands: a chargeback never reduces what the order is still
@@ -250,8 +293,12 @@ returns) against an oracle that applies this rule independently, and checks
 that credits never exceed the receipt per rate, that credited + uncovered
 equals the goods returned, that a receipt is net of exactly the goods part of
 earlier refunds, that nothing is booked or credited twice and that nothing is
-left deferred or undecided. `CREDIT_INVARIANT_SEEDS=0-999` runs more seeds
-locally.
+left deferred or undecided. A second oracle (`money.py` beside it) knows no rule,
+only the money that came in and went out: once everything is back, the documents
+leave nothing, what is beyond the receipt is what was lost, the turnover agrees and
+nobody is told to refund. `test_money.py` draws orders for it that pay out more than
+came in and that closed unpaid, before and after their credit.
+`CREDIT_INVARIANT_SEEDS=0-999` runs more seeds of both locally.
 
 **A lost dispute is credited only through staff's decision on its goods**
 (`decide_chargebacks`), never by the settlement of a REFUNDED order: the

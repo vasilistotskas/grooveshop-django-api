@@ -54,6 +54,7 @@ from django.db.models import (
     DateField,
     DateTimeField,
     DecimalField,
+    ExpressionWrapper,
     F,
     Max,
     Min,
@@ -67,6 +68,7 @@ from django.db.models import (
     When,
 )
 from django.db.models.functions import Coalesce, Greatest, Least, TruncMonth
+from django.db.models.lookups import GreaterThanOrEqual
 from django.utils.translation import gettext_lazy as _
 
 from giftcard.enum import GiftCardTransactionKind
@@ -83,6 +85,8 @@ from order.models import (
 )
 from order.models.invoice import MyDataStatus
 from order.models.retail_credit import CreditReason
+from order.payments.ledger_sums import RECEIPT_KINDS
+from order.payments.payment_ledger import PAYMENT_AMOUNT_TOLERANCE
 from order.reporting.turnover import local_date, window
 
 _ZERO = Decimal(0)
@@ -312,6 +316,52 @@ def _allocated(**moved: Any) -> Coalesce:
     )
 
 
+def _returns_end(days: _Range) -> Coalesce:
+    """Until when what went back is taken off a sale before its receipt: the
+    receipt that still waits for myDATA, or the end of these *days*."""
+    return Coalesce(OuterRef("receipt_waits_since"), days.last)
+
+
+def _whole_sale(days: _Range) -> Case:
+    """What has to go back for nothing to be left of an order's sale: its
+    price, or what paid it when that settled the order a cent short
+    (``receipt_rules._is_the_whole_sale``, in SQL). What was captured is cut
+    where the returns it is compared with are, at :func:`_returns_end` and the
+    month the sale is counted in: money that comes later changes no report of
+    a month that is over."""
+    captured = Coalesce(
+        Subquery(
+            PaymentTransaction.objects.annotate(
+                captured_month=_month("created_at")
+            )
+            .filter(
+                order=OuterRef("pk"),
+                kind__in=RECEIPT_KINDS,
+                created_at__lt=_returns_end(days),
+                captured_month__lte=OuterRef("counted_month"),
+            )
+            .order_by()
+            .values("order")
+            .annotate(total=Sum("amount"))
+            .values("total"),
+            output_field=_MONEY,
+        ),
+        _ZERO,
+        output_field=_MONEY,
+    )
+    paid = ExpressionWrapper(
+        captured + F("gift_card_amount"), output_field=_MONEY
+    )
+    return Case(
+        When(
+            GreaterThanOrEqual(paid, F("gross") - PAYMENT_AMOUNT_TOLERANCE),
+            then=Least(F("gross"), paid, output_field=_MONEY),
+        ),
+        default=F("gross"),
+        output_field=_MONEY,
+    )
+
+
 def _with_their_receipts(
     sales: QuerySet[Order],
     days: _Range,
@@ -436,14 +486,14 @@ def _parcels_that_left_in(days: _Range, issuing: _Range) -> _Found:
         .annotate(
             returned=_allocated(
                 moved_at__gte=days.first,
-                moved_at__lt=Coalesce(
-                    OuterRef("receipt_waits_since"), days.last
-                ),
+                moved_at__lt=_returns_end(days),
                 moved_month=OuterRef("counted_month"),
             )
         )
         .exclude(
-            receipt_date__isnull=True, returned__gt=0, returned__gte=F("gross")
+            receipt_date__isnull=True,
+            returned__gt=0,
+            returned__gte=_whole_sale(days),
         )
     )
     for order in orders:
@@ -489,9 +539,7 @@ def _sales_put_back_in(days: _Range, issuing: _Range) -> _Found:
             gone=_allocated(moved_at__lt=OuterRef("sale_restored_at")),
             returned=_allocated(
                 moved_at__gte=OuterRef("sale_restored_at"),
-                moved_at__lt=Coalesce(
-                    OuterRef("receipt_waits_since"), days.last
-                ),
+                moved_at__lt=_returns_end(days),
                 moved_month=OuterRef("counted_month"),
             ),
             receipt_gross=Subquery(
@@ -506,7 +554,7 @@ def _sales_put_back_in(days: _Range, issuing: _Range) -> _Found:
         .exclude(
             receipt_date__isnull=True,
             returned__gt=0,
-            returned__gte=F("gross") - F("gone"),
+            returned__gte=_whole_sale(days) - F("gone"),
         )
     )
     for order in orders:

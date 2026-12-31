@@ -22607,6 +22607,10 @@ msgstr "Το αίτημα δεν μπόρεσε να επεξεργαστεί."
 msgid "The resolved ``ShippingRate`` price (or a live provider quote, or 0 when the rate's free-shipping threshold is met)."
 msgstr "Η τιμή της ``ShippingRate`` που ισχύει (ή η ζωντανή τιμή του παρόχου, ή 0 όταν καλύπτεται το όριο δωρεάν μεταφορικών)."
 
+#, python-format
+msgid "The rest of what was paid for this order has gone back already, so a refund of %(amount)s would pay out more than came in, and nothing was refunded. Up to %(refundable)s can still be refunded."
+msgstr "Τα υπόλοιπα από όσα πληρώθηκαν για αυτή την παραγγελία έχουν ήδη επιστραφεί, οπότε μια επιστροφή %(amount)s θα έδινε πίσω περισσότερα από όσα εισπράχθηκαν, και δεν επιστράφηκε τίποτα. Μπορούν να επιστραφούν ακόμη έως %(refundable)s."
+
 msgid "The retail receipt (11.1) this document credits. AADE does not link an 11.4 to its receipt, so the link is kept here only."
 msgstr "Η απόδειξη λιανικής (11.1) που πιστώνει αυτό το παραστατικό. Η ΑΑΔΕ δεν συνδέει ένα 11.4 με την απόδειξή του, οπότε η σύνδεση τηρείται μόνο εδώ."
 

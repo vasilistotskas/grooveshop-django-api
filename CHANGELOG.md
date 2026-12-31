@@ -3,6 +3,47 @@
 
 
 
+## v3.392.1 (2026-12-31)
+
+### Bug fixes
+
+* fix(order): the return receipt of a parcel is owed from 1 April 2027 (#1551)
+
+AADE moved the compulsory start of phase B1 of the digital movement of goods from 1 January to 1 April 2027 (Α.1310/2026, [press release of 30 December 2026](https://www.aade.gr/deltia-typoy-anakoinoseis/deltio-typoy-30122026-1)). The platform would have started to send return receipts (10.2), and to list the ones a store owes, tomorrow.
+
+- `MYDATA_RETURN_RECEIPTS_FROM` defaults to `2027-04-01`. No environment sets it, so the default decides.
+- The order's button said "myDATA takes the receipt of a returned parcel from ...", which is no longer true: AADE takes one before April too, it is just not owed. It says now that returned parcels are recorded from that day, when the law starts to ask for it.
+- `docs/order/fiscal-return-receipts.md`: the new date, why nothing is sent before it although it may be, and the test against AADE moves to April (#1278).
+- The feature's news entry names the new date, and a second entry tells store staff.
+
+Sending before April stays off on purpose: nothing is owed, and the courier, whose report closes the movement, does not have to send it either, so a movement could stay open for weeks.
+
+The decision's own text was not in the Government Gazette yet on 31 December; two official announcements (AADE, the Finance Ministry) carry the date.
+
+What's new: whats-new/return-receipts-start-in-april.yaml
+
+Closes #1550
+
+
+<!-- pr-lens:description -->
+<br>
+<p align="center"><a href="https://prlens.dev/s/vasilistotskas/grooveshop-django-api/1551?utm_source=github&amp;utm_medium=pr_description#architecture&amp;s=1"><picture><source media="(prefers-color-scheme: dark)" srcset="https://prlens.dev/comment/cta/read-pr-faster-outline-dark.svg"><img alt="Read this PR faster" src="https://prlens.dev/comment/cta/read-pr-faster-outline-light.svg"></picture></a>&nbsp;&nbsp;&nbsp;&nbsp;<a href="https://prlens.dev/s/vasilistotskas/grooveshop-django-api/1551?utm_source=github&amp;utm_medium=pr_description#data-flow"><picture><source media="(prefers-color-scheme: dark)" srcset="https://prlens.dev/comment/cta/data-flow-outline-dark.svg"><img alt="Follow each request" src="https://prlens.dev/comment/cta/data-flow-outline-light.svg"></picture></a></p>
+<!-- /pr-lens:description -->
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai -->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+* **Documentation**
+  * Updated the stated start date for myDATA return receipts to 1 April 2027. Sending receipts remains optional until then.
+* **Updates**
+  * Announcements now reflect the April 1 start date and clarify that the platform does not send or request these receipts before then. No action is needed before the date.
+  * Updated notices to describe the requirement as beginning when mandated by law.
+
+<!-- end of auto-generated comment: release notes by coderabbit.ai --> ([`183caec`](https://github.com/vasilistotskas/grooveshop-django-api/commit/183caec3f7397baa003fef8bd39372b0256ce59f))
+
 ## v3.392.0 (2026-12-30)
 
 ### Features

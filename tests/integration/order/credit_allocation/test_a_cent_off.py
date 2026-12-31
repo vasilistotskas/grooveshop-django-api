@@ -19,8 +19,9 @@ from order.accounting.credit_allocation import blockers as credit_blockers
 from order.accounting.credit_documents import create_pending_credits
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
+from order.exceptions import PaymentError
 from order.lifecycle.service import OrderLifecycleService
-from order.models import Invoice, Order, OrderHistory, PaymentTransaction
+from order.models import Invoice, Order, PaymentTransaction
 from order.models.refund_attempt import RefundAttempt
 from order.payments.ledger_entries import LedgerEntries
 from order.payments.payment_ledger import PaymentLedger
@@ -584,8 +585,9 @@ class TestALossBesideAGiftCard:
         assert _books(order) == Books("90.00", ["40.00"], turnover="50.00")
 
     def test_a_refund_staff_make_after_a_loss(self, order, staff):
-        """The first 40.00 go back twice, by the bank and by the provider, and
-        staff give the second 40.00 back."""
+        """The first 40.00 went back twice, by the bank and by the provider,
+        so the second 40.00 are the store's: the gift card's part of the
+        receipt would have had room for their credit."""
         _receipt(order)
         _the_bank_takes_it(order)
         _staff_say_returned(order, staff)
@@ -597,11 +599,9 @@ class TestALossBesideAGiftCard:
             order, charge=charge, amount=eur("40.00"), reference="re_first"
         )
 
-        _refund(order, "40.00")
+        _staff_refund_is_refused(order, "40.00", left="0.00")
 
-        assert _books(order) == Books(
-            "90.00", ["40.00"], beyond="40.00", turnover="10.00"
-        )
+        assert _books(order) == Books("90.00", ["40.00"], turnover="50.00")
 
 
 def test_lines_paid_with_a_second_payment_hide_no_loss():
@@ -635,52 +635,124 @@ def test_lines_paid_with_a_second_payment_hide_no_loss():
     )
 
 
-class TestARefundStaffMakeOfAnOrderThatClosedUnpaid:
-    """100.00 disputed and returned, 100.00 more arrive, the provider refunds
-    the first as well, and staff give the second back: 200.00 in, 300.00 out."""
+def _staff_refund_is_refused(
+    order: Order, amount: str, *, left: str, **refund
+) -> None:
+    """Before the provider is asked, and with nothing claimed."""
+    order.refresh_from_db()
+    claims = RefundAttempt.objects.filter(order=order).count()
+    refunded = PaymentLedger.refunded(order)
+    with pytest.raises(PaymentError) as refused:
+        RefundService.refund_order(order, **(refund or {"amount": eur(amount)}))
+    assert str(refused.value) == (
+        "The rest of what was paid for this order has gone back already, so a "
+        f"refund of €{amount} would pay out more than came in, and nothing was "
+        f"refunded. Up to €{left} can still be refunded."
+    )
+    assert RefundAttempt.objects.filter(order=order).count() == claims
+    assert PaymentLedger.refunded(order) == refunded
 
-    @pytest.fixture(params=["credited", "not-credited-yet"])
+
+class TestARefundOfStaffThatWouldBeALoss:
+    """A payment of 100.00 is lost in a dispute and returned, 100.00 more
+    arrive, and the provider refunds the first as well: 200.00 in, 200.00 out.
+    The second is the store's, though the provider still holds it."""
+
+    LINES = (("24", "60.00"), ("13", "40.00"))
+
+    @pytest.fixture(params=["paid", "closed", "closed-and-credited"])
     def order(self, request, staff):
-        order = paid_receipt_order(paid_online=False)
+        order = paid_receipt_order(
+            lines=self.LINES, paid_online=request.param == "paid"
+        )
         write_vat_lines(order)
         _receipt(order)
-        OrderLifecycleService.update_order_status(order, OrderStatus.RETURNED)
-        if request.param == "credited":
-            create_pending_credits(order.pk)
-        TestAnOrderThatClosedUnpaid._pay(order)
+        if request.param != "paid":
+            OrderLifecycleService.update_order_status(
+                order, OrderStatus.RETURNED
+            )
+            if request.param == "closed-and-credited":
+                create_pending_credits(order.pk)
+            TestAnOrderThatClosedUnpaid._pay(order)
         _the_bank_takes_it(order)
         _staff_say_returned(order, staff)
-        first = order.payment_transactions.get(
-            kind=PaymentTransactionKind.CHARGE
-        )
         TestAnOrderThatClosedUnpaid._pay(order)
-        RefundBooking.book_refund(
-            order, charge=first, amount=eur("100.00"), reference="re_first"
-        )
         return order
 
-    def test_the_loss_is_shown_and_the_close_keeps_its_credit(self, order):
-        _refund(order, "100.00")
-
-        assert _books(order) == Books("100.00", ["100.00"], beyond="100.00")
-        assert (
-            OrderHistory.objects.filter(
-                order=order, new_value__note__icontains="The receipt holds 0"
-            ).count()
-            == 1
+    @staticmethod
+    def _the_provider_refunds_the_first(order: Order, amount: str) -> None:
+        first = order.payment_transactions.filter(
+            kind=PaymentTransactionKind.CHARGE
+        ).earliest("pk")
+        RefundBooking.book_refund(
+            order, charge=first, amount=eur(amount), reference="re_first"
         )
 
-    def test_one_that_is_declined_loses_nothing(self, order, stripe_refunds):
-        before = _books(order)
+    def test_by_amount(self, order):
+        self._the_provider_refunds_the_first(order, "100.00")
+
+        _staff_refund_is_refused(order, "100.00", left="0.00")
+
+        books = _books(order)
+        assert (books.beyond, books.paid_too_much) == ("0.00", False)
+        assert sum(map(Decimal, books.credits)) == Decimal("100.00")
+
+    def test_by_line(self, order):
+        self._the_provider_refunds_the_first(order, "100.00")
+        line = order.items.get(price=eur("40.00"))
+
+        _staff_refund_is_refused(
+            order,
+            "40.00",
+            left="0.00",
+            lines=[(line, 1)],
+            include_shipping=False,
+        )
+
+        books = _books(order)
+        assert (books.beyond, books.paid_too_much) == ("0.00", False)
+        assert sum(map(Decimal, books.credits)) == Decimal("100.00")
+
+    def test_what_can_still_go_back_does(self, order):
+        """70.00 of the first were refunded, so 30.00 are owed back."""
+        self._the_provider_refunds_the_first(order, "70.00")
+
+        _staff_refund_is_refused(order, "100.00", left="30.00")
+        _refund(order, "30.00")
+
+        books = _books(order)
+        assert (books.beyond, books.paid_too_much) == ("0.00", False)
+        assert sum(map(Decimal, books.credits)) == Decimal("100.00")
+
+    @pytest.mark.parametrize("by_line", [False, True])
+    def test_it_waits_for_a_claim_that_decides_it(
+        self, order, stripe_refunds, by_line
+    ):
+        """40.00 of the 70.00 still owed back are claimed without an answer, so
+        nobody knows whether more than 30.00 besides would be a loss."""
+        self._the_provider_refunds_the_first(order, "30.00")
         stripe_refunds.fail_with = stripe.APIConnectionError("x")
-        _refund(order, "100.00")
+        _refund(order, "40.00")
         stripe_refunds.fail_with = None
-        assert _books(order) == before
+        amount = "40.00" if by_line else "35.00"
+        asked = (
+            {
+                "lines": [(order.items.get(price=eur(amount)), 1)],
+                "include_shipping": False,
+            }
+            if by_line
+            else {"amount": eur(amount)}
+        )
+
+        order.refresh_from_db()
+        with pytest.raises(PaymentError, match="is waiting for the payment"):
+            RefundService.refund_order(order, **asked)
 
         claim = RefundAttempt.objects.live().get(order=order)
-        refund_reconciliation._decline(claim, "declined")
-
-        assert _books(order) == before
+        RefundBooking.book_share(
+            order, claim, claim.amount, "re_claim", claim.reason
+        )
+        _staff_refund_is_refused(order, amount, left="30.00", **asked)
 
 
 def test_a_loss_does_not_take_the_gift_cards_part_of_the_receipt():

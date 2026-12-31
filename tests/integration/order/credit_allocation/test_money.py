@@ -92,6 +92,7 @@ class Play:
         self.user = UserAccountFactory(is_staff=True, is_superuser=True)
         self.start = STARTS[seed % len(STARTS)]
         self.log: list[str] = [str(self.start)]
+        self.wrong: list[str] = []
         if self.start in GIFT_CARDS:
             self.order = build_order(
                 [(rate, gross, 1) for rate, gross in LINES],
@@ -189,11 +190,29 @@ class Play:
         )
 
     def ask(self, what: str, **refund) -> None:
+        """Staff ask for a refund. What it would pay out beyond everything that
+        came in is refused; an undecided dispute may or may not be of that."""
+        lost = self.lost()
         try:
             result = RefundService.refund_order(self.order, **refund)
             self.log.append(f"{what}: {result.refunded.amount}")
         except PaymentError as refused:
             self.log.append(f"{what} refused: {refused}")
+        undecided = self.order.payment_transactions.filter(
+            kind=PaymentTransactionKind.CHARGEBACK, decision__isnull=True
+        ).exists()
+        if self.lost() > lost and not undecided:
+            self.wrong.append(f"{what}: staff paid out a loss")
+
+    def lost(self) -> Decimal:
+        """What went out, or is claimed to, beyond what came in."""
+        return max(
+            PaymentLedger.refunded(self.order)
+            + PaymentLedger.charged_back(self.order)
+            + sum((claim.amount.amount for claim in self.claims()), ZERO)
+            - PaymentLedger.captured(self.order),
+            ZERO,
+        )
 
     def settle(self) -> None:
         for claim in self.claims()[:1]:
@@ -263,7 +282,7 @@ class Play:
         allocate_credit_sources()
         create_pending_credits(self.order.pk)
         today = timezone.localdate()
-        return wrong_with_the_money(
+        return self.wrong + wrong_with_the_money(
             self.order,
             PRICE,
             turnover=turnover.total(turnover.figures(today, today, None)).gross,

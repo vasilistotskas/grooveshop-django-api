@@ -21,7 +21,8 @@ sources: a **refund attempt** (a share of `refund_order`, allocated in
 `_claim_refund`: a bare amount pro rata over the headroom left at that moment,
 a refund by lines its own pieces at their own rates ("Refund by lines" in [§7.2](refunds.md)),
 laid over its shares in order, and the claim is REFUSED before any provider is
-called when the headroom cannot hold it); a **booked refund row no attempt
+called when the headroom cannot hold it, or when some of it would be the store's
+loss); a **booked refund row no attempt
 claimed** (a provider's webhook or dashboard refund,
 `RefundBooking.book_refund`: allocated when booked, pro rata over the
 headroom then, capped, the one rule for money nobody claimed); a
@@ -212,8 +213,13 @@ reports, a dispute. Only a refund by lines is goods in full, at its own rates; w
 paid with money above the sale (possible beside a gift card) is no loss
 (`Overcharge._lines_above`). The loss is `uncovered` with the source that took it and
 asks the receipt for nothing, so it takes no credit the close of the order owes and
-none of a gift card's part, also where the receipt has room. A refund staff make shows
-its loss once its money moved: one that is declined shows none. What the
+none of a gift card's part, also where the receipt has room. A loss is
+recorded only of money that has gone (a refund the provider reports, a dispute): a
+refund staff make is refused before the provider is asked when some of it would be
+one, by amount or by lines, although the provider may still hold that payment, and the
+message says how much can still go back
+(`RefundClaimAllocation._share_without_loss`). It waits instead while a claim without
+an answer decides that. What the
 order is still for is its price, or nothing once it closed unpaid, less the goods
 returned (since the close, for one that closed), and it goes below zero by a loss.
 So the sources after a loss know of it, whichever came first, and money that arrives

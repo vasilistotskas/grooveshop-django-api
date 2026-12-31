@@ -11,6 +11,7 @@ from collections.abc import Sequence
 from decimal import Decimal
 
 from django.utils.translation import gettext_lazy as _
+from djmoney.money import Money
 
 from order.accounting.credit_allocation import blockers as credit_blockers
 from order.accounting.credit_allocation import pieces as credit_pieces
@@ -27,7 +28,7 @@ from order.models.refund_attempt import (
     RefundAttempt,
     RefundAttemptKind,
 )
-from order.payments.overcharge import Overcharge
+from order.payments.overcharge import Overcharge, Share
 from order.payments.stored_value import StoredValues
 
 
@@ -48,6 +49,56 @@ class RefundClaimAllocation:
         )
 
     @staticmethod
+    def _share_without_loss(
+        order: Order, attempts: Sequence[RefundAttempt], *, by_lines: bool
+    ) -> Share:
+        """How the provider's part of the refund divides
+        (``Overcharge.share``), refused when some of it would be the store's
+        loss: money beyond everything received, which the customer has back
+        already. A loss is only ever recorded of money that has gone; this
+        refund has not been asked of the provider yet.
+
+        It waits, and is never refused, while a claim still PENDING decides
+        that, or for a bare amount anything of the share. A refund *by_lines*
+        is goods whatever pays for it, so only its loss matters."""
+        ids = [a.pk for a in attempts]
+        amount = sum(
+            (
+                a.amount.amount
+                for a in attempts
+                if a.kind == RefundAttemptKind.PROVIDER
+            ),
+            Decimal(0),
+        )
+        share = Overcharge.share(order, amount, exclude=ids)
+        released = Overcharge.share(
+            order, amount, exclude=ids, claims_hold=False
+        )
+        if share.loss != released.loss or (not by_lines and share != released):
+            # Nobody knows yet whether that claim is settled or declined.
+            # Decide nothing on a guess: wait, as a refund booked without a
+            # claim does.
+            raise RefundClaimAllocation._waiting_error(
+                order,
+                credit_blockers.share_holders(order, amount, exclude=ids),
+            )
+        if share.loss > 0:
+            currency = order.amount_due.currency
+            raise PaymentError(
+                _(
+                    "The rest of what was paid for this order has gone back "
+                    "already, so a refund of %(amount)s would pay out more "
+                    "than came in, and nothing was refunded. Up to "
+                    "%(refundable)s can still be refunded."
+                )
+                % {
+                    "amount": Money(amount, currency),
+                    "refundable": Money(share.excess + share.goods, currency),
+                }
+            )
+        return share
+
+    @staticmethod
     def _allocate_claim(
         order: Order,
         attempts: Sequence[RefundAttempt],
@@ -57,7 +108,8 @@ class RefundClaimAllocation:
         receipt's VAT rates: its amount spread over the headroom left at
         this moment (``order.accounting.credit_allocation``), laid over its shares in
         order. A refund the headroom cannot hold is refused before any
-        provider is called: its credit document could never be issued.
+        provider is called: its credit document could never be issued. So is
+        one that would be a loss (:meth:`_share_without_loss`).
 
         A refund by lines (*pieces*) writes its own pieces instead
         (:meth:`_allocate_lines_claim`)."""
@@ -89,40 +141,15 @@ class RefundClaimAllocation:
         # A duplicate payment is paid back first, and giving it back is not
         # reversing the sale: that part owes no credit and takes no room.
         ids = [a.pk for a in attempts]
-        provider_amount = sum(
-            (
-                a.amount.amount
-                for a in attempts
-                if a.kind == RefundAttemptKind.PROVIDER
-            ),
-            Decimal(0),
-        )
-        share = Overcharge.share(order, provider_amount, exclude=ids)
-        if share != Overcharge.share(
-            order, provider_amount, exclude=ids, claims_hold=False
-        ):
-            # What this refund owes depends on whether a claim still PENDING
-            # is settled or declined, which nobody knows yet. Decide nothing
-            # on a guess: wait, as a refund booked without a claim does.
-            raise RefundClaimAllocation._waiting_error(
-                order,
-                credit_blockers.share_holders(
-                    order, provider_amount, exclude=ids
-                ),
-            )
-        # Each provider share takes what is left of the excess, then of the
-        # goods; the rest is the loss of the store, which asks for no credit.
-        excess, goods = share.excess, share.goods
-        lost = [Decimal(0)] * len(attempts)
+        excess = RefundClaimAllocation._share_without_loss(
+            order, attempts, by_lines=False
+        ).excess
         for i, attempt in enumerate(attempts):
-            if attempt.kind != RefundAttemptKind.PROVIDER:
+            if attempt.kind != RefundAttemptKind.PROVIDER or excess <= 0:
                 continue
             taken = min(excess, owed[i])
+            owed[i] -= taken
             excess -= taken
-            credited = min(goods, owed[i] - taken)
-            goods -= credited
-            lost[i] = owed[i] - taken - credited
-            owed[i] = credited
         total = sum(owed, Decimal(0))
         allocation = (
             credit_room.allocate_pro_rata(order, total) if total > 0 else {}
@@ -155,14 +182,11 @@ class RefundClaimAllocation:
         per_share = credit_pieces.split_over_shares(
             credit_pieces.pieces_of(allocation), owed
         )
-        for attempt, share_pieces, loss in zip(
-            attempts, per_share, lost, strict=True
-        ):
+        for attempt, share_pieces in zip(attempts, per_share, strict=True):
             credit_records.store(
                 order,
                 share_pieces,
                 nothing_owed=not share_pieces,
-                uncovered=loss,
                 refund_attempt=attempt,
             )
 
@@ -188,7 +212,11 @@ class RefundClaimAllocation:
 
         Each rate must fit its headroom now: a rate the receipt no longer
         holds is refused before any provider is called, as a bare amount
-        the headroom cannot hold is."""
+        the headroom cannot hold is. So are lines whose money would be a loss,
+        whatever room the receipt has (:meth:`_share_without_loss`)."""
+        RefundClaimAllocation._share_without_loss(
+            order, attempts, by_lines=True
+        )
         stored = StoredValues.stored_value(order)
         per_share = credit_pieces.split_over_shares(
             pieces, [a.amount.amount for a in attempts]

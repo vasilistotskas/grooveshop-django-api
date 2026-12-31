@@ -10,6 +10,7 @@ from datetime import datetime
 from decimal import Decimal
 
 from django.db.models import F, OuterRef, Q, Subquery
+from django.utils.translation import gettext
 
 from order.accounting.credit_allocation import records, reversals, room
 from order.accounting.credit_allocation.pieces import Piece, pieces_of
@@ -19,6 +20,7 @@ from order.models import (
     ChargebackDecision,
     Invoice,
     Order,
+    OrderHistory,
     PaymentTransaction,
 )
 from order.models.refund_attempt import (
@@ -59,8 +61,8 @@ def allocate_source(
     settled sources and issued credits took is final: the source is cut to
     what fits (a source that owes nothing, or whose receipt has no taxable
     room, gets one row of amount zero), the part no credit can cover is kept
-    on the row (``uncovered``) and the order's history says so ONCE, when its
-    money moved. But when the PENDING claims decide the outcome (more room, or
+    on the row (``uncovered``) and the order's history says so ONCE, here.
+    But when the PENDING claims decide the outcome (more room, or
     another share, if they were all released: *share_if_claims_fail*) the
     source gets NO row, which says "not decided yet", and the call returns
     ``False``; it is decided once those claims resolve. A share that is the
@@ -99,8 +101,16 @@ def allocate_source(
         goods=share.goods + share.loss if taxable else ZERO,
         **source,
     )
-    if uncovered > 0 and moved_at is not None:
-        records.note_uncovered(order, held=held, owed=owed)
+    if uncovered > 0:
+        OrderHistory.log_note(
+            order=order,
+            note=gettext(
+                "The receipt holds %(held)s of the %(owed)s this refund or "
+                "chargeback would credit: no credit document can be issued "
+                "for the rest."
+            )
+            % {"held": held, "owed": owed},
+        )
     return True
 
 

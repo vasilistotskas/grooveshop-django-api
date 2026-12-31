@@ -38,12 +38,9 @@ def uncovered_orders() -> QuerySet[CreditAllocation]:
 
 def beyond_receipt_orders() -> QuerySet[CreditAllocation]:
     """The rows among :func:`uncovered_orders` whose money moved past what
-    the receipt could credit, not yet acknowledged. A claim whose refund was
-    declined, or has no answer yet, moved none."""
+    the receipt could credit, not yet acknowledged."""
     return CreditAllocation.objects.filter(
-        uncovered__gt=0,
-        moved_at__isnull=False,
-        uncovered_acknowledged_at__isnull=True,
+        uncovered__gt=0, uncovered_acknowledged_at__isnull=True
     )
 
 

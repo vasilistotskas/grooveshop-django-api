@@ -8,7 +8,6 @@ from collections.abc import Sequence
 from datetime import datetime
 from decimal import Decimal
 
-from django.utils.translation import gettext
 from djmoney.money import Money
 
 from order.accounting.credit_allocation.pieces import Piece
@@ -16,7 +15,6 @@ from order.checkout.discounts import proportional_shares
 from order.models import (
     CreditAllocation,
     Order,
-    OrderHistory,
     PaymentTransaction,
 )
 from order.models.refund_attempt import (
@@ -76,20 +74,6 @@ def store(
         for i, piece in enumerate(
             p for p in pieces if p.amount > 0 or p.points > 0
         )
-    )
-
-
-def note_uncovered(order: Order, *, held: Decimal, owed: Decimal) -> None:
-    """Say in the order's history that the receipt covers only *held* of the
-    *owed* that a refund or chargeback paid out."""
-    OrderHistory.log_note(
-        order=order,
-        note=gettext(
-            "The receipt holds %(held)s of the %(owed)s this refund or "
-            "chargeback would credit: no credit document can be issued "
-            "for the rest."
-        )
-        % {"held": held, "owed": owed},
     )
 
 
@@ -240,8 +224,3 @@ def link_attempt(attempt: RefundAttempt, refund: PaymentTransaction) -> None:
     CreditAllocation.objects.filter(refund=refund).delete()
     scale(Decimal(refund.amount.amount), refund_attempt=attempt)
     mark_moved(refund.created_at, refund_attempt=attempt)
-    rows = CreditAllocation.objects.filter(refund_attempt=attempt)
-    uncovered = sum((row.uncovered for row in rows), ZERO)
-    if uncovered > 0:
-        held = sum((Decimal(row.amount.amount) for row in rows), ZERO)
-        note_uncovered(refund.order, held=held, owed=held + uncovered)

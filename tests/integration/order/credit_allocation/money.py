@@ -131,9 +131,9 @@ def wrong_with_the_money(
     if not max(kept - above, ZERO) <= documents <= kept + short:
         wrong.append(f"documents leave {documents} of a sale that kept {kept}")
     beyond = sum(
-        CreditAllocation.objects.filter(
-            order=order, moved_at__isnull=False
-        ).values_list("uncovered", flat=True),
+        CreditAllocation.objects.filter(order=order).values_list(
+            "uncovered", flat=True
+        ),
         ZERO,
     )
     # A dispute is judged when staff decide it: until then a refund may or may

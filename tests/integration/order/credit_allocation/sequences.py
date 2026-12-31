@@ -739,7 +739,7 @@ class State:
         got = {
             "receipt": receipt,
             "credited": sum(self.credited().values(), ZERO),
-            "uncovered": sum((r.uncovered for r in rows if r.moved_at), ZERO),
+            "uncovered": sum((r.uncovered for r in rows), ZERO),
             "understated": sum((r.understated for r in rows), ZERO),
         }
         want = self.oracle.replay(inv.created_at if inv else None, self.stands)

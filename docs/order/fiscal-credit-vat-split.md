@@ -57,10 +57,13 @@ what it owes. A source with NO row is **undecided**: it owes nothing yet and is
 never credited.
 
 **One rule for both things a PENDING claim holds back, the room and the
-excess:** if releasing every PENDING claim (without a refund) would give the
-source more room, or another excess, than it gets now, it stays undecided
-(`allocate_source` returns `False`; more excess for a refund, less for a lost
-dispute, below); what settled sources and issued credits
+share:** if releasing every PENDING claim (without a refund) would give the
+source more room, or divide it otherwise into money above the sale, goods and loss
+(`Overcharge.share`, below), it stays undecided (`allocate_source` returns
+`False`). The wait ends with the claim, whichever way it goes: the provider's
+webhook or the reconciliation settles or declines it, or staff record its outcome,
+and `allocate_credit_sources` decides the source within five minutes.
+What settled sources and issued credits
 took is final, cut to what fits, kept as `CreditAllocation.uncovered` on the
 source's first row and noted once on the order. `allocate_order` stops at the
 first undecided source, so decisions follow the order of the money and a
@@ -105,15 +108,14 @@ fully-refunded guard) adds up the same rows, so a duplicate payment given back
 is not a return of the sale. (2) The **settlement credit** of a closed order
 waits. (3) A **new refund claim** is refused (`PaymentError`, nothing sent to a
 provider) until the older source is decided, and also while a claim still
-PENDING holds part of the duplicate payment the new refund would be decided
-against (`Overcharge.refundable_excess` with the claims held exceeds the
-same with them released, counting only what the new refund itself would take,
-`min(excess, amount)`: a claim holding excess the refund would not take anyway
+PENDING decides how the new refund would divide (`Overcharge.share` with the
+claims held differs from the same with them released, counting only what the new
+refund itself would take: a claim holding excess the refund would not take anyway
 never makes it wait; the same comparison, per source, decides whether
 `allocate_source` leaves a source undecided); resuming an existing claim is not
 refused. The refusal names only the claims that block
-(`credit_allocation.blockers.blocking_claims`, `excess_holders`: those whose release
-alone would change the outcome), never every live claim.
+(`credit_allocation.blockers.blocking_claims`, `share_holders`: those whose release
+alone would change the outcome, or all of them when only several together do).
 
 **Before any receipt** a source whose money moved is netted from the
 receipt-to-be, capped by the order's own VAT lines (the sale); goods claimed
@@ -171,7 +173,7 @@ so no refund can pay back more than is left.
 nothing given back from then on owes a credit of its own: the order is for
 nothing, the ledger's money is all excess (`Overcharge.excess_held`), what is paid
 out beyond it is a loss, and a gift card's part is excess as well
-(`credit_allocation.allocation.excess_of`, `RefundClaimAllocation`). A source from before the close
+(`credit_allocation.allocation.share_of`, `RefundClaimAllocation`). A source from before the close
 (`had_closed_unpaid` at its own cut) keeps what it owed, and the settlement
 takes the rest.
 
@@ -197,16 +199,21 @@ never held it, so it owes no credit, is not `uncovered` (nothing for staff or th
 accountant to settle), is no overcharge to refund and is no return in the
 turnover; no refund can pay it back any more, and a refund that fails later does
 not count it again. Both a refund and a dispute go through one function,
-`credit_allocation.allocation.excess_of`. A claim still PENDING may hold money the
+`Overcharge.share`. A claim still PENDING may hold money the
 dispute's figure rests on, so the dispute waits for it when releasing it would
 change the figure.
 
 **What is beyond both is the store's loss, shown once.** A source gives back money
-above the sale, then goods up to what the order is still for
-(`Overcharge.sale_left`), and what it took beyond both was paid out although it
-never came in: a payment refunded and then lost in a dispute as well. It is
-`uncovered` with the source that took it and asks the receipt for nothing, so it
-takes no credit the close of the order owes and none of a gift card's part. What the
+above the sale, then goods up to what the order is still for,
+and what it took beyond both was paid out although it never came in: a payment
+refunded and then lost in a dispute as well. One function divides whatever gives the
+provider's money back, `Overcharge.share`: a refund staff make, one the provider
+reports, a dispute. Only a refund by lines is goods in full, at its own rates; what it
+paid with money above the sale (possible beside a gift card) is no loss
+(`Overcharge._lines_above`). The loss is `uncovered` with the source that took it and
+asks the receipt for nothing, so it takes no credit the close of the order owes and
+none of a gift card's part, also where the receipt has room. A refund staff make shows
+its loss once its money moved: one that is declined shows none. What the
 order is still for is its price, or nothing once it closed unpaid, less the goods
 returned (since the close, for one that closed), and it goes below zero by a loss.
 So the sources after a loss know of it, whichever came first, and money that arrives

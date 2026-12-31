@@ -31,12 +31,16 @@ from order.tasks.mydata import send_invoice_to_mydata
 from order.tasks.periodic import allocate_credit_sources
 from order.tasks.receipts import generate_order_invoice
 from order.vat_snapshot import write_vat_lines
-from tests.integration.order.credit_allocation.events import invariant_seeds
+from tests.integration.order.credit_allocation.events import (
+    build_order,
+    invariant_seeds,
+)
 from tests.integration.order.credit_allocation.money import (
     wrong_with_the_money,
 )
 from tests.integration.order.credit_allocation.support import (
     CENT,
+    ZERO,
     as_money,
     next_ref,
 )
@@ -49,32 +53,57 @@ pytestmark = [pytest.mark.django_db, pytest.mark.assert_english]
 
 PRICE = Decimal("100.00")
 LINES = (("24", "60.00"), ("13", "40.00"))
+#: What a gift card paid of the price; the rest was captured.
+GIFT_CARDS = {
+    "gift card 20": Decimal(20),
+    "gift card 50": Decimal(50),
+    "gift card 80": Decimal(80),
+}
 CLOSED, CLOSED_AND_CREDITED = "closed", "closed and credited"
 #: What was captured, or how the order closed with nothing paid.
-STARTS = (PRICE, PRICE + CENT, PRICE - CENT, CLOSED, CLOSED_AND_CREDITED)
-EVENTS = (
-    "pay",
-    "refund",
-    "refund",
-    "claim",
-    "settle",
-    "decline",
-    "dispute",
-    "dispute",
-    "decide",
-    "receipt",
+STARTS = (
+    PRICE,
+    PRICE + CENT,
+    PRICE - CENT,
+    CLOSED,
+    CLOSED_AND_CREDITED,
+    *GIFT_CARDS,
 )
+#: Weighted to the orders that lose money: a dispute or a refund the provider
+#: reports of money that is claimed, or gone, already.
+EVENTS = {
+    "pay": 3,
+    "refund": 4,
+    "claim": 4,
+    "staff_refund": 2,
+    "lines": 1,
+    "settle": 1,
+    "decline": 1,
+    "dispute": 5,
+    "decide": 3,
+    "receipt": 2,
+}
 
 
 class Play:
     def __init__(self, seed: int, stripe_refunds: FakeStripeRefunds):
         self.random = random.Random(f"money-{seed}")
         self.stripe = stripe_refunds
-        self.staff = UserAccountFactory(is_staff=True, is_superuser=True)
+        self.user = UserAccountFactory(is_staff=True, is_superuser=True)
         self.start = STARTS[seed % len(STARTS)]
         self.log: list[str] = [str(self.start)]
-        closed = isinstance(self.start, str)
-        self.order = paid_receipt_order(lines=LINES, paid_online=not closed)
+        if self.start in GIFT_CARDS:
+            self.order = build_order(
+                [(rate, gross, 1) for rate, gross in LINES],
+                ZERO,
+                GIFT_CARDS[self.start],
+                ZERO,
+            )
+            write_vat_lines(self.order)
+            return
+        self.order = paid_receipt_order(
+            lines=LINES, paid_online=not isinstance(self.start, str)
+        )
         write_vat_lines(self.order)
         if not isinstance(self.start, str):
             self.order.payment_transactions.update(amount=as_money(self.start))
@@ -103,7 +132,7 @@ class Play:
 
     # -- events ------------------------------------------------------------
     def pay(self) -> None:
-        amount = self.random.choice((PRICE, PRICE, PRICE / 2, CENT))
+        amount = self.random.choice((PRICE, PRICE / 2, PRICE / 5, CENT))
         LedgerEntries.record_charge(
             self.fresh(),
             amount=as_money(amount),
@@ -137,18 +166,34 @@ class Play:
         )
 
     def claim(self) -> None:
-        room = PaymentLedger.refundable(self.fresh())
-        if room <= 0:
-            return
-        amount = self.random.choice((room, self.part(room)))
+        """A refund by staff that Stripe does not answer."""
         self.stripe.fail_with = stripe.APIConnectionError("x")
         try:
-            RefundService.refund_order(self.order, amount=as_money(amount))
-            self.log.append(f"claim {amount}")
-        except PaymentError as refused:
-            self.log.append(f"claim {amount} refused: {refused}")
+            self.staff_refund()
         finally:
             self.stripe.fail_with = None
+
+    def staff_refund(self) -> None:
+        room = PaymentLedger.refundable(self.fresh())
+        if room > 0:
+            amount = self.random.choice((room, self.part(room)))
+            self.ask(f"staff refund {amount}", amount=as_money(amount))
+
+    def lines(self) -> None:
+        self.fresh()
+        line = self.random.choice(list(self.order.items.order_by("pk")))
+        self.ask(
+            f"refund of the line of {line.price.amount}",
+            lines=[(line, 1)],
+            include_shipping=False,
+        )
+
+    def ask(self, what: str, **refund) -> None:
+        try:
+            result = RefundService.refund_order(self.order, **refund)
+            self.log.append(f"{what}: {result.refunded.amount}")
+        except PaymentError as refused:
+            self.log.append(f"{what} refused: {refused}")
 
     def settle(self) -> None:
         for claim in self.claims()[:1]:
@@ -183,7 +228,7 @@ class Play:
     def decide(self) -> None:
         if PaymentLedger.charged_back(self.order) > 0:
             decide_chargebacks(
-                self.order.pk, goods_returned=True, user=self.staff
+                self.order.pk, goods_returned=True, user=self.user
             )
             self.log.append("decide")
 
@@ -225,8 +270,8 @@ class Play:
         )
 
 
-#: Of the first 400, these fifty hold the most that a wrong rule gets wrong.
-CI_SEEDS = "60-109"
+#: Fifty that hold several orders a rule that forgets a claim gets wrong.
+CI_SEEDS = "30-79"
 
 
 @pytest.mark.parametrize("seed", invariant_seeds(CI_SEEDS))
@@ -237,7 +282,9 @@ def test_the_books_agree_with_the_money(seed):
         FakeStripeRefunds() as stripe_refunds,
     ):
         play = Play(seed, stripe_refunds)
-        for event in play.random.choices(EVENTS, k=play.random.randint(2, 8)):
+        for event in play.random.choices(
+            list(EVENTS), list(EVENTS.values()), k=play.random.randint(3, 8)
+        ):
             getattr(play, event)()
         wrong = play.finish()
 

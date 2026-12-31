@@ -89,7 +89,6 @@ class RefundClaimAllocation:
         # A duplicate payment is paid back first, and giving it back is not
         # reversing the sale: that part owes no credit and takes no room.
         ids = [a.pk for a in attempts]
-        excess = Overcharge.refundable_excess(order, exclude=ids)
         provider_amount = sum(
             (
                 a.amount.amount
@@ -98,27 +97,32 @@ class RefundClaimAllocation:
             ),
             Decimal(0),
         )
-        if provider_amount > 0 and min(
-            Overcharge.refundable_excess(order, exclude=ids, claims_hold=False),
-            provider_amount,
-        ) > min(excess, provider_amount):
-            # A claim still PENDING holds part of the duplicate payment
-            # this refund would take: what it owes depends on whether that
-            # claim is settled or declined, which nobody knows yet. Decide
-            # nothing on a guess: wait, as a refund booked without a claim
-            # does.
+        share = Overcharge.share(order, provider_amount, exclude=ids)
+        if share != Overcharge.share(
+            order, provider_amount, exclude=ids, claims_hold=False
+        ):
+            # What this refund owes depends on whether a claim still PENDING
+            # is settled or declined, which nobody knows yet. Decide nothing
+            # on a guess: wait, as a refund booked without a claim does.
             raise RefundClaimAllocation._waiting_error(
                 order,
-                credit_blockers.excess_holders(
+                credit_blockers.share_holders(
                     order, provider_amount, exclude=ids
                 ),
             )
+        # Each provider share takes what is left of the excess, then of the
+        # goods; the rest is the loss of the store, which asks for no credit.
+        excess, goods = share.excess, share.goods
+        lost = [Decimal(0)] * len(attempts)
         for i, attempt in enumerate(attempts):
-            if attempt.kind != RefundAttemptKind.PROVIDER or excess <= 0:
+            if attempt.kind != RefundAttemptKind.PROVIDER:
                 continue
             taken = min(excess, owed[i])
-            owed[i] -= taken
             excess -= taken
+            credited = min(goods, owed[i] - taken)
+            goods -= credited
+            lost[i] = owed[i] - taken - credited
+            owed[i] = credited
         total = sum(owed, Decimal(0))
         allocation = (
             credit_room.allocate_pro_rata(order, total) if total > 0 else {}
@@ -151,11 +155,14 @@ class RefundClaimAllocation:
         per_share = credit_pieces.split_over_shares(
             credit_pieces.pieces_of(allocation), owed
         )
-        for attempt, share_pieces in zip(attempts, per_share, strict=True):
+        for attempt, share_pieces, loss in zip(
+            attempts, per_share, lost, strict=True
+        ):
             credit_records.store(
                 order,
                 share_pieces,
                 nothing_owed=not share_pieces,
+                uncovered=loss,
                 refund_attempt=attempt,
             )
 

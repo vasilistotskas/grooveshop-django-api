@@ -38,9 +38,12 @@ def uncovered_orders() -> QuerySet[CreditAllocation]:
 
 def beyond_receipt_orders() -> QuerySet[CreditAllocation]:
     """The rows among :func:`uncovered_orders` whose money moved past what
-    the receipt could credit, not yet acknowledged."""
+    the receipt could credit, not yet acknowledged. A claim whose refund was
+    declined, or has no answer yet, moved none."""
     return CreditAllocation.objects.filter(
-        uncovered__gt=0, uncovered_acknowledged_at__isnull=True
+        uncovered__gt=0,
+        moved_at__isnull=False,
+        uncovered_acknowledged_at__isnull=True,
     )
 
 
@@ -99,15 +102,10 @@ def _blocks(order: Order, owing: Owing, claim: RefundAttempt) -> bool:
     it alone, with no refund, would change what the source owes."""
     if claim.pk in owing.exclude:
         return False
-    excess = min(allocation.excess_of(order, owing), owing.amount)
-    freed = allocation.excess_of(order, owing, released=(claim.pk,))
-    if min(freed, owing.amount) != excess:
+    share = allocation.share_of(order, owing)
+    if allocation.share_of(order, owing, released=(claim.pk,)) != share:
         return True
-    owed = min(
-        owing.amount - excess,
-        owing.amount - owing.reversed_,
-        allocation.sale_left_of(order, owing),
-    )
+    owed = min(share.goods, owing.amount - owing.reversed_)
     if owed <= 0 or not room.has_rates(order):
         return False
     return sum(
@@ -162,25 +160,25 @@ def blocking_claims(order: Order) -> list[RefundAttempt]:
     ]
 
 
-def excess_holders(
+def share_holders(
     order: Order, amount: Decimal, *, exclude: Collection[int] = ()
 ) -> list[RefundAttempt]:
-    """The PENDING provider claims that hold part of the order's duplicate
-    payment that a refund of *amount* claimed now would take: releasing
-    one alone would leave it more excess."""
-    held = min(Overcharge.refundable_excess(order, exclude=exclude), amount)
-    return [
-        claim
-        for claim in RefundAttempt.objects.live()
+    """The PENDING provider claims that decide how a refund of *amount* claimed
+    now would divide (``Overcharge.share``): those whose release alone changes
+    it, or every one when only several together do."""
+    claims = list(
+        RefundAttempt.objects.live()
         .filter(order=order, kind=RefundAttemptKind.PROVIDER)
         .exclude(pk__in=exclude)
         .order_by("pk")
-        if min(
-            Overcharge.refundable_excess(order, exclude=(*exclude, claim.pk)),
-            amount,
-        )
-        > held
-    ]
+    )
+    share = Overcharge.share(order, amount, exclude=exclude)
+    return [
+        claim
+        for claim in claims
+        if Overcharge.share(order, amount, exclude=(*exclude, claim.pk))
+        != share
+    ] or claims
 
 
 def describe_blockers(

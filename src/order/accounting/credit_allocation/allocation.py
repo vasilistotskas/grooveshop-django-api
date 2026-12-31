@@ -10,7 +10,6 @@ from datetime import datetime
 from decimal import Decimal
 
 from django.db.models import F, OuterRef, Q, Subquery
-from django.utils.translation import gettext
 
 from order.accounting.credit_allocation import records, reversals, room
 from order.accounting.credit_allocation.pieces import Piece, pieces_of
@@ -20,7 +19,6 @@ from order.models import (
     ChargebackDecision,
     Invoice,
     Order,
-    OrderHistory,
     PaymentTransaction,
 )
 from order.models.refund_attempt import (
@@ -29,7 +27,7 @@ from order.models.refund_attempt import (
     RefundAttemptStatus,
 )
 from order.payments.ledger_sums import ZERO
-from order.payments.overcharge import Cut, Overcharge
+from order.payments.overcharge import Cut, Overcharge, Share
 from order.payments.stored_value import StoredValues
 
 
@@ -38,9 +36,8 @@ def allocate_source(
     amount: Decimal,
     *,
     moved_at: datetime | None,
-    excess: Decimal,
-    excess_if_claims_fail: Decimal,
-    sale_left: Decimal,
+    share: Share,
+    share_if_claims_fail: Share,
     reversed_: Decimal = ZERO,
     **source,
 ) -> bool:
@@ -49,38 +46,35 @@ def allocate_source(
     The one writer for money nobody claimed; :func:`allocate_order` is its
     one caller.
 
-    *excess* of *amount* is money above the sale (:func:`excess_of`: a
-    duplicate payment given back) and owes nothing. *amount* is what
-    was booked; *reversed_* is what the provider reported failed of it. A
-    reversal comes off the duplicate part first, exactly as
-    :func:`records.scale` does for a source decided before it was reversed, so the
-    source owes the same whenever it is decided: its goods part, at most
-    what stands. *sale_left* (:func:`sale_left_of`) is how much of the sale
-    there was to give back: the receipt is asked for no more than that, and
-    the rest is ``uncovered``, the store's loss.
+    *share* (:func:`share_of`) says what of *amount*, what was booked, is
+    money above the sale and owes nothing, what is goods and asks the receipt
+    for a credit, and what is the store's loss. *reversed_* is what the
+    provider reported failed of it. A reversal comes off the part above the
+    sale first, then the loss, exactly as :func:`records.scale` does for a
+    source decided before it was reversed, so the source owes the same
+    whenever it is decided.
 
     What a source owes depends on two things a claim still PENDING holds
-    back: the room on the receipt and the duplicate-payment excess. Both
-    follow ONE rule. What settled sources and issued credits took is final:
-    the source is cut to what fits (a source that owes nothing, or whose
-    receipt has no taxable room, gets one row of amount zero), the part no
-    credit can cover is kept on the row (``uncovered``) and the order's
-    history says so ONCE, here. But when the PENDING claims decide the
-    outcome (more room, or another excess, if they were all released) the
+    back: the room on the receipt and its share. Both follow ONE rule. What
+    settled sources and issued credits took is final: the source is cut to
+    what fits (a source that owes nothing, or whose receipt has no taxable
+    room, gets one row of amount zero), the part no credit can cover is kept
+    on the row (``uncovered``) and the order's history says so ONCE, when its
+    money moved. But when the PENDING claims decide the outcome (more room, or
+    another share, if they were all released: *share_if_claims_fail*) the
     source gets NO row, which says "not decided yet", and the call returns
-    ``False``; it is decided once those claims resolve. *excess_if_claims_fail*
-    is the excess with no claim holding any; only the part of it this
-    source can take counts, so a claim that holds excess the source would
-    not take anyway never makes it wait. Returns whether the source was
+    ``False``; it is decided once those claims resolve. A share that is the
+    same either way never makes it wait. Returns whether the source was
     decided.
     """
-    if min(excess_if_claims_fail, amount) != min(excess, amount):
+    owed = min(share.goods + share.loss, amount - reversed_)
+    creditable = min(share.goods, owed)
+    if share.excess != share_if_claims_fail.excess or creditable != min(
+        share_if_claims_fail.goods, owed
+    ):
         return False
-    goods = amount - min(excess, amount)
-    owed = min(goods, amount - reversed_)
     taxable = room.has_rates(order)
     pieces: list[Piece] = []
-    creditable = min(owed, sale_left)
     if creditable > 0 and taxable:
         fit = room.allocate_pro_rata(order, creditable)
         held = sum(fit.values(), ZERO)
@@ -102,19 +96,11 @@ def allocate_source(
         moved_at=moved_at,
         nothing_owed=not pieces,
         uncovered=uncovered,
-        goods=goods if taxable else ZERO,
+        goods=share.goods + share.loss if taxable else ZERO,
         **source,
     )
-    if uncovered > 0:
-        OrderHistory.log_note(
-            order=order,
-            note=gettext(
-                "The receipt holds %(held)s of the %(owed)s this refund or "
-                "chargeback would credit: no credit document can be issued "
-                "for the rest."
-            )
-            % {"held": held, "owed": owed},
-        )
+    if uncovered > 0 and moved_at is not None:
+        records.note_uncovered(order, held=held, owed=owed)
     return True
 
 
@@ -134,47 +120,32 @@ class Owing:
     reversed_: Decimal = ZERO
 
 
-def excess_of(
+def share_of(
     order: Order,
     owing: Owing,
     *,
     released: Collection[int] = (),
     claims_hold: bool = True,
-) -> Decimal:
-    """What of *owing* is money above the sale of *order*, and owes no credit:
-    the one place that says it, whatever the source is. With *released* (some
-    PENDING claims) or without *claims_hold* (all of them), what it would be
-    if those were released without a refund."""
-    decision = owing.source.get("decision")
-    if decision is not None:
-        return Overcharge.excess_of_dispute(
-            order, decision, exclude=released, claims_hold=claims_hold
-        )
+) -> Share:
+    """How *owing* divides (``Overcharge.share``). With *released* (some
+    PENDING claims) or without *claims_hold* (all of them), how it would if
+    those were released without a refund.
+
+    A gift card's value is payment of its own, beside the provider's money: it
+    gives no duplicate payment back and the receipt's room is its only limit,
+    until the close of an unpaid order credits the whole receipt."""
     attempt = owing.source.get("refund_attempt")
     if attempt is not None and attempt.kind == RefundAttemptKind.STORED_VALUE:
-        # A gift card gives no duplicate payment back, but the close of an
-        # unpaid order credits the whole receipt.
-        return owing.amount if had_closed_unpaid(order, owing.moment) else ZERO
-    return Overcharge.refundable_excess(
+        if had_closed_unpaid(order, owing.moment):
+            return Share(owing.amount, ZERO, ZERO)
+        return Share(ZERO, owing.amount, ZERO)
+    return Overcharge.share(
         order,
-        before=owing.before,
-        exclude=(*owing.exclude, *released),
-        claims_hold=claims_hold,
-    )
-
-
-def sale_left_of(order: Order, owing: Owing) -> Decimal:
-    """How much of the sale of *order* there was for *owing* to give back
-    (``Overcharge.sale_left``). A gift card's value is payment of its own,
-    beside the provider's money: the receipt's room is its only limit."""
-    attempt = owing.source.get("refund_attempt")
-    if attempt is not None and attempt.kind == RefundAttemptKind.STORED_VALUE:
-        return owing.amount
-    return Overcharge.sale_left(
-        order,
+        owing.amount,
         before=owing.before,
         decision=owing.source.get("decision"),
-        exclude=owing.exclude,
+        exclude=(*owing.exclude, *released),
+        claims_hold=claims_hold,
     )
 
 
@@ -354,9 +325,8 @@ def allocate_order(order: Order) -> int:
             order,
             owing.amount,
             moved_at=owing.moment,
-            excess=excess_of(order, owing),
-            excess_if_claims_fail=excess_of(order, owing, claims_hold=False),
-            sale_left=sale_left_of(order, owing),
+            share=share_of(order, owing),
+            share_if_claims_fail=share_of(order, owing, claims_hold=False),
             reversed_=owing.reversed_,
             **owing.source,
         ):

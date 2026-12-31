@@ -31,6 +31,10 @@ def _settle_deferred_constraints():
 
 
 class TestBackfillMigration(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        migrate_to(BEFORE)
+
     def _product(self, apps, *, price, discount, vat_id, history=()):
         """A product at its CURRENT state plus the history rows it kept.
 
@@ -168,6 +172,10 @@ REPRICE_AFTER = ("product", "0051_reprice_discounted_products")
 class TestRepriceMigration(TestCase):
     """``0051``: the markdown moved onto the gross price, so every
     marked-down product's current price dropped and is recorded as such."""
+
+    @classmethod
+    def setUpTestData(cls):
+        migrate_to(REPRICE_BEFORE)
 
     def _setup(self, *, price, discount, spell_price, started_days=90):
         before = migrate_to(REPRICE_BEFORE)

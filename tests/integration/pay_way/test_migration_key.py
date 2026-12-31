@@ -28,6 +28,10 @@ def _settle_deferred_constraints():
 
 
 class TestKeyMigration(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        migrate_to(BEFORE)
+
     def _before(self):
         apps = migrate_to(BEFORE)
         return (

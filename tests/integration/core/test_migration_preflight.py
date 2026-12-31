@@ -39,6 +39,7 @@ from tests.utils.migration_plans import (
     reasons_of,
     serving_now,
 )
+from tests.utils.migrations import migrate
 
 
 @pytest.fixture(scope="module")
@@ -524,9 +525,7 @@ class TestCommand(TestCase):
     def test_a_pending_destructive_migration_is_refused(self):
         # Transactional DDL: the TestCase rollback re-applies nothing and
         # leaves the worker's database at the latest migration.
-        MigrationExecutor(connection).migrate(
-            [("blog", "0036_copy_seo_into_translations")]
-        )
+        migrate(("blog", "0036_copy_seo_into_translations"))
         err = StringIO()
 
         with pytest.raises(CommandError, match="would break the release"):

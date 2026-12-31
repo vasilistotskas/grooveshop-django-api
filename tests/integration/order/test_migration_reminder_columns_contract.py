@@ -44,6 +44,10 @@ def _columns() -> dict[str, tuple[str, str | None, str | None]]:
 
 
 class TestReminderColumnsContract(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        migrate_to(BEFORE)
+
     def test_the_columns_are_dropped_and_the_rest_stays(self):
         migrate_to(BEFORE)
         self.assertTrue(set(REMINDER_COLUMNS) <= set(_columns()))

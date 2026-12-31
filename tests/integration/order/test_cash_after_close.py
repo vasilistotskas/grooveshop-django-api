@@ -21,7 +21,6 @@ from order.accounting.credit_allocation.allocation import (
     owing_sources,
 )
 from order.accounting.credit_documents import create_pending_credits
-from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
 from order.exceptions import PaymentError
 from order.lifecycle.service import OrderLifecycleService
@@ -33,7 +32,7 @@ from order.payments.offline_settlement import (
     CashSettlement,
     OfflineSettlementService,
 )
-from order.payments.overcharge import Overcharge
+from order.payments.overcharge import Cut, Overcharge
 from order.payments.payment_review import PaymentReviewService
 from order.payments.stored_value import StoredValues
 from order.refunds.service import RefundService
@@ -273,16 +272,11 @@ class TestWhatAnOrderIsFor:
         )
         order.refresh_from_db()
         assert order.overcharged_at is None
-        [row] = order.payment_transactions.filter(
-            kind=PaymentTransactionKind.CHARGE
-        )
 
         from_the_close = timezone.now() + timedelta(minutes=1)
         order.closed_unpaid_at = from_the_close
-        after = type(row)(pk=row.pk + 1, created_at=from_the_close)
-        before = type(row)(
-            pk=row.pk + 1, created_at=from_the_close - timedelta(seconds=1)
-        )
+        after = Cut(from_the_close)
+        before = Cut(from_the_close - timedelta(seconds=1))
 
         assert Overcharge.excess_held(order, before=before) == 0
         assert Overcharge.excess_held(order, before=after) == Decimal("10.00")

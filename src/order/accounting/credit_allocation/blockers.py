@@ -99,20 +99,12 @@ def _blocks(order: Order, owing: Owing, claim: RefundAttempt) -> bool:
     it alone, with no refund, would change what the source owes."""
     if claim.pk in owing.exclude:
         return False
-    excess = ZERO
-    if owing.has_excess:
-        excess = Overcharge.refundable_excess(
-            order, before=owing.before, exclude=owing.exclude
-        )
-        freed = Overcharge.refundable_excess(
-            order,
-            before=owing.before,
-            exclude=(*owing.exclude, claim.pk),
-        )
-        if min(freed, owing.amount) > min(excess, owing.amount):
-            return True
+    excess = min(allocation.excess_of(order, owing), owing.amount)
+    freed = allocation.excess_of(order, owing, released=(claim.pk,))
+    if min(freed, owing.amount) != excess:
+        return True
     owed = min(
-        owing.amount - min(excess, owing.amount),
+        owing.amount - excess,
         owing.amount - owing.reversed_,
     )
     if owed <= 0 or not room.has_rates(order):

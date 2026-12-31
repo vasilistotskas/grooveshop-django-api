@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
@@ -28,7 +29,7 @@ from order.models.refund_attempt import (
     RefundAttemptStatus,
 )
 from order.payments.ledger_sums import ZERO
-from order.payments.overcharge import Overcharge
+from order.payments.overcharge import Cut, Overcharge
 from order.payments.stored_value import StoredValues
 
 
@@ -47,8 +48,8 @@ def allocate_source(
     The one writer for money nobody claimed; :func:`allocate_order` is its
     one caller.
 
-    *excess* of *amount* gives back a duplicate payment
-    (``Overcharge.refundable_excess``) and owes nothing. *amount* is what
+    *excess* of *amount* is money above the sale (:func:`excess_of`: a
+    duplicate payment given back) and owes nothing. *amount* is what
     was booked; *reversed_* is what the provider reported failed of it. A
     reversal comes off the duplicate part first, exactly as
     :func:`records.scale` does for a source decided before it was reversed, so the
@@ -62,7 +63,7 @@ def allocate_source(
     receipt has no taxable room, gets one row of amount zero), the part no
     credit can cover is kept on the row (``uncovered``) and the order's
     history says so ONCE, here. But when the PENDING claims decide the
-    outcome (more room, or more excess, if they were all released) the
+    outcome (more room, or another excess, if they were all released) the
     source gets NO row, which says "not decided yet", and the call returns
     ``False``; it is decided once those claims resolve. *excess_if_claims_fail*
     is the excess with no claim holding any; only the part of it this
@@ -72,7 +73,7 @@ def allocate_source(
     """
     if excess_if_claims_fail is not None and min(
         excess_if_claims_fail, amount
-    ) > min(excess, amount):
+    ) != min(excess, amount):
         return False
     goods = amount - min(excess, amount)
     owed = min(goods, amount - reversed_)
@@ -113,19 +114,47 @@ def allocate_source(
 
 @dataclass(frozen=True)
 class Owing:
-    """A source of credit with no allocation. *before* is the ledger row the
-    duplicate-payment excess is read before (``None``: now), *exclude* the
-    attempts whose own claim is not held against it."""
+    """A source of credit with no allocation. *before* is the cut the
+    duplicate-payment excess of a refund is read at (``None``: now), *exclude*
+    the attempts whose own claim is not held against it."""
 
     order_id: int
     moment: datetime | None
     rank: str
     source: dict
     amount: Decimal
-    before: PaymentTransaction | None = None
+    before: Cut | None = None
     exclude: tuple[int, ...] = ()
-    has_excess: bool = True
     reversed_: Decimal = ZERO
+
+
+def excess_of(
+    order: Order,
+    owing: Owing,
+    *,
+    released: Collection[int] = (),
+    claims_hold: bool = True,
+) -> Decimal:
+    """What of *owing* is money above the sale of *order*, and owes no credit:
+    the one place that says it, whatever the source is. With *released* (some
+    PENDING claims) or without *claims_hold* (all of them), what it would be
+    if those were released without a refund."""
+    decision = owing.source.get("decision")
+    if decision is not None:
+        return Overcharge.excess_of_dispute(
+            order, decision, exclude=released, claims_hold=claims_hold
+        )
+    attempt = owing.source.get("refund_attempt")
+    if attempt is not None and attempt.kind == RefundAttemptKind.STORED_VALUE:
+        # A gift card gives no duplicate payment back, but the close of an
+        # unpaid order credits the whole receipt.
+        return owing.amount if had_closed_unpaid(order, owing.moment) else ZERO
+    return Overcharge.refundable_excess(
+        order,
+        before=owing.before,
+        exclude=(*owing.exclude, *released),
+        claims_hold=claims_hold,
+    )
 
 
 def _receipt_since(order: str) -> Subquery:
@@ -163,7 +192,7 @@ def owing_sources(order: Order | None = None) -> list[Owing]:
                     "r",
                     {"refund": refund},
                     Decimal(refund.amount.amount),
-                    before=refund,
+                    before=Cut.at(refund),
                     reversed_=failed,
                 )
             )
@@ -202,7 +231,7 @@ def owing_sources(order: Order | None = None) -> list[Owing]:
                     "a",
                     {"refund_attempt": attempt},
                     amount,
-                    before=refund,
+                    before=Cut.at(refund) if refund else None,
                     exclude=(attempt.pk,),
                     reversed_=failed,
                 )
@@ -237,7 +266,6 @@ def owing_sources(order: Order | None = None) -> list[Owing]:
                 "a",
                 {"refund_attempt": attempt},
                 amount,
-                has_excess=False,
             )
         )
     decisions = (
@@ -252,6 +280,8 @@ def owing_sources(order: Order | None = None) -> list[Owing]:
             **{f"chargeback__{key}": value for key, value in scope.items()},
         )
         .select_related("chargeback")
+        # Several decided at once are taken in the order of their disputes.
+        .order_by("chargeback__created_at", "chargeback__pk")
     )
     for decision in decisions:
         out.append(
@@ -261,7 +291,6 @@ def owing_sources(order: Order | None = None) -> list[Owing]:
                 "d",
                 {"decision": decision},
                 Decimal(decision.chargeback.amount.amount),
-                has_excess=False,
             )
         )
     return out
@@ -300,26 +329,12 @@ def allocate_order(order: Order) -> int:
         key=lambda o: (o.moment is None, o.moment, o.rank),
     )
     for owing in pending:
-        excess = max_excess = ZERO
-        if owing.has_excess:
-            excess = Overcharge.refundable_excess(
-                order, before=owing.before, exclude=owing.exclude
-            )
-            max_excess = Overcharge.refundable_excess(
-                order,
-                before=owing.before,
-                exclude=owing.exclude,
-                claims_hold=False,
-            )
-        elif had_closed_unpaid(order, owing.moment):
-            # The close credits the whole receipt.
-            excess = max_excess = owing.amount
         if not allocate_source(
             order,
             owing.amount,
             moved_at=owing.moment,
-            excess=excess,
-            excess_if_claims_fail=max_excess,
+            excess=excess_of(order, owing),
+            excess_if_claims_fail=excess_of(order, owing, claims_hold=False),
             reversed_=owing.reversed_,
             **owing.source,
         ):

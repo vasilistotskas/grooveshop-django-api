@@ -673,20 +673,20 @@ class CustomCache(RedisCache):
     ) -> None:
         """:meth:`settle_claim` for work that is done but for ``owed``, which
         goes back to ``key`` for the next claim, in ONE transaction: a
-        claimer killed here leaves it in one of the two sets. ``timeout`` is
-        the life of a set this starts; one that new members keep has theirs.
-        """
+        claimer killed here leaves it in one of the two sets."""
         name = self.make_key(key)
         pipe = self._cache.get_client(key, write=True).pipeline()
         pipe.srem(f"{name}:in-flight", *members)
         pipe.sadd(name, *owed)
-        pipe.expire(name, timeout, nx=True)
+        pipe.expire(name, timeout)
         pipe.execute()
 
-    def seconds_left(self, key: str) -> int:
-        """The life left of ``key``, 0 or less when there is none. Raises on
-        a Redis error."""
-        return cast(int, self._cache.get_client(key).ttl(self.make_key(key)))
+    def has_claimable(self, key: str) -> bool:
+        """Whether :meth:`claim_set` would find something at ``key``, pending
+        or left in flight. Raises on a Redis error, like ``add_to_set``."""
+        name = self.make_key(key)
+        client = self._cache.get_client(key)
+        return bool(client.exists(name, f"{name}:in-flight"))
 
     def lock(
         self, key: str, *, timeout: float, token: str | None = None

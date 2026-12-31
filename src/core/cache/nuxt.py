@@ -22,7 +22,7 @@ class NuxtPurgeResult:
     blocked: int
     error: str | None = None
     #: What ``error`` means for the next purge.
-    failure: PurgeFailure = PurgeFailure.REFUSED
+    failure: PurgeFailure | None = None
 
 
 def _resolve_endpoint() -> str | None:
@@ -119,13 +119,7 @@ def request_purge(
     if not endpoint or not token:
         msg = "Nuxt purge endpoint is not configured"
         logger.warning(msg)
-        return NuxtPurgeResult(
-            matched=0,
-            deleted=0,
-            blocked=0,
-            error=msg,
-            failure=PurgeFailure.UNCONFIGURED,
-        )
+        return NuxtPurgeResult(0, 0, 0, msg, PurgeFailure.UNCONFIGURED)
 
     payload: dict[str, list[str] | bool | str] = {
         "patterns": patterns,
@@ -153,7 +147,7 @@ def request_purge(
             deleted=0,
             blocked=0,
             error=f"store host unresolved for {exc.schema_name}",
-            failure=PurgeFailure.UNAVAILABLE
+            failure=PurgeFailure.MAY_PASS
             if isinstance(exc.__cause__, TRANSIENT_DB_ERRORS)
             else PurgeFailure.REFUSED,
         )
@@ -176,10 +170,4 @@ def request_purge(
         )
     except requests.RequestException as exc:
         logger.warning("Nuxt cache purge failed: %s", exc)
-        return NuxtPurgeResult(
-            matched=0,
-            deleted=0,
-            blocked=0,
-            error=str(exc),
-            failure=request_failure(exc),
-        )
+        return NuxtPurgeResult(0, 0, 0, str(exc), request_failure(exc))

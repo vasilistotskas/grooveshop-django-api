@@ -1,4 +1,5 @@
-"""What a purge could not do waits in its own store and is retried there."""
+"""What a purge could not do waits in its own store, and the sweep of every
+store repeats it there."""
 
 from __future__ import annotations
 
@@ -6,6 +7,7 @@ from unittest import mock
 
 import pytest
 import requests
+from django.utils import timezone
 from django_tenants.utils import schema_context
 
 from core import tasks as core_tasks
@@ -20,30 +22,37 @@ TASK = core_tasks.invalidate_cache_surfaces_task
 def _nothing_left_waiting(mt_tenant, mt_tenant_b):
     """This lane keeps the cache between tests."""
     yield
-    for tenant in (mt_tenant, mt_tenant_b):
-        with schema_context(tenant.schema_name):
+    for schema_name in (
+        "public",
+        mt_tenant.schema_name,
+        mt_tenant_b.schema_name,
+    ):
+        with schema_context(schema_name):
             for key in (
                 invalidation._PENDING_KEY,
                 invalidation._SCHEDULED_KEY,
-                invalidation._FAILED_RUNS_KEY,
+                invalidation._WAITING_KEY,
             ):
                 invalidation.cache.delete(key)
 
 
-def test_one_stores_outage_is_not_the_others(
+def test_the_sweep_repeats_each_stores_own_failure(
     mt_tenant, mt_tenant_b, settings, django_capture_on_commit_callbacks
 ):
     settings.DISABLE_CACHE = False
     settings.NUXT_INTERNAL_BASE_URL = "http://storefront.test"
     settings.NUXT_CACHE_PURGE_TOKEN = "token"
-    settings.CELERY_TASK_EAGER_PROPAGATES = False
     down, up = mt_tenant.schema_name, mt_tenant_b.schema_name
     stores = {
         tenant.domains.get(is_primary=True).domain: tenant.schema_name
         for tenant in (mt_tenant, mt_tenant_b)
     }
+    # The sweep reaches suspended stores: their purges run like any other's.
+    type(mt_tenant).objects.filter(pk=mt_tenant.pk).update(
+        suspended_at=timezone.now()
+    )
     purged: list[str] = []
-    messages: list[tuple[str, str, int]] = []
+    waiting: list[str] = []
 
     def post(url, *, json, headers, timeout):
         store = stores[json["host"]]
@@ -54,8 +63,8 @@ def test_one_stores_outage_is_not_the_others(
         response._content = b"{}"
         return response
 
-    def publish(*args, headers, task_id, countdown, **options) -> None:
-        messages.append((headers["_schema_name"], task_id, countdown))
+    def publish(*args, headers, **options) -> None:
+        waiting.append(headers["_schema_name"])
 
     def edit(schema_name: str, code: str) -> None:
         with (
@@ -64,15 +73,16 @@ def test_one_stores_outage_is_not_the_others(
         ):
             invalidation.mark_surface_stale(code)
 
-    def run_next() -> None:
-        schema_name, task_id, _ = messages.pop(0)
-        with django_capture_on_commit_callbacks(execute=True):
-            result = TASK.apply(
-                task_id=task_id, headers={"_schema_name": schema_name}
-            )
-        assert result.successful(), result.traceback
+    def run_all() -> None:
+        while waiting:
+            result = TASK.apply(headers={"_schema_name": waiting.pop(0)})
+            assert result.successful(), result.traceback
 
-    def waiting(schema_name: str) -> set[str]:
+    def sweep() -> int:
+        with django_capture_on_commit_callbacks(execute=True):
+            return invalidation.queue_owed_purges()
+
+    def pending(schema_name: str) -> set[str]:
         with schema_context(schema_name):
             return set(
                 invalidation.cache.set_members(invalidation._PENDING_KEY)
@@ -82,20 +92,24 @@ def test_one_stores_outage_is_not_the_others(
         mock.patch("requests.post", post),
         mock.patch.object(TASK, "apply_async", publish),
     ):
-        # Two failures: the retry runs in the store whose purge failed.
+        assert sweep() == 0
         edit(down, "loyalty")
-        run_next()
-        run_next()
-        assert purged == [down, down]
-        assert [(m[0], m[2]) for m in messages] == [(down, 20)]
-
-        # The other store's edit has a task and a delay of its own.
         edit(up, "redirects")
-        assert [(m[0], m[2]) for m in messages] == [(down, 20), (up, 10)]
-        messages.reverse()
-        run_next()
-        assert purged == [down, down, up]
-        assert [m[0] for m in messages] == [down]
+        run_all()
+        assert purged == [down, up]
+        assert (pending(down), pending(up)) == ({"loyalty:nuxt"}, set())
 
-    assert waiting(down) == {"loyalty:nuxt"}
-    assert waiting(up) == set()
+        # Only the store with something left, in that store.
+        assert sweep() == 1
+        assert waiting == [down]
+        run_all()
+        assert purged == [down, up, down]
+        assert pending(down) == {"loyalty:nuxt"}
+
+        # A write in the public schema waits in that schema's own set.
+        with schema_context("public"):
+            invalidation.cache.add_to_set(
+                invalidation._PENDING_KEY, ["redirects"], timeout=60
+            )
+        assert sweep() == 2
+        assert waiting == ["public", down]

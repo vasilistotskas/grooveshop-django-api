@@ -21,6 +21,7 @@ from core.cache.edge import EdgePurgeError
 from core.cache.models import CachePurgeLog
 from core.cache.service import CacheService
 from core.cache.surfaces import SITEMAP_SEO_SURFACE, STORE_PAGES_SURFACE
+from core.cache_backend import REDIS_UNAVAILABLE
 from core.exceptions import (
     StorePagesPurgeFailed,
     StorePagesPurgeRefused,
@@ -86,26 +87,33 @@ def clear_expired_sessions_task():
         raise
 
 
-@celery_app.task(
-    bind=True,
-    base=MonitoredTask,
-    max_retries=5,
-    autoretry_for=TRANSIENT_ERRORS,
-    retry_backoff=True,
-    retry_jitter=True,
-)
-def invalidate_cache_surfaces_task(self):
+@celery_app.task(base=MonitoredTask)
+def invalidate_cache_surfaces_task():
     """Purge the cache surfaces the current schema's recent commits made stale.
 
     Queued by ``core.cache.invalidation`` after a write to a model a surface
     declares in ``invalidated_by``; runs in that schema (``TenantTask``).
-    Retried only when it could not run (Redis or the database away): what a
-    purge leaves undone goes back into the set, for the next task
-    (``run_queued_purge``).
+    No retry: what a purge leaves undone, and what a task that failed or died
+    had claimed, stays in the set for ``queue_owed_purges_task``.
     """
-    cache_invalidation.release_schedule(self.request.id)
     surfaces = cache_invalidation.run_queued_purge()
     return {"status": "success", "surfaces": surfaces}
+
+
+@celery_app.task(base=MonitoredTask)
+def queue_owed_purges_task():
+    """Queue the cache purge of each store that has something left to purge
+    and no task waiting (``core.cache.invalidation.queue_owed_purges``).
+
+    One task for every schema, the public one included: beat fires it each
+    minute and it asks Redis one question a schema. With Redis away there is
+    nobody to ask, and the next minute's asks again.
+    """
+    try:
+        return {"queued": cache_invalidation.queue_owed_purges()}
+    except REDIS_UNAVAILABLE as exc:
+        logger.warning("The sweep of owed cache purges was skipped: %s", exc)
+        return {"queued": 0}
 
 
 @celery_app.task(base=MonitoredTask)
@@ -132,9 +140,9 @@ def _purge_store_surfaces(codes: list[str]) -> dict[str, str | int]:
     """
     report = CacheService.purge(codes, include_related=False)
     failed = report.failed_surfaces
-    if owed := [name for surface in failed for name in surface.owed]:
+    if owed := sorted(name for s in failed for name in s.owed):
         raise StorePagesPurgeFailed(owed)
-    if refused := [name for surface in failed for name in surface.refused]:
+    if refused := sorted(name for s in failed for name in s.refused):
         raise StorePagesPurgeRefused(refused)
     return {"status": "success", "nuxt": report.nuxt_headline}
 

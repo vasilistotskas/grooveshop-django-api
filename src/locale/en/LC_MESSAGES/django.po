@@ -13627,10 +13627,6 @@ msgstr "Nuxt"
 msgid "Nuxt keys"
 msgstr "Nuxt keys"
 
-#, python-format
-msgid "Nuxt purge unreachable for %(n)s surface(s). Check NUXT_INTERNAL_BASE_URL + NUXT_CACHE_PURGE_TOKEN."
-msgstr "Nuxt purge unreachable for %(n)s surface(s). Check NUXT_INTERNAL_BASE_URL + NUXT_CACHE_PURGE_TOKEN."
-
 msgid "OAuth Clients"
 msgstr "OAuth Clients"
 
@@ -22906,6 +22902,10 @@ msgid "The storefront could not be reached, so the list of texts is not availabl
 msgstr "The storefront could not be reached, so the list of texts is not available right now. Nothing has been lost. Try again in a moment."
 
 #, python-format
+msgid "The storefront did not confirm the purge of %(n)s surface(s): %(codes)s. Its pages may stay old until they expire, so purge them again. The application log says why."
+msgstr "The storefront did not confirm the purge of %(n)s surface(s): %(codes)s. Its pages may stay old until they expire, so purge them again. The application log says why."
+
+#, python-format
 msgid "The storefront has no language %(language)s."
 msgstr "The storefront has no language %(language)s."
 
@@ -28690,6 +28690,10 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Number of pending-order reminder emails sent."
 #~ msgstr "Number of pending-order reminder emails sent."
+
+#, python-format
+#~ msgid "Nuxt purge unreachable for %(n)s surface(s). Check NUXT_INTERNAL_BASE_URL + NUXT_CACHE_PURGE_TOKEN."
+#~ msgstr "Nuxt purge unreachable for %(n)s surface(s). Check NUXT_INTERNAL_BASE_URL + NUXT_CACHE_PURGE_TOKEN."
 
 #~ msgid "Object to newsletter selection by purchases"
 #~ msgstr "Object to newsletter selection by purchases"

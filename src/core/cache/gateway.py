@@ -41,7 +41,7 @@ class GatewayPurgeResult:
     removed: int
     error: str | None = None
     #: What ``error`` means for the next purge.
-    failure: PurgeFailure = PurgeFailure.REFUSED
+    failure: PurgeFailure | None = None
 
 
 def _resolve_endpoint() -> str | None:
@@ -67,16 +67,14 @@ def invalidate_feeds(
     """
     schema = schema_name or getattr(connection, "schema_name", None)
     if not schema:
-        return GatewayPurgeResult(removed=0, error="no active schema")
+        return GatewayPurgeResult(0, "no active schema", PurgeFailure.REFUSED)
 
     endpoint = _resolve_endpoint()
     token = _resolve_token()
     if not endpoint or not token:
         msg = "Agent gateway internal endpoint is not configured"
         logger.info(msg)
-        return GatewayPurgeResult(
-            removed=0, error=msg, failure=PurgeFailure.UNCONFIGURED
-        )
+        return GatewayPurgeResult(0, msg, PurgeFailure.UNCONFIGURED)
 
     try:
         response = requests.post(
@@ -94,11 +92,9 @@ def invalidate_feeds(
         )
     except requests.RequestException as exc:
         logger.warning("Gateway feed invalidation failed: %s", exc)
-        return GatewayPurgeResult(
-            removed=0, error=str(exc), failure=request_failure(exc)
-        )
+        return GatewayPurgeResult(0, str(exc), request_failure(exc))
     except (ValueError, TypeError) as exc:
         # 2xx with a body we cannot read: the keys are almost certainly
         # gone, but report it rather than claim a count we do not have.
         logger.warning("Gateway feed invalidation returned junk: %s", exc)
-        return GatewayPurgeResult(removed=0, error=str(exc))
+        return GatewayPurgeResult(0, str(exc), PurgeFailure.REFUSED)

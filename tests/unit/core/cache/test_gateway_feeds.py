@@ -167,7 +167,7 @@ class TestSurfaceWiring:
 
 def _purge(surface: CacheSurface, *, dry_run: bool) -> SurfaceResult:
     return CacheService._purge_surface(
-        surface, dry_run=dry_run, backends=set(Backend), silent=set()
+        surface, dry_run=dry_run, backends=set(Backend), unreachable={}
     )
 
 

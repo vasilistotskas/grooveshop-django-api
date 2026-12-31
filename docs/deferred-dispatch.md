@@ -152,17 +152,18 @@ next claim (the redelivery, or the next run) takes over what an earlier one
 left. An edit arriving during the work lands in the pending set and is claimed
 by the next run.
 
-What a batched cache purge could not do goes back into its set. A backend that
-gave no answer, or a 408, 429 or 5xx, may do it later: the surface waits for
-that backend alone (`products:gateway`), with whatever is edited meanwhile, and
-the run queues the store's next task, 10 s later, then 20, 40 and every 60 s.
-The scheduled flag holds the id of the one task that waits, and only that task
-gives it back, so a store never has two chains. A run leaves nothing behind once
-every backend answered, and that ends the chain; otherwise the set's own
-lifetime does. An outage is one `ERROR`, at the fifth failed run in a row (a
-little over two minutes), and a `WARNING` before that. What no later purge can
-do (another 4xx, a store with no primary domain) is an `ERROR` at once and is
-dropped. A backend that is not configured owes nothing.
+What a batched cache purge could not do goes back into its set, for the backend
+that failed alone (`products:gateway`), if a later purge can do it: the backend
+could not be reached, gave no answer in time, or answered 408, 429 or 5xx. No
+task repeats itself. `core.tasks.queue_owed_purges_task` (beat, every minute)
+asks Redis whether each store's set holds anything, pending or in flight, and
+queues the purge of a store that has no task waiting; the same sweep picks up
+what a dead worker, a lost message or a Redis that was away left. A store runs
+one purge at a time (`core.db.locks.held_if_free`), and a task that finds
+another at work leaves the set to the sweep. A backend that has failed a store
+for over two minutes is one `ERROR`, until a run leaves nothing for it. What no
+later purge can do (another 4xx, a store with no primary domain) is an `ERROR`
+at once and is dropped. A backend that is not configured owes nothing.
 
 The set is also what carries the work through a broker outage: the messages
 name none, and one task serves every write made while it is queued. So the sets
@@ -394,6 +395,7 @@ state, which is the guarantee for it:
 |---|---|
 | `contact.tasks.scan_contact_attachment` | `rescan_pending_attachments` queues every attachment still `PENDING` after `CONTACT_SCAN_PENDING_AFTER_MINUTES` (a fan-out beat entry every 30 minutes) |
 | `agent.tasks.deliver_agent_order_event` | `deliver_due_agent_order_events` attempts every `AgentOrderEvent` still `pending` whose next attempt is due (a fan-out beat entry every minute, `docs/agent-order-events.md`) |
+| `core.tasks.invalidate_cache_surfaces_task` | `queue_owed_purges_task` queues the purge of every store whose set still holds something (every minute, "Work a task takes from Redis" above) |
 
 A task that has no such state (a transactional e-mail, a live notification) is
 covered by the table for a publish that fails; a process killed in that

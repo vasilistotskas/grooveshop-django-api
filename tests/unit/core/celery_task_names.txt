@@ -40,6 +40,7 @@ core.tasks.purge_expired_cache_purge_logs
 core.tasks.purge_store_locales_task
 core.tasks.purge_store_pages_task
 core.tasks.purge_unreferenced_files
+core.tasks.queue_owed_purges_task
 core.tasks.release_due_publications_task
 core.tasks.scheduled_database_backup
 core.tasks.send_inactive_user_notifications

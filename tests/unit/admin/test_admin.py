@@ -5,6 +5,7 @@ from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.contrib.messages.storage.fallback import FallbackStorage
 from django.test import RequestFactory, TestCase
+from django.utils import translation
 from unfold.sites import UnfoldAdminSite
 
 from admin.admin import MyAdminSite
@@ -114,6 +115,28 @@ class ClearCacheViewPostTests(TestCase):
 
         cache_service.purge_all.assert_called_once()
         cache_service.purge.assert_not_called()
+
+    @patch("admin.admin.CacheService")
+    def test_a_storefront_that_did_not_purge_is_a_warning(self, cache_service):
+        cache_service.purge_all.return_value = PurgeReport(
+            surfaces=[
+                SurfaceResult(code="pay_way"),
+                SurfaceResult(code="products", nuxt_error="read timed out"),
+                SurfaceResult(code="tags", nuxt_error="not asked"),
+            ]
+        )
+        request = self._post({"action": "purge_all"})
+
+        with translation.override("en"):
+            self.admin_site.clear_cache_view(request)
+            _purged, warning = map(str, request._messages)
+
+        self.assertEqual(
+            warning,
+            "The storefront did not confirm the purge of 2 surface(s): "
+            "products, tags. Its pages may stay old until they expire, so "
+            "purge them again. The application log says why.",
+        )
 
     def test_purge_with_no_surfaces_returns_warning(self):
         request = self._post({"action": "purge"})

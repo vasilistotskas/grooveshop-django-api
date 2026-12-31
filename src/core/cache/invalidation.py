@@ -56,26 +56,19 @@ Design notes
   that escapes, because it runs in an ``on_commit`` callback where an
   exception has no caller to handle it.
 
-* **What failed goes back into the set.** A purge may be repeated without
-  harm, so what a backend could not do and may do later waits with the next
-  edits, for the next task (``run_queued_purge``).
-
-* **One task waits for each store.** The scheduled flag is a lease that
-  holds the id of the task it was taken for. Work goes into the set first,
-  then the flag is taken: whoever takes it queues the task, whoever finds it
-  taken leaves the work to that task, which gives the flag back before it
-  claims the set. No other task can: one delivered twice, or one that starts
-  after its flag expired, would otherwise give back the flag of the task
-  that waits, and the next edit would queue one more beside it, for good.
+* **The set is the state.** A purge may be repeated without harm, so what a
+  backend could not do and may do later goes back into the set, for that
+  backend alone (``products:gateway``). No task repeats itself: a sweep
+  looks at every store's set each minute (``queue_owed_purges``), so a task
+  that dies costs a minute and never the work.
 """
 
 from __future__ import annotations
 
 import logging
 import threading
-import uuid
+import time
 from collections.abc import Callable, Iterable
-from contextlib import suppress
 from typing import Any
 
 from django.apps import apps
@@ -84,9 +77,10 @@ from django.core.cache import cache
 from django.db import connection, transaction
 from django.db.models.signals import post_delete, post_save
 from django_tenants.utils import get_public_schema_name, schema_context
-from redis.exceptions import LockError
 
+from core.cache.backends import Backend
 from core.cache.registry import iter_surfaces
+from core.db.locks import LockTaken, held_if_free
 from tenant.celery import dispatch_on_commit
 
 # Lazy: ``CacheService`` reaches the cache backend and the Nuxt client at
@@ -127,18 +121,16 @@ def _pending_everywhere() -> set[str]:
 #: How long commits are gathered before one purge runs.
 PURGE_DELAY_SECONDS = 10
 
-#: The longest wait between two purges while they fail: the first is
-#: ``PURGE_DELAY_SECONDS``, each later one twice the last.
-PURGE_MAX_DELAY_SECONDS = 60
-
-#: The failed run in a row that is an ERROR. It comes a little over two
-#: minutes after the first, so a rollout's 503 stays a WARNING.
-FAILED_RUNS_TO_ERROR = 5
+#: How long a backend may fail before it is an ERROR. A rollout's 503 is over
+#: sooner.
+OUTAGE_ERROR_AFTER_SECONDS = 120
 
 # Both keys go through the cache's ``make_key``, so they are per schema.
 _PENDING_KEY = "cache-invalidate:pending"
-_SCHEDULED_KEY = "cache-invalidate:next-task"
-_FAILED_RUNS_KEY = "cache-invalidate:failed-runs"
+_SCHEDULED_KEY = "cache-invalidate:scheduled"
+#: For each backend, since when what it did not purge waits
+#: (``_report_outages``).
+_WAITING_KEY = "cache-invalidate:waiting"
 
 
 def _flush(schema_name: str) -> None:
@@ -172,12 +164,16 @@ def _flush_everywhere() -> None:
         return
     ordered = sorted(codes)
     codes.clear()
-    for schema_name in (
-        get_public_schema_name(),
-        *Tenant.objects.stores().values_list("schema_name", flat=True),
-    ):
+    for schema_name in _every_schema():
         with schema_context(schema_name):
             _queue(ordered, schema_name)
+
+
+def _every_schema() -> list[str]:
+    return [
+        get_public_schema_name(),
+        *Tenant.objects.stores().values_list("schema_name", flat=True),
+    ]
 
 
 def _queue(ordered: list[str], schema_name: str) -> None:
@@ -198,52 +194,61 @@ def _queue(ordered: list[str], schema_name: str) -> None:
         )
 
 
-def _schedule(schema_name: str) -> None:
-    """Queue the store's next purge, unless a task already waits for it."""
-    failed_runs = cache.get(_FAILED_RUNS_KEY, 0)
-    delay = min(
-        PURGE_DELAY_SECONDS * 2 ** max(failed_runs - 1, 0),
-        PURGE_MAX_DELAY_SECONDS,
+def _schedule(schema_name: str) -> bool:
+    """Queue the store's purge, unless a task already waits for it."""
+    # The flag outlives the delay so a slow worker is not raced by a
+    # second task; it is cleared the moment the task starts.
+    if not cache.add(_SCHEDULED_KEY, True, timeout=PURGE_DELAY_SECONDS * 6):
+        return False
+    # The schema is the one registered with the write, not whatever this
+    # hook finds on the connection when it fires.
+    dispatch_on_commit(
+        core_tasks.invalidate_cache_surfaces_task,
+        countdown=PURGE_DELAY_SECONDS,
+        schema_name=schema_name,
     )
-    task_id = str(uuid.uuid4())
-    # The flag outlives the delay so a slow worker is not raced by a second
-    # task; it is given back the moment the task starts.
-    if cache.lock(_SCHEDULED_KEY, timeout=delay * 6).acquire(token=task_id):
-        # The schema is the one registered with the write, not whatever
-        # this hook finds on the connection when it fires.
-        dispatch_on_commit(
-            core_tasks.invalidate_cache_surfaces_task,
-            countdown=delay,
-            schema_name=schema_name,
-            task_id=task_id,
-        )
+    return True
 
 
-def release_schedule(task_id: str) -> None:
-    """Give the flag back if it is held for ``task_id``, which starts now."""
-    with suppress(LockError):
-        cache.lock(
-            _SCHEDULED_KEY, timeout=PURGE_MAX_DELAY_SECONDS, token=task_id
-        ).release()
+def queue_owed_purges() -> int:
+    """Queue the purge of each schema whose set holds something and has no
+    task waiting: what a purge could not do, and what a dead worker, a lost
+    message or a Redis that was away left behind. Returns how many."""
+    queued = 0
+    for schema_name in _every_schema():
+        with schema_context(schema_name):
+            if cache.has_claimable(_PENDING_KEY):
+                queued += _schedule(schema_name)
+    return queued
 
 
 def run_queued_purge() -> list[str]:
-    """Purge everything queued for the current schema; the task body, after
-    :func:`release_schedule`. Returns what it handed to the purge.
+    """Purge every surface queued for the current schema; the task body.
 
-    The flag is given back BEFORE the set is claimed, so a commit landing in
+    The flag is cleared BEFORE the set is claimed, so a commit landing in
     between queues another task rather than being missed — at worst that
     task finds an empty set. The claimed surfaces stay in an in-flight set
     until the purge returns: a task cancelled or killed in between (a lost
-    broker connection, the pod's grace period ending, Redis away) leaves
-    them for its redelivery, or the next run, to purge.
+    broker connection, the pod's grace period ending) leaves them for its
+    redelivery, or the next run, to purge. Returns what it handed to the
+    purge.
 
-    What a later purge can still do goes back into the set
-    (``SurfaceResult.owed``), and the next task is queued for it: after 10
-    seconds, 20, 40 and then every minute. It goes on until a run leaves
-    nothing, or until the set's lifetime, counted from the first failure, is
-    over. An outage is one ERROR, at the fifth failed run in a row. What no
-    later purge can do is an ERROR at once, and dropped.
+    One run at a time in a store: one that finds another at work leaves the
+    set to the sweep.
+    """
+    cache.delete(_SCHEDULED_KEY)
+    schema_name = connection.schema_name
+    try:
+        with held_if_free(f"cache-invalidate:{schema_name}"):
+            return _purge_claimed(schema_name)
+    except LockTaken:
+        logger.info("A cache purge of schema=%s already runs", schema_name)
+        return []
+
+
+def _purge_claimed(schema_name: str) -> list[str]:
+    """Purge what the set holds. What a later purge can still do goes back
+    into it (``SurfaceResult.owed``); what none can is an ERROR, and dropped.
     """
     ordered = sorted(
         cache.claim_set(
@@ -252,17 +257,19 @@ def run_queued_purge() -> list[str]:
     )
     if not ordered:
         return []
-    schema_name = connection.schema_name
     report = CacheService.purge(ordered)
 
     failed = report.failed_surfaces
-    failed_runs = 0
-    if owed := [name for surface in failed for name in surface.owed]:
-        failed_runs = _return_owed(ordered, owed)
-        _schedule(schema_name)
+    owed = sorted(name for surface in failed for name in surface.owed)
+    if owed:
+        cache.return_claim(
+            _PENDING_KEY,
+            ordered,
+            owed,
+            timeout=settings.DEFERRED_WORK_SET_TTL_SECONDS,
+        )
     else:
         cache.settle_claim(_PENDING_KEY, ordered)
-        cache.delete(_FAILED_RUNS_KEY)
 
     log = logger.warning if failed else logger.info
     log(
@@ -274,37 +281,53 @@ def run_queued_purge() -> list[str]:
         report.nuxt_headline,
         [s.code for s in failed],
     )
-    if failed_runs == FAILED_RUNS_TO_ERROR:
+    refused = sorted(name for s in failed for name in s.refused)
+    if refused:
         logger.error(
-            "Cache surfaces=%s schema=%s are still stale after %s purges; "
-            "they are purged again every %s seconds until it succeeds",
-            owed,
-            schema_name,
-            failed_runs,
-            PURGE_MAX_DELAY_SECONDS,
-        )
-    if refused := [name for surface in failed for name in surface.refused]:
-        logger.error(
-            "Cache surfaces=%s schema=%s could not be purged and a retry "
-            "cannot fix it; they stay stale until their TTL expires",
+            "Cache surfaces=%s schema=%s could not be purged and will not be "
+            "tried again: another try gets the same answer. They stay stale "
+            "until their TTL expires",
             refused,
             schema_name,
         )
+    _report_outages(owed, schema_name)
     return ordered
 
 
-def _return_owed(claimed: list[str], owed: list[str]) -> int:
-    """Settle the claim but for ``owed``; how many runs in a row failed.
-
-    The count begins with the first failure and lives as long as the set, so
-    what goes back is given what is left of it.
-    """
-    lifetime = settings.DEFERRED_WORK_SET_TTL_SECONDS
-    left = cache.seconds_left(_FAILED_RUNS_KEY)
-    cache.return_claim(
-        _PENDING_KEY, claimed, owed, timeout=left if left > 0 else lifetime
-    )
-    return cache.count_in_window(_FAILED_RUNS_KEY, lifetime)
+def _report_outages(owed: list[str], schema_name: str) -> None:
+    """One ERROR for each backend whose oldest work in ``owed`` has waited
+    longer than ``OUTAGE_ERROR_AFTER_SECONDS``, until a run leaves nothing
+    for it. The caller holds the store's lock, so the note has one writer."""
+    now = time.time()
+    for backend in Backend:
+        key = f"{_WAITING_KEY}:{backend}"
+        names = [
+            name
+            for name in owed
+            if (name.partition(":")[2] or Backend.DJANGO) == backend
+        ]
+        if not names:
+            cache.delete(key)
+            continue
+        since, reported = cache.get(key, ({}, False))
+        since = {name: since.get(name, now) for name in names}
+        waited = now - min(since.values())
+        if waited > OUTAGE_ERROR_AFTER_SECONDS and not reported:
+            reported = True
+            logger.error(
+                "Cache surfaces=%s schema=%s are stale in the %s cache, which "
+                "could not be purged for %d seconds; it is tried again every "
+                "minute until it succeeds",
+                names,
+                schema_name,
+                backend,
+                waited,
+            )
+        cache.set(
+            key,
+            (since, reported),
+            timeout=settings.DEFERRED_WORK_SET_TTL_SECONDS,
+        )
 
 
 def _mark_stale(code: str) -> None:

@@ -1,11 +1,11 @@
-"""The caches a surface's purge reaches, and what a failure there means for
-the next purge."""
+"""The caches a surface's purge reaches, and what a failure there means."""
 
 from __future__ import annotations
 
 from enum import Enum, StrEnum, auto
 
 import requests
+from urllib3.exceptions import NewConnectionError
 
 from core.retry import is_permanent_http_failure
 
@@ -22,23 +22,22 @@ class PurgeFailure(Enum):
     #: Asking again gets the same answer (a wrong token, a store with no
     #: primary domain, a bug).
     REFUSED = auto()
-    #: It answered, and a later purge can succeed.
-    UNAVAILABLE = auto()
-    #: Nothing answered. A later purge can succeed, and asking again now
-    #: waits out the same time-out.
-    NO_ANSWER = auto()
-
-
-#: The failures a later purge can make up for.
-MAY_PASS = frozenset({PurgeFailure.UNAVAILABLE, PurgeFailure.NO_ANSWER})
-
-#: The error of a request not made, the backend having given no answer.
-NOT_ASKED = "not asked: an earlier request of this purge got no answer"
+    #: A later purge can succeed.
+    MAY_PASS = auto()
+    #: As ``MAY_PASS``, and nothing listens there now: no request of the
+    #: same purge would get through.
+    NO_CONNECTION = auto()
 
 
 def request_failure(exc: requests.RequestException) -> PurgeFailure:
-    if isinstance(exc, requests.ConnectionError | requests.Timeout):
-        return PurgeFailure.NO_ANSWER
+    # ``requests`` raises one ``ConnectionError`` for a connection refused and
+    # for one that broke later; urllib3's reason tells them apart. A read
+    # time-out is neither: the backend is there, and may still finish.
+    reason = getattr(exc.args[0], "reason", None) if exc.args else None
+    if isinstance(exc, requests.ConnectTimeout) or isinstance(
+        reason, NewConnectionError
+    ):
+        return PurgeFailure.NO_CONNECTION
     if is_permanent_http_failure(exc):
         return PurgeFailure.REFUSED
-    return PurgeFailure.UNAVAILABLE
+    return PurgeFailure.MAY_PASS

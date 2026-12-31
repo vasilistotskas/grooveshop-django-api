@@ -321,14 +321,13 @@ class TestBatching:
         assert purge.call_count == 1
 
     def test_a_commit_while_the_task_runs_queues_the_next_one(self, purge):
-        """The task gives the flag back before the set is taken, so an edit
-        landing during a purge schedules another instead of being dropped."""
+        """The flag is cleared before the set is taken, so an edit landing
+        during a purge schedules another instead of being dropped."""
         with mock.patch(
             "core.tasks.invalidate_cache_surfaces_task.apply_async"
         ) as queue:
             with transaction.atomic():
                 PayWay.objects.create(provider_code="before")
-            invalidation.release_schedule(queue.call_args.kwargs["task_id"])
             invalidation.run_queued_purge()
             with transaction.atomic():
                 PayWay.objects.create(provider_code="during")

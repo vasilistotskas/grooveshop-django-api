@@ -171,3 +171,6 @@ def request_purge(
     except requests.RequestException as exc:
         logger.warning("Nuxt cache purge failed: %s", exc)
         return NuxtPurgeResult(0, 0, 0, str(exc), request_failure(exc))
+    except (AttributeError, ValueError, TypeError) as exc:
+        logger.warning("Nuxt cache purge returned junk: %s", exc)
+        return NuxtPurgeResult(0, 0, 0, str(exc), PurgeFailure.REFUSED)

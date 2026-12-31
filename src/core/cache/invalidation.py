@@ -60,7 +60,8 @@ Design notes
   backend could not do and may do later goes back into the set, for that
   backend alone (``products:gateway``). No task repeats itself: a sweep
   looks at every store's set each minute (``queue_owed_purges``), so a task
-  that dies costs a minute and never the work.
+  that dies costs a minute and never the work. An edit made while Redis is
+  away has no set to go into: a message carries it (``add_names_later``).
 """
 
 from __future__ import annotations
@@ -80,6 +81,7 @@ from django_tenants.utils import get_public_schema_name, schema_context
 
 from core.cache.backends import Backend
 from core.cache.registry import iter_surfaces
+from core.cache_backend import REDIS_UNAVAILABLE
 from core.db.locks import LockTaken, held_if_free
 from tenant.celery import dispatch_on_commit
 
@@ -177,13 +179,12 @@ def _every_schema() -> list[str]:
 
 
 def _queue(ordered: list[str], schema_name: str) -> None:
+    names = {_PENDING_KEY: ordered}
     try:
-        cache.add_to_set(
-            _PENDING_KEY,
-            ordered,
-            timeout=settings.DEFERRED_WORK_SET_TTL_SECONDS,
-        )
-        _schedule(schema_name)
+        try:
+            add_names(names)
+        except REDIS_UNAVAILABLE as exc:
+            add_names_later(names, exc)
     except Exception:
         logger.exception(
             "Cache auto-invalidation could not be queued for surfaces=%s "
@@ -192,6 +193,27 @@ def _queue(ordered: list[str], schema_name: str) -> None:
             ordered,
             schema_name,
         )
+
+
+def add_names(names: dict[str, list[str]]) -> None:
+    """Add ``names``, each set's by its key, and queue the store's purge."""
+    for key, members in names.items():
+        cache.add_to_set(
+            key, members, timeout=settings.DEFERRED_WORK_SET_TTL_SECONDS
+        )
+    _schedule(connection.schema_name)
+
+
+def add_names_later(names: dict[str, list[str]], error: Exception) -> None:
+    """Have a task do :func:`add_names` in this schema once Redis is back:
+    until then nothing but its message holds the names."""
+    logger.warning(
+        "Redis is away (%s); a task adds the purge of %s in schema=%s",
+        error,
+        names,
+        connection.schema_name,
+    )
+    dispatch_on_commit(core_tasks.add_purge_names_task, args=[names])
 
 
 def _schedule(schema_name: str) -> bool:

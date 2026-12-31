@@ -10,6 +10,7 @@ from django.conf import settings
 from django.core import cache as django_cache
 
 from core.cache import invalidation
+from core.cache_backend import REDIS_UNAVAILABLE
 
 logger = logging.getLogger(__name__)
 
@@ -33,12 +34,24 @@ class PurgeQueue:
         if not ordered:
             return
         try:
-            django_cache.cache.add_to_set(
-                self.key,
-                ordered,
-                timeout=settings.DEFERRED_WORK_SET_TTL_SECONDS,
-            )
-            invalidation.mark_surface_stale(self.surface)
+            try:
+                django_cache.cache.add_to_set(
+                    self.key,
+                    ordered,
+                    timeout=settings.DEFERRED_WORK_SET_TTL_SECONDS,
+                )
+            except REDIS_UNAVAILABLE as exc:
+                # The surface goes with them and after them: its purge is
+                # what claims the names.
+                invalidation.add_names_later(
+                    {
+                        self.key: ordered,
+                        invalidation._PENDING_KEY: [self.surface],
+                    },
+                    exc,
+                )
+            else:
+                invalidation.mark_surface_stale(self.surface)
         except Exception:
             logger.exception(
                 "%s could not be queued for a purge of %s; their cached "

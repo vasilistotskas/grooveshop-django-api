@@ -93,7 +93,7 @@ def invalidate_feeds(
     except requests.RequestException as exc:
         logger.warning("Gateway feed invalidation failed: %s", exc)
         return GatewayPurgeResult(0, str(exc), request_failure(exc))
-    except (ValueError, TypeError) as exc:
+    except (AttributeError, ValueError, TypeError) as exc:
         # 2xx with a body we cannot read: the keys are almost certainly
         # gone, but report it rather than claim a count we do not have.
         logger.warning("Gateway feed invalidation returned junk: %s", exc)

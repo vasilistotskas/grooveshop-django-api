@@ -11,7 +11,7 @@ from django.contrib.admin.models import LogEntry
 from django.core import management
 from django.core.cache import cache
 from django.core.exceptions import ImproperlyConfigured
-from django.db import transaction
+from django.db import connection, transaction
 from django.utils import timezone
 
 from core import celery_app
@@ -23,6 +23,7 @@ from core.cache.service import CacheService
 from core.cache.surfaces import SITEMAP_SEO_SURFACE, STORE_PAGES_SURFACE
 from core.cache_backend import REDIS_UNAVAILABLE
 from core.exceptions import (
+    PurgeNotQueued,
     StorePagesPurgeFailed,
     StorePagesPurgeRefused,
 )
@@ -98,6 +99,32 @@ def invalidate_cache_surfaces_task():
     """
     surfaces = cache_invalidation.run_queued_purge()
     return {"status": "success", "surfaces": surfaces}
+
+
+@celery_app.task(
+    base=MonitoredTask,
+    autoretry_for=(PurgeNotQueued,),
+    # 5, 10, 20 and 40 s, then a minute apart: a little over ten minutes.
+    max_retries=13,
+    retry_backoff=5,
+    retry_backoff_max=60,
+    retry_jitter=False,
+    # ``MonitoredTask.on_failure`` logs the ERROR.
+    throws=(PurgeNotQueued,),
+)
+def add_purge_names_task(names: dict[str, list[str]]):
+    """Queue the purge of an edit made while Redis was away: ``names`` holds
+    what goes into each set (``core.cache.invalidation.add_names_later``)."""
+    try:
+        cache_invalidation.add_names(names)
+    except REDIS_UNAVAILABLE as exc:
+        surfaces = [name for members in names.values() for name in members]
+        raise PurgeNotQueued(
+            f"Cache auto-invalidation could not be queued for "
+            f"surfaces={surfaces} schema={connection.schema_name}; the write "
+            "succeeded and these surfaces stay stale until their TTL expires "
+            "or an operator purges them"
+        ) from exc
 
 
 @celery_app.task(

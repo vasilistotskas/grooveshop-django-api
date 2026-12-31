@@ -7,8 +7,8 @@ These replace bare ``raise Exception(...)`` in the health-check and
 maintenance tasks. The distinction matters because a bare Exception cannot
 tell "the thing I am monitoring is unhealthy" — a real signal worth
 retrying — from "this task has a bug", which retrying only repeats.
-``StorePagesPurgeFailed`` is the one a task retries (``autoretry_for``)
-and ``StorePagesPurgeRefused`` its twin that no retry can fix;
+``StorePagesPurgeFailed`` and ``PurgeNotQueued`` are the ones a task
+retries (``autoretry_for``) and ``StorePagesPurgeRefused`` its twin that no retry can fix;
 ``HealthCheckFailed`` belongs to ``monitor_system_health``, which
 deliberately never retries, and ``ManagementCommandFailed`` is
 deterministic, so neither is in a retry set.
@@ -18,7 +18,8 @@ Exception Hierarchy:
     ├── HealthCheckFailed    — a monitored dependency reported unhealthy
     ├── ManagementCommandFailed — a wrapped `call_command` did not succeed
     ├── StorePagesPurgeFailed — a store's pages were not purged, yet
-    └── StorePagesPurgeRefused — a store's pages cannot be purged by a retry
+    ├── StorePagesPurgeRefused — a store's pages cannot be purged by a retry
+    └── PurgeNotQueued — Redis was away when an edit's purge was queued
 """
 
 from __future__ import annotations
@@ -65,6 +66,15 @@ class StorePagesPurgeRefused(CoreTaskError):
         super().__init__(
             f"Store page purge failed for {surfaces}; a retry cannot fix it"
         )
+
+
+class PurgeNotQueued(CoreTaskError):
+    """Redis was away, so what an edit made stale is in no set yet.
+
+    Takes its message alone: Celery replaces an exception that it cannot
+    pickle, which two arguments make this, with its base class, and
+    ``throws`` then no longer matches.
+    """
 
 
 class ManagementCommandFailed(CoreTaskError):

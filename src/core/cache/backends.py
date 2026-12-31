@@ -19,8 +19,8 @@ class Backend(StrEnum):
 class PurgeFailure(Enum):
     #: This deployment has no such backend, so nothing there is stale.
     UNCONFIGURED = auto()
-    #: Asking again gets the same answer (a wrong token, a store with no
-    #: primary domain, a bug).
+    #: Asking again gets the same answer (a wrong token, an answer that
+    #: cannot be read, a store with no primary domain, a bug).
     REFUSED = auto()
     #: A later purge can succeed.
     MAY_PASS = auto()
@@ -38,6 +38,7 @@ def request_failure(exc: requests.RequestException) -> PurgeFailure:
         reason, NewConnectionError
     ):
         return PurgeFailure.NO_CONNECTION
-    if is_permanent_http_failure(exc):
+    # A ``ValueError`` as well: a body that cannot be read, an invalid URL.
+    if isinstance(exc, ValueError) or is_permanent_http_failure(exc):
         return PurgeFailure.REFUSED
     return PurgeFailure.MAY_PASS

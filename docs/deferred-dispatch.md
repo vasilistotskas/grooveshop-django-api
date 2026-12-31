@@ -158,7 +158,11 @@ could not be reached, gave no answer in time, or answered 408, 429 or 5xx. No
 task repeats itself. `tenant.tasks.fanout_queue_owed_cache_purges` (beat, every minute)
 asks Redis whether each store's set holds anything, pending or in flight, and
 queues the purge of a store that has no task waiting; the same sweep picks up
-what a dead worker, a lost message or a Redis that was away left. A store runs
+what a dead worker, a lost message or a Redis lost in the middle of a purge
+left. An edit committed while Redis is away has no set to go into:
+`core.tasks.add_purge_names_task` carries its names in the message and adds them
+once Redis answers, for a little over ten minutes, and its failure is the one
+`ERROR`. A store runs
 one purge at a time (`core.db.locks.held_if_free`), and a task that finds
 another at work leaves the set to the sweep. A backend that has failed a store
 for over two minutes is one `ERROR`, until a run leaves nothing for it. What no

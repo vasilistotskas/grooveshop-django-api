@@ -27,6 +27,7 @@ from urllib3.exceptions import MaxRetryError, NewConnectionError
 from blog import page_purge
 from core import tasks as core_tasks
 from core.cache import edge, invalidation
+from core.cache import gateway as gateway_client
 from core.cache import nuxt as nuxt_client
 from core.cache import service as cache_service
 from core.cache.backends import PurgeFailure, request_failure
@@ -66,6 +67,7 @@ class Backends:
     def __init__(self) -> None:
         self.calls: list[str] = []
         self.answers = {}
+        self.body = b'{"matched": 1, "deleted": 1, "removed": 1}'
 
     def post(self, url, *, json, headers, timeout):
         name = "gateway"
@@ -85,7 +87,7 @@ class Backends:
         response = requests.Response()
         response.status_code = answer
         response.url = url
-        response._content = b'{"matched": 1, "deleted": 1, "removed": 1}'
+        response._content = self.body
         return response
 
     def storefront_answers(self, answer: int | Exception) -> None:
@@ -107,6 +109,7 @@ class Worker:
         self.waiting += 1
 
     def run(self) -> None:
+        assert self.waiting, "no task was queued"
         self.waiting -= 1
         result = TASK.apply()
         assert result.successful(), result.traceback
@@ -328,6 +331,82 @@ def test_a_task_that_met_no_redis_leaves_its_work_to_the_sweep(
     assert worker.sweep() == 0
 
 
+@contextmanager
+def _redis_away() -> Generator[None]:
+    with mock.patch.object(
+        cache, "add_to_set", side_effect=RedisConnectionError("away")
+    ):
+        yield
+
+
+@pytest.fixture
+def carried():
+    """The messages of edits made while Redis was away."""
+    with mock.patch.object(
+        core_tasks.add_purge_names_task, "apply_async"
+    ) as publish:
+        yield publish
+
+
+def test_an_edit_made_while_redis_is_away_is_purged_when_it_is_back(
+    backends, worker, carried, caplog
+):
+    with _redis_away():
+        _edit("loyalty")
+    assert (worker.waiting, worker.sweep()) == (0, 0)
+    assert _errors(caplog) == []
+
+    carried.assert_called_once()
+    task = core_tasks.add_purge_names_task
+    assert task.apply(carried.call_args.kwargs["args"]).successful()
+    worker.run()
+
+    assert backends.take() == ["loyalty"]
+    assert _pending() == set()
+
+
+def test_pages_queued_while_redis_is_away_are_purged_when_it_is_back(
+    backends, worker, carried, caplog
+):
+    with _redis_away():
+        page_purge.QUEUE.add(["/blog/post/1/x"])
+    assert worker.waiting == 0
+    carried.assert_called_once()
+
+    task = core_tasks.add_purge_names_task
+    assert task.apply(carried.call_args.kwargs["args"]).successful()
+    assert cache.set_members(page_purge.QUEUE.key) == {"/blog/post/1/x"}
+    worker.run()
+
+    # The surface's patterns, then its pages.
+    assert backends.take() == ["other", "other"]
+    assert page_purge.QUEUE.claim() == []
+    assert _errors(caplog) == []
+
+
+def test_redis_away_for_over_ten_minutes_is_one_error(
+    backends, worker, carried, caplog
+):
+    task = core_tasks.add_purge_names_task
+    with _redis_away():
+        page_purge.QUEUE.add(["/blog/post/1/x"])
+        with mock.patch.object(task, "retry", wraps=task.retry) as retry:
+            result = task.apply(carried.call_args.kwargs["args"])
+
+    waits = [call.kwargs["countdown"] for call in retry.call_args_list]
+    # The last call finds no retry left.
+    assert waits[:-1] == [5, 10, 20, 40, *repeat(60, 9)]
+    assert sum(waits[:-1]) == 615
+    assert result.state == "FAILURE"
+    (error,) = _errors(caplog)
+    assert (
+        "Cache auto-invalidation could not be queued for "
+        "surfaces=['/blog/post/1/x', 'blog_posts'] schema=public; the write "
+        "succeeded and these surfaces stay stale until their TTL expires or "
+        "an operator purges them"
+    ) in error
+
+
 def test_a_worker_killed_in_a_purge_leaves_its_work_to_the_sweep(
     backends, worker
 ):
@@ -455,6 +534,10 @@ def test_only_a_connection_that_was_not_made_is_no_connection():
     with pytest.raises(requests.ConnectionError) as refused:
         requests.post(url, timeout=0.1)
 
+    with pytest.raises(requests.exceptions.InvalidURL) as invalid:
+        requests.post("http://", timeout=0.1)
+
+    assert request_failure(invalid.value) is PurgeFailure.REFUSED
     assert request_failure(slow.value) is PurgeFailure.MAY_PASS
     assert request_failure(refused.value) is PurgeFailure.NO_CONNECTION
     assert (
@@ -580,6 +663,25 @@ def test_an_answer_no_later_purge_can_change_is_one_error_and_dropped(
     _edit("redirects")
     worker.run()
     assert backends.take() == ["redirects"]
+
+
+@pytest.mark.parametrize("body", [b"<html>", b"[]", b'{"matched": null}'])
+def test_an_answer_that_cannot_be_read_is_one_error_and_dropped(
+    backends, worker, caplog, body
+):
+    backends.body = body
+    _edit("loyalty")
+    worker.run()
+
+    assert backends.take() == ["loyalty"]
+    assert _errors(caplog) == [_refused("loyalty:nuxt")]
+    assert worker.sweep() == 0
+
+
+@pytest.mark.parametrize("body", [b"<html>", b"[]", b'{"removed": null}'])
+def test_a_gateway_answer_that_cannot_be_read_is_refused(backends, body):
+    backends.body = body
+    assert gateway_client.invalidate_feeds().failure is PurgeFailure.REFUSED
 
 
 def test_a_store_without_a_domain_is_one_error_and_dropped(

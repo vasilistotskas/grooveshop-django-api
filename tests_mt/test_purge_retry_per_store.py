@@ -9,6 +9,7 @@ import pytest
 import requests
 from django.utils import timezone
 from django_tenants.utils import schema_context
+from redis.exceptions import ConnectionError as RedisConnectionError
 
 from core import tasks as core_tasks
 from core.cache import invalidation
@@ -114,3 +115,47 @@ def test_the_sweep_repeats_each_stores_own_failure(
             )
         assert sweep() == 2
         assert waiting == ["public", down]
+
+
+def test_edits_made_while_redis_is_away_come_back_to_their_own_store(
+    mt_tenant, mt_tenant_b, settings, django_capture_on_commit_callbacks
+):
+    settings.DISABLE_CACHE = False
+    edits = {
+        mt_tenant.schema_name: "loyalty",
+        mt_tenant_b.schema_name: "redirects",
+    }
+    carry = core_tasks.add_purge_names_task
+
+    with (
+        mock.patch.object(
+            invalidation.cache,
+            "add_to_set",
+            side_effect=RedisConnectionError("away"),
+        ),
+        mock.patch.object(carry, "apply_async") as publish,
+    ):
+        for schema_name, code in edits.items():
+            with (
+                schema_context(schema_name),
+                django_capture_on_commit_callbacks(execute=True),
+            ):
+                invalidation.mark_surface_stale(code)
+    assert publish.call_count == 2
+
+    with mock.patch.object(TASK, "apply_async") as purge:
+        for message in publish.call_args_list:
+            with django_capture_on_commit_callbacks(execute=True):
+                result = carry.apply(
+                    message.kwargs["args"], headers=message.kwargs["headers"]
+                )
+            assert result.successful(), result.traceback
+
+    for schema_name, code in edits.items():
+        with schema_context(schema_name):
+            assert invalidation.cache.set_members(
+                invalidation._PENDING_KEY
+            ) == {code}
+    assert [c.kwargs["headers"]["_schema_name"] for c in purge.mock_calls] == [
+        *edits
+    ]

@@ -174,10 +174,12 @@ def deliver(
     """Send it. A service that could not take it now answers with its status
     and the seconds to wait before try ``attempt + 1``; else ``None``."""
     store = membership.bound_tenant()
-    # A staging refresh blanks the key pair with the other credentials.
+    # A staging refresh blanks the key pair with the other credentials, under
+    # notices already queued; a later one is not queued
+    # (``notification.services``).
     if (
         not store
-        or not store.vapid_private_key
+        or not store.has_vapid_pair
         or store.is_suspended
         or not features.feature_on("web_push")
     ):

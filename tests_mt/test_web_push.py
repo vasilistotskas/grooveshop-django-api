@@ -11,10 +11,12 @@ from py_vapid import Vapid02
 
 from notification import tasks
 from notification.enum import NotificationTypeEnum
+from notification.models import PushSubscription
 from notification.services import create_user_notification
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tenant.lifecycle import export_tenant_data
-from tenant.models import TenantDomain
+from tenant.models import Tenant, TenantDomain
+from tenant.validators import generate_vapid_keys
 from tests.utils.admin_forms import browser_posts
 from tests.utils.push import Browser, push_service
 from tests.utils.store_settings import switch_store_settings
@@ -51,6 +53,26 @@ def test_only_the_subscribing_stores_key_signs_the_request(
         signature = request.headers["Authorization"]
         assert Vapid02.verify(signature)
         assert signature.split(",k=")[1] == store.vapid_public_key
+
+
+@pytest.mark.django_db
+def test_another_key_pair_ends_the_devices_of_its_store_alone(
+    mt_tenant, mt_tenant_b
+):
+    for store in (mt_tenant, mt_tenant_b):
+        with tenant_context(store):
+            Browser().register(UserAccountFactory())
+    replaced = Tenant.objects.get(pk=mt_tenant.pk)
+    replaced.vapid_private_key, replaced.vapid_public_key = (
+        generate_vapid_keys()
+    )
+
+    replaced.save(update_fields=["vapid_private_key", "vapid_public_key"])
+
+    with tenant_context(mt_tenant):
+        assert PushSubscription.objects.count() == 0
+    with tenant_context(mt_tenant_b):
+        assert PushSubscription.objects.count() == 1
 
 
 @pytest.mark.django_db

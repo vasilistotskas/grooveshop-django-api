@@ -18,10 +18,11 @@ from typing import Self
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator, RegexValidator
-from django.db import models
+from django.db import models, transaction
 from django.db.models.expressions import Combinable
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models.manager import RelatedManager
+from django_tenants import utils as tenant_utils
 from django_tenants.models import TenantMixin, _check_schema_name
 from django_tenants.utils import get_public_schema_name
 from simple_history.models import HistoricalRecords
@@ -73,8 +74,12 @@ from tenant.validators import (
     validate_google_ads_customer_id,
     validate_reserved_schema_name,
 )
+lazy from notification.models import PushSubscription
 lazy from tenant.lifecycle import is_protected_tenant
 lazy from tenant.models.domain import TenantDomain
+
+#: The fields of a store's web push key pair.
+VAPID_PAIR = frozenset({"vapid_private_key", "vapid_public_key"})
 
 
 class TenantQuerySet(models.QuerySet):
@@ -1393,7 +1398,60 @@ class Tenant(TenantMixin, TimeStampMixinModel, UUIDModel):
     objects: TenantManager = TenantManager()
     domains: RelatedManager[TenantDomain]
 
+    @property
+    def has_vapid_pair(self) -> bool:
+        return bool(self.vapid_private_key and self.vapid_public_key)
+
     def save(self, *args, **kwargs):
+        """Save the row, and a web push key pair with it: every store has one
+        after any save, and the devices of the store go when the pair is
+        another than the row's, in the same transaction. A browser subscribes
+        for one public key, and its service refuses every other."""
+        update_fields = kwargs.get("update_fields")
+        if self.schema_name == get_public_schema_name() or (
+            update_fields is not None and not update_fields
+        ):
+            return self._save_and_move_the_cache(*args, **kwargs)
+        if self._state.adding:
+            if not self.has_vapid_pair:
+                self._set_vapid_pair(generate_vapid_keys())
+            return self._save_and_move_the_cache(*args, **kwargs)
+        if (
+            update_fields is not None
+            and VAPID_PAIR.isdisjoint(update_fields)
+            and self.has_vapid_pair
+        ):
+            return self._save_and_move_the_cache(*args, **kwargs)
+        with transaction.atomic():
+            replaced = self._settle_vapid_pair()
+            if update_fields is not None:
+                kwargs["update_fields"] = {*update_fields, *VAPID_PAIR}
+            self._save_and_move_the_cache(*args, **kwargs)
+            if replaced:
+                with tenant_utils.schema_context(self.schema_name):
+                    PushSubscription.objects.all().delete()
+
+    def _set_vapid_pair(self, pair: tuple[str, str]) -> None:
+        self.vapid_private_key, self.vapid_public_key = pair
+
+    def _settle_vapid_pair(self) -> bool:
+        """Give the instance a pair if it has none, and say whether its pair
+        is another than the row's. The row stays locked: of two saves at once
+        one makes the pair, and the other finds it."""
+        stored = (
+            type(self)
+            .objects.select_for_update(no_key=True)
+            .filter(pk=self.pk)
+            .values_list("vapid_private_key", "vapid_public_key")
+            .first()
+        )
+        if not self.has_vapid_pair:
+            self._set_vapid_pair(
+                stored if stored and all(stored) else generate_vapid_keys()
+            )
+        return stored != (self.vapid_private_key, self.vapid_public_key)
+
+    def _save_and_move_the_cache(self, *args, **kwargs):
         """Bump ``cache_generation`` in the same UPDATE as the write.
 
         On every update, whatever changed: the cached resolve payload is
@@ -1405,15 +1463,6 @@ class Tenant(TenantMixin, TimeStampMixinModel, UUIDModel):
         stays the no-op Django makes it, and an insert starts at the
         column default.
         """
-        if (
-            self._state.adding
-            and self.schema_name != get_public_schema_name()
-            and not self.vapid_private_key
-            and not self.vapid_public_key
-        ):
-            self.vapid_private_key, self.vapid_public_key = (
-                generate_vapid_keys()
-            )
         update_fields = kwargs.get("update_fields")
         if self._state.adding or (
             update_fields is not None and not update_fields

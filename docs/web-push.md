@@ -5,9 +5,9 @@
 A store needs customer accounts and `WEB_PUSH_ENABLED` (off by default).
 The store configuration from `tenant/resolve` gives the storefront
 `features.webPush` and `vapidPublicKey`. The latter is empty while the
-feature is off, and after a staging refresh, which clears the pair
-([staging refresh](staging-anonymise.md)): an empty key means push is not
-offered. The switch also controls which recipients the generated
+feature is off, and between a staging refresh, which clears the pair
+([staging refresh](staging-anonymise.md)), and the store's next save, which
+makes one: an empty key means push is not offered. The switch also controls which recipients the generated
 privacy policy lists. Switching it off stops delivery, including jobs
 already waiting in the queue.
 
@@ -18,6 +18,12 @@ by the [store encryption keys](secret-encryption.md). Restore the pair
 with the database. A new VAPID pair costs the store every subscription
 because each browser subscribed with the old public key. Rotating field
 encryption preserves the underlying VAPID pair.
+
+`Tenant.save` keeps the pair. A store that lacks one, or half of one, gets it with
+its next save, whichever fields that writes. A save that puts another pair on the row
+(today `devtools.anonymise.credentials.arm_credentials`, on staging) deletes the
+store's devices in the same transaction: a push service refuses each of them from then
+on. A write that goes past `save` (`QuerySet.update`) does neither.
 
 ## Device requests
 
@@ -45,9 +51,13 @@ same account under a new login keeps the row and moves it to that login. An
 advisory lock on the endpoint makes accounts that register it at once take it
 over one at a time.
 
-Registration locks the account, reads it again and checks that the request's
-login still signs it in: a request whose login ended while it ran answers 401.
-The lock also serves `PUSH_DEVICES_PER_ACCOUNT` (10). One more device takes
+Registration locks the account and then the session's row, in the order every
+path that touches a login keeps
+([the order of the locks](allauth-schema.md#a-token-works-only-while-its-login-exists)).
+It reads the session's key once the account is held, so a device never keeps a key that
+its session has just given up. Then it checks that the login still signs the customer
+in: a request whose login ended while it ran answers 401.
+The account's lock also serves `PUSH_DEVICES_PER_ACCOUNT` (10). One more device takes
 the place of the one delivered to longest ago; a device nothing was sent to yet
 counts from when it last subscribed. A device that another transaction holds at
 that moment is left until the next registration, so two accounts that take over
@@ -76,9 +86,9 @@ The rows go at once where an ending is known:
 | The account's deletion | All of them (`end_other_logins`, keeping none) |
 | A deactivation | All of them |
 
-The customer's other devices go on. The daily sweep removes the rows of
-sessions that expired, and any a sign-out left behind because its registration
-had not committed yet: they are sent nothing meanwhile.
+The customer's other devices go on. A sign-out waits for a registration of its own
+session that has not committed yet, and removes that device too. The daily sweep
+removes the rows of sessions that expired: they are sent nothing meanwhile.
 
 An API token that ran out, or that the customer's limit took, is replaced on the
 session's next answer (`SessionTokenStrategy.token_it_lacks`). The device names
@@ -98,7 +108,8 @@ in `src/notification/enum.py`. Order, payment, shipment, parcel and
 favourite restock notices qualify. Price drops, loyalty, comments and
 untyped notices do not. One query finds the device ids. For a customer
 with devices and the feature on, [dispatch after commit](deferred-dispatch.md)
-queues one task per device with the recipient UUID and device id.
+queues one task per device with the recipient UUID and device id. For a store
+without a key pair it queues none and logs one ERROR for the notice.
 
 The task checks the store, feature, account, event, device and the device's
 login again; the login is read with the device, in the same query. Its

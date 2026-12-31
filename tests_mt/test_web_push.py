@@ -62,12 +62,10 @@ def test_another_key_pair_ends_the_devices_of_its_store_alone(
     for store in (mt_tenant, mt_tenant_b):
         with tenant_context(store):
             Browser().register(UserAccountFactory())
-    replaced = Tenant.objects.get(pk=mt_tenant.pk)
-    replaced.vapid_private_key, replaced.vapid_public_key = (
-        generate_vapid_keys()
-    )
 
-    replaced.save(update_fields=["vapid_private_key", "vapid_public_key"])
+    Tenant.objects.get(pk=mt_tenant.pk).replace_vapid_pair(
+        *generate_vapid_keys()
+    )
 
     with tenant_context(mt_tenant):
         assert PushSubscription.objects.count() == 0

@@ -19,11 +19,14 @@ with the database. A new VAPID pair costs the store every subscription
 because each browser subscribed with the old public key. Rotating field
 encryption preserves the underlying VAPID pair.
 
-`Tenant.save` keeps the pair. A store that lacks one, or half of one, gets it with
-its next save, whichever fields that writes. A save that puts another pair on the row
-(today `devtools.anonymise.credentials.arm_credentials`, on staging) deletes the
-store's devices in the same transaction: a push service refuses each of them from then
-on. A write that goes past `save` (`QuerySet.update`) does neither.
+A store that lacks a pair, or half of one, gets one with its next `Tenant.save`,
+whichever fields that writes. A save never changes a pair that is there: an instance
+that holds another one takes the row's, and a save that names the two fields is refused.
+`Tenant.replace_vapid_pair` is what replaces a pair. It takes both keys, and writes them
+and deletes the store's devices in one transaction, because a push service refuses each
+of them from then on. Only staging uses it today
+(`devtools.anonymise.credentials.arm_credentials`). A write that goes past both
+(`QuerySet.update`) does nothing of this.
 
 ## Device requests
 
@@ -51,12 +54,14 @@ same account under a new login keeps the row and moves it to that login. An
 advisory lock on the endpoint makes accounts that register it at once take it
 over one at a time.
 
-Registration locks the account and then the session's row, in the order every
-path that touches a login keeps
+Registration locks the account first, as every path that ends a login or gives its
+session a new key does
 ([the order of the locks](allauth-schema.md#a-token-works-only-while-its-login-exists)).
-It reads the session's key once the account is held, so a device never keeps a key that
-its session has just given up. Then it checks that the login still signs the customer
-in: a request whose login ended while it ran answers 401.
+It names the login by the id of allauth's row of the session, and reads the session's
+key once the account is held. So a session that got a new key or another API token (a
+changed email address) while the request ran still gets its device, and a device never
+keeps a key that its session has just given up. A request whose login ended meanwhile
+answers 401.
 The account's lock also serves `PUSH_DEVICES_PER_ACCOUNT` (10). One more device takes
 the place of the one delivered to longest ago; a device nothing was sent to yet
 counts from when it last subscribed. A device that another transaction holds at

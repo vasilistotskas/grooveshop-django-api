@@ -124,24 +124,38 @@ signed-in session a new key. Whatever names a session by its key moves with it, 
 the same transaction, in a receiver of `core.session_store.session_key_changed`; a
 new field that holds such a key fails `tests/unit/core/test_session_key_fields.py`
 until that is decided. A session ended from another one while it is getting its new key
-ends under that key; when the ending is the first of the two, by milliseconds, it does
-not reach the new key, and that session goes on until it is ended again.
+ends under that key; when the ending is the first of the two, the session gets no new
+key. The request that was to give it one answers the 410 that its next one gets, or goes
+on as a visitor's where the session is a browser's own. Two requests at once
+share the new key: the second finds it noted under the former one
+(`core.session_store.MOVE_NOTED_SECONDS`).
 
 **The order of the locks.** Whatever ends, moves or dates a login, or gives it a push
 device, locks in one order, written down in `user.services.logins`:
 
-1. the account's row;
+1. the account's row, and of several accounts the one with the lower id first;
 2. the session's API token, then its link (`user.LoginToken`);
 3. the session's row in `django_session`;
 4. what names the session by its key: allauth's row of it, the push devices.
 
 For one session a path leaves out what it does not touch and never goes back, so of two
-at once one waits for the other. A key changes only under the
-account's lock (`core.session_store.session_key_changing` is sent before anything of the
-session is locked), so whoever ends a login reads its key again once it holds the account
-(`hold_accounts`). Two paths do not take the account, and touch one session only: a
-sign-out, and an answer that gives a session a token. allauth's own clean-up of the list of sessions, which deletes rows
-whose session is gone, does not follow the order.
+at once one waits for the other. The row of a signed-in session gets a new key, or goes,
+only under the account's lock: the session engine sends
+`core.session_store.session_row_changing` before it touches the row, in `cycle_key` and in
+`flush`. So whoever ends a login reads its key again once it holds the account
+(`hold_accounts`). A sign-in over somebody else's session ends that one, and takes both
+accounts first (`UserAccountAdapter.login`).
+
+What does not follow the order:
+
+* An answer that gives a session a token does not take the account. It touches one session
+  only, and keeps to the rest of the order.
+* A sign-in as somebody else that carries a session which signs its own customer in no
+  longer (from before a new password). Django ends that session as it reads it, before the
+  request says who signs in, so that customer's account comes first whatever its id. It
+  can cross only what holds both accounts, such as a deletion of several logins in the
+  admin, or a second such sign-in the other way round. PostgreSQL then stops one of them.
+* allauth's own clean-up of the list of sessions, which deletes rows whose session is gone.
 
 The shopping assistant's cart token ([`docs/cart-agent-token.md`](cart-agent-token.md))
 asks the same. An open socket belongs to the session: it asks whether that signs the

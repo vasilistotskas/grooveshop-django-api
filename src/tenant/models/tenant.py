@@ -13,6 +13,8 @@ is three filters over the same rows.
 
 from __future__ import annotations
 
+from collections.abc import Generator
+from contextlib import contextmanager
 from typing import Self
 
 from django.conf import settings
@@ -1403,53 +1405,81 @@ class Tenant(TenantMixin, TimeStampMixinModel, UUIDModel):
         return bool(self.vapid_private_key and self.vapid_public_key)
 
     def save(self, *args, **kwargs):
-        """Save the row, and a web push key pair with it: every store has one
-        after any save, and the devices of the store go when the pair is
-        another than the row's, in the same transaction. A browser subscribes
-        for one public key, and its service refuses every other."""
+        """Save the row, and give a store that has no web push key pair one.
+        A pair that is there stays: an instance with another one takes the
+        row's (``replace_vapid_pair`` is what replaces it)."""
         update_fields = kwargs.get("update_fields")
+        if update_fields is not None and not VAPID_PAIR.isdisjoint(
+            update_fields
+        ):
+            raise ValueError("replace_vapid_pair writes a store's key pair")
         if self.schema_name == get_public_schema_name() or (
-            update_fields is not None and not update_fields
-        ):
-            return self._save_and_move_the_cache(*args, **kwargs)
-        if self._state.adding:
-            if not self.has_vapid_pair:
-                self._set_vapid_pair(generate_vapid_keys())
-            return self._save_and_move_the_cache(*args, **kwargs)
-        if (
             update_fields is not None
-            and VAPID_PAIR.isdisjoint(update_fields)
-            and self.has_vapid_pair
+            and (not update_fields or self.has_vapid_pair)
         ):
             return self._save_and_move_the_cache(*args, **kwargs)
-        with transaction.atomic():
-            replaced = self._settle_vapid_pair()
-            if update_fields is not None:
-                kwargs["update_fields"] = {*update_fields, *VAPID_PAIR}
-            self._save_and_move_the_cache(*args, **kwargs)
-            if replaced:
-                with tenant_utils.schema_context(self.schema_name):
-                    PushSubscription.objects.all().delete()
+        with self._vapid_pair_of_a_failed_save_undone():
+            if self._state.adding:
+                if not self.has_vapid_pair:
+                    self._vapid_pair = generate_vapid_keys()
+                return self._save_and_move_the_cache(*args, **kwargs)
+            with transaction.atomic():
+                stored = self._stored_vapid_pair()
+                has_one = stored is not None and all(stored)
+                self._vapid_pair = stored if has_one else generate_vapid_keys()
+                if update_fields is not None:
+                    kwargs["update_fields"] = {*update_fields, *VAPID_PAIR}
+                self._save_and_move_the_cache(*args, **kwargs)
+                if not has_one:
+                    self._forget_push_devices()
 
-    def _set_vapid_pair(self, pair: tuple[str, str]) -> None:
+    def replace_vapid_pair(self, private_key: str, public_key: str) -> None:
+        """Write another web push key pair and delete the store's devices, in
+        one transaction: a browser subscribes for one public key, and its push
+        service refuses every other. Written as it is given again, a pair
+        costs no device."""
+        if not (private_key and public_key):
+            raise ValueError(
+                "a web push key pair is a private and a public key"
+            )
+        with self._vapid_pair_of_a_failed_save_undone(), transaction.atomic():
+            stored = self._stored_vapid_pair()
+            self._vapid_pair = private_key, public_key
+            self._save_and_move_the_cache(update_fields=VAPID_PAIR)
+            if stored != self._vapid_pair:
+                self._forget_push_devices()
+
+    @property
+    def _vapid_pair(self) -> tuple[str, str]:
+        return self.vapid_private_key, self.vapid_public_key
+
+    @_vapid_pair.setter
+    def _vapid_pair(self, pair: tuple[str, str]) -> None:
         self.vapid_private_key, self.vapid_public_key = pair
 
-    def _settle_vapid_pair(self) -> bool:
-        """Give the instance a pair if it has none, and say whether its pair
-        is another than the row's. The row stays locked: of two saves at once
-        one makes the pair, and the other finds it."""
-        stored = (
+    @contextmanager
+    def _vapid_pair_of_a_failed_save_undone(self) -> Generator[None]:
+        before = self._vapid_pair
+        try:
+            yield
+        except BaseException:
+            self._vapid_pair = before
+            raise
+
+    def _stored_vapid_pair(self) -> tuple[str, str] | None:
+        """The row's pair, the row locked: of two saves at once one gives the
+        store a pair, and the other finds it."""
+        return (
             type(self)
             .objects.select_for_update(no_key=True)
             .filter(pk=self.pk)
             .values_list("vapid_private_key", "vapid_public_key")
             .first()
         )
-        if not self.has_vapid_pair:
-            self._set_vapid_pair(
-                stored if stored and all(stored) else generate_vapid_keys()
-            )
-        return stored != (self.vapid_private_key, self.vapid_public_key)
+
+    def _forget_push_devices(self) -> None:
+        with tenant_utils.schema_context(self.schema_name):
+            PushSubscription.objects.all().delete()
 
     def _save_and_move_the_cache(self, *args, **kwargs):
         """Bump ``cache_generation`` in the same UPDATE as the write.

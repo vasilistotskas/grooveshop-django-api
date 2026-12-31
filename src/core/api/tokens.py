@@ -30,6 +30,7 @@ from rest_framework import exceptions
 from rest_framework.authentication import get_authorization_header
 lazy from allauth.usersessions.models import UserSession
 
+from core.session_store import settle
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tenant.customer_accounts import customer_accounts_on
 
@@ -378,7 +379,8 @@ class SessionTokenStrategy(BaseSessionTokenStrategy):
         that was checked against it a new key when it restores its customer,
         and a new hash that is saved with the answer. It is done and saved
         here, first: a request that reads the customer's sessions would find
-        this one with the former hash and give it another key."""
+        this one with the former hash and give it another key. One that was
+        ended meanwhile is no session, as for its next request."""
         session = super().lookup_session(session_token)
         if (
             session is None
@@ -389,8 +391,9 @@ class SessionTokenStrategy(BaseSessionTokenStrategy):
             settings.SECRET_KEY_FALLBACKS
             and get_session_user(session) is not None
             and session.session_key != session_token
+            and not settle(session)
         ):
-            session.save()
+            return None
         return session
 
     def token_it_lacks(self, request) -> str | None:

@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from django import db
 from django.contrib.auth import SESSION_KEY
-from django.contrib.sessions.backends.base import UpdateError
+from django.contrib.sessions.backends.base import SessionBase, UpdateError
 from django.contrib.sessions.backends.cached_db import (
     SessionStore as CachedDBStore,
 )
@@ -25,15 +25,21 @@ from django.dispatch import Signal
 from django.utils import timezone
 from django_tenants import utils as tenant_utils
 
-#: A signed-in session is about to get a new key, and nothing of it is locked
-#: yet: a receiver locks here what comes before a session's row in the order
-#: every path keeps (``user.services.logins``). Argument: ``session``.
-session_key_changing = Signal()
+#: The row of a signed-in session is about to go, for one under a new key or
+#: for good, and nothing of it is locked yet: a receiver locks here what comes
+#: before a session's row in the order every path keeps
+#: (``user.services.logins``). Argument: ``session``.
+session_row_changing = Signal()
 
 #: A signed-in session goes on under a new key. Whatever names a session by
 #: its key moves it in a receiver of this signal, in the same transaction.
 #: Arguments: ``session`` (under the new key) and ``former`` (the key before).
 session_key_changed = Signal()
+
+#: How long the new key of a session is noted under the former one: for the
+#: requests that had read the session by then and wait for its account, which
+#: the database lets them do for half of it (``DB_STATEMENT_TIMEOUT_MS``).
+MOVE_NOTED_SECONDS = 60
 
 
 class SessionStore(CachedDBStore):
@@ -87,16 +93,37 @@ class SessionStore(CachedDBStore):
         """What a signed-in session was given goes on with it
         (``session_key_changed``), and nobody finds the one without the
         other: the new row, which holds the session's data from the start,
-        and what names it are committed together."""
+        and what names it are committed together.
+
+        A session whose row went while this waited for its account gets none.
+        If another request gave it a new key, it goes on under that; if it was
+        ended, it is empty from here on."""
+        if SESSION_KEY not in self:
+            super().cycle_key()
+            return
         former = self.session_key
-        signed_in = SESSION_KEY in self
-        if signed_in:
-            session_key_changing.send(sender=type(self), session=self)
-        super().cycle_key()
-        if signed_in:
-            session_key_changed.send(
-                sender=type(self), session=self, former=former
+        session_row_changing.send(sender=type(self), session=self)
+        if former is not None and not DBStore.exists(self, former):
+            self._session_key = self._cache.get(self._move_note(former))
+            self._session_cache = (
+                {} if self._session_key is None else self.load()
             )
+            return
+        super().cycle_key()
+        session_key_changed.send(sender=type(self), session=self, former=former)
+        if former is not None:
+            self._cache.set(
+                self._move_note(former), self.session_key, MOVE_NOTED_SECONDS
+            )
+
+    def _move_note(self, former: str) -> str:
+        return f"{self.cache_key_prefix}moved:{former}"
+
+    @transaction.atomic
+    def flush(self):
+        if SESSION_KEY in self:
+            session_row_changing.send(sender=type(self), session=self)
+        super().flush()
 
     def save(self, must_create=False):
         """Django raises ``UpdateError`` for any fault of the database. Here
@@ -126,3 +153,15 @@ class SessionStore(CachedDBStore):
                 self._cache.delete(self.cache_key_prefix + key)
 
         transaction.on_commit(drop_entry, robust=True)
+
+
+def settle(session: SessionBase) -> bool:
+    """After Django restored *session*'s person and gave it another key
+    (``cycle_key``): save it with the hash that goes with the key. False when
+    it had been ended meanwhile: Django still names the person then, and the
+    session is a visitor's."""
+    if SESSION_KEY not in session:
+        session.flush()
+        return False
+    session.save()
+    return True

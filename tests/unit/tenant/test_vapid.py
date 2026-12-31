@@ -3,9 +3,9 @@ from unittest.mock import patch
 
 import pytest
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
-from django.apps import apps
 from django.core import serializers
-from django.db import connection, transaction
+from django.db import IntegrityError, connection, transaction
+from django.db.migrations.loader import MigrationLoader
 from django_tenants.utils import get_public_schema_name
 from py_vapid import Vapid02
 from py_vapid.utils import b64urlencode
@@ -58,13 +58,17 @@ def test_existing_stores_get_distinct_pairs_once():
     migration = import_module(
         "tenant.migrations.0092_vapid_keys_of_existing_stores"
     )
-    migration.provision(apps, None)
+    # The models as they were, whose ``save`` is Django's own.
+    then = MigrationLoader(connection).project_state(
+        ("tenant", "0092_vapid_keys_of_existing_stores")
+    )
+    migration.provision(then.apps, None)
     first.refresh_from_db()
     second.refresh_from_db()
     assert first.vapid_public_key and second.vapid_public_key
     assert first.vapid_public_key != second.vapid_public_key
     assert first.vapid_private_key != second.vapid_private_key
-    migration.provision(apps, None)
+    migration.provision(then.apps, None)
     assert (
         Tenant.objects.get(pk=first.pk).vapid_private_key
         == first.vapid_private_key
@@ -163,7 +167,7 @@ def test_another_pair_and_the_end_of_its_devices_are_one_step():
     store = store_tenant("push_replaced")
     before = _pair(store)
     device = Browser().register(UserAccountFactory())
-    store.vapid_private_key, store.vapid_public_key = generate_vapid_keys()
+    pair = generate_vapid_keys()
 
     with (
         patch(
@@ -171,16 +175,83 @@ def test_another_pair_and_the_end_of_its_devices_are_one_step():
         ),
         pytest.raises(RuntimeError),
     ):
-        store.save(update_fields=["vapid_private_key", "vapid_public_key"])
+        store.replace_vapid_pair(*pair)
 
     assert _pair(store) == before
+    assert (store.vapid_private_key, store.vapid_public_key) == before
     assert PushSubscription.objects.filter(pk=device.pk).exists()
 
-    store.save(update_fields=["vapid_private_key", "vapid_public_key"])
+    store.replace_vapid_pair(*pair)
 
-    assert _pair(store) == (store.vapid_private_key, store.vapid_public_key)
-    assert _pair(store) != before
+    assert _pair(store) == pair
+    assert (store.vapid_private_key, store.vapid_public_key) == pair
     assert not PushSubscription.objects.exists()
+
+
+@pytest.mark.django_db
+def test_the_same_pair_written_again_costs_no_device():
+    store = store_tenant("push_again")
+    device = Browser().register(UserAccountFactory())
+
+    store.replace_vapid_pair(*_pair(store))
+
+    assert PushSubscription.objects.get() == device
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("pair", [("private", ""), ("", "public"), ("", "")])
+def test_half_a_pair_is_refused(pair):
+    store = store_tenant("push_half")
+    before = _pair(store)
+
+    with pytest.raises(ValueError, match="a private and a public key"):
+        store.replace_vapid_pair(*pair)
+
+    assert _pair(store) == before
+
+
+@pytest.mark.django_db
+def test_a_save_that_names_the_pair_is_refused():
+    store = _without_a_pair("push_named")
+    store.vapid_private_key = "private"
+
+    with pytest.raises(ValueError, match="replace_vapid_pair"):
+        store.save(update_fields=["store_name", "vapid_private_key"])
+
+    assert _pair(store) == ("", "")
+
+
+@pytest.mark.django_db
+def test_a_save_of_an_older_copy_keeps_the_new_pair_and_its_devices():
+    older = store_tenant("push_older")
+    pair = generate_vapid_keys()
+    Tenant.objects.get(pk=older.pk).replace_vapid_pair(*pair)
+    device = Browser().register(UserAccountFactory())
+    older.store_name = "Renamed"
+
+    older.save()
+
+    assert _pair(older) == pair
+    assert (older.vapid_private_key, older.vapid_public_key) == pair
+    assert Tenant.objects.get(pk=older.pk).store_name == "Renamed"
+    assert PushSubscription.objects.get() == device
+
+
+@pytest.mark.django_db
+def test_a_save_that_fails_leaves_no_pair_on_the_instance():
+    """Else the next one would find a pair and not repair the row."""
+    taken = store_tenant("push_taken")
+    store = _without_a_pair("push_failed")
+    own = store.slug
+    store.slug = taken.slug
+
+    with pytest.raises(IntegrityError), transaction.atomic():
+        store.save()
+
+    assert (store.vapid_private_key, store.vapid_public_key) == ("", "")
+    store.slug = own
+    store.save(update_fields=["store_name"])
+    assert all(_pair(store))
 
 
 @pytest.mark.django_db

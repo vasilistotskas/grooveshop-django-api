@@ -66,6 +66,12 @@ class UserAccountAdapter(DefaultAccountAdapter):
             user.save()
         return user
 
+    def login(self, request, user):
+        """A sign-in over a session that signs somebody else in ends that one:
+        both accounts are held before either is needed."""
+        logins.hold_both_accounts(request.session, user)
+        super().login(request, user)
+
     def send_mail(self, template_prefix, email, context):
         """Send allauth's mail as the email type its prefix names.
 

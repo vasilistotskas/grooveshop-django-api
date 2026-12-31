@@ -17,7 +17,7 @@ from django.test import RequestFactory
 from django_tenants.utils import schema_context
 from knox.models import get_token_model
 
-from core.api.tokens import session_key_of
+from core.api.tokens import login_of, session_key_of
 from core.session_store import SessionStore
 from notification import devices
 from notification.models.push import PushSubscription
@@ -143,36 +143,20 @@ def _sign_out(session_key: str) -> None:
         logout(request)
 
 
-def test_a_sign_out_waits_for_an_ending_before_it_holds_the_device(store):
-    """The session's token is gone, so the two first meet at the session's
-    row, and the ending goes on from there to the device."""
+def test_a_session_signs_out_while_it_is_ended_and_its_token_is_gone(store):
+    """With no token to meet at, each would go on to the device and to the
+    session's row."""
     account = UserAccountFactory(num_addresses=0)
     with schema_context(store):
         key = Browser().register(account).session_key
     get_token_model().objects.all().delete()
     listed = UserSession.objects.get(session_key=key)
-    held, go_on = threading.Event(), threading.Event()
-    failures: list[BaseException] = []
 
-    def end():
-        with transaction.atomic():
-            Session.objects.select_for_update().get(session_key=key)
-            held.set()
-            assert go_on.wait(WAIT_SECONDS)
-            get_adapter().end_sessions([listed])
+    _while_the_first_is_uncommitted(
+        _bound_to(store, lambda: get_adapter().end_sessions([listed])),
+        _bound_to(store, lambda: _sign_out(key)),
+    )
 
-    ending = in_thread(_bound_to(store, end), failures)
-    try:
-        assert held.wait(WAIT_SECONDS), failures
-        leaving = in_thread(_bound_to(store, lambda: _sign_out(key)), failures)
-        waited = leaving.blocked_within(WAIT_SECONDS)
-    finally:
-        go_on.set()
-    ending.finish(WAIT_SECONDS)
-    leaving.finish(WAIT_SECONDS)
-
-    assert failures == []
-    assert waited
     assert not PushSubscription.objects.exists()
     assert not Session.objects.exists()
 
@@ -181,7 +165,7 @@ def _registration(account, token):
     """A registration by a request that came with *token*."""
     return lambda: devices.subscribe(
         account,
-        lambda: session_key_of(token),
+        login_of(token.digest),
         endpoint=ENDPOINT,
         keys=Browser().keys,
         language="en",

@@ -24,16 +24,24 @@ open. A password set, changed or reset ends every login, its own included
 **The order of the locks**, for whatever ends, moves or dates a login or gives
 it a device:
 
-1. the account (``lock_account``, ``hold_accounts``, ``hold_account_of``);
+1. the account (``lock_account``, ``hold_accounts``, ``hold_account_of``), and
+   of several accounts the one with the lower id first;
 2. the session's API token, then its link to the session (``LoginToken``);
 3. the session's row;
 4. what names the session by its key: allauth's row of it, the push devices.
 
 For one session a path leaves out what it does not touch and never goes back.
-Two do not take the account, and touch one session only: a sign-out, and an
-answer that gives a session a token. Every other one does, before it relies on
-the key a session has: a key changes only under the account's lock. So of two
-at once one waits before it holds anything the other asks for.
+One does not take the account, and touches one session only: an answer that
+gives a session a token. Every other one does, before it relies on the key a
+session has: the row of a signed-in session gets a new key, or goes, only under
+the account's lock (``core.session_store.session_row_changing``). So of two at
+once one waits before it holds anything the other asks for.
+
+One path cannot take two accounts in their order: a sign-in as somebody else
+that carries a session which signs its own customer in no longer. Django ends
+that session as it reads it, before the request says who signs in, so its
+customer's account comes first. That can cross only what holds both accounts, or
+a second such sign-in the other way round, and PostgreSQL then stops one.
 """
 
 from __future__ import annotations
@@ -49,7 +57,6 @@ from allauth.usersessions.models import UserSession
 from django import db
 from django.contrib.auth import BACKEND_SESSION_KEY, SESSION_KEY
 from django.contrib.sessions.backends.base import SessionBase
-from django.contrib.sessions.models import Session
 from django.db import transaction
 from django.db.models import QuerySet
 from django.http import HttpRequest
@@ -70,17 +77,21 @@ from user.services.purchase_selection import lock_account
 _RENEWED_TOKEN = "_grooveshop_renewed_token"
 
 
+def _lock_accounts(pks: Collection[int]) -> None:
+    list(
+        UserAccount.objects.select_for_update(no_key=True)
+        .filter(pk__in=pks)
+        .order_by("pk")
+        .values_list("pk")
+    )
+
+
 def hold_accounts(sessions: Iterable[UserSession]) -> list[UserSession]:
     """Lock the accounts of *sessions* until the caller's transaction ends.
     Returns those of *sessions* that are still there, read again: under the
     key each has now."""
     sessions = list(sessions)
-    list(
-        UserAccount.objects.select_for_update(no_key=True)
-        .filter(pk__in={session.user_id for session in sessions})
-        .order_by("pk")
-        .values_list("pk")
-    )
+    _lock_accounts({session.user_id for session in sessions})
     return list(
         UserSession.objects.filter(pk__in=[session.pk for session in sessions])
     )
@@ -97,15 +108,16 @@ def hold_account_of(session: SessionBase) -> None:
         lock_account(int(session[SESSION_KEY]))
 
 
-def hold_sessions(session_keys: Collection[str | None]) -> None:
-    """Lock the rows of the sessions under *session_keys* until the caller's
-    transaction ends."""
-    list(
-        Session.objects.select_for_update()
-        .filter(session_key__in=session_keys)
-        .order_by("session_key")
-        .values_list("session_key")
-    )
+@transaction.atomic
+def hold_both_accounts(session: SessionBase, user: UserAccount) -> None:
+    """Lock *user*'s account and that of the customer *session* signs in, if it
+    is another, until the caller's transaction ends."""
+    if (
+        SESSION_KEY in session
+        and session[BACKEND_SESSION_KEY] != PLATFORM_STAFF_BACKEND_PATH
+        and (other := int(session[SESSION_KEY])) != user.pk
+    ):
+        _lock_accounts({other, user.pk})
 
 
 def end_agent_access(user: UserAccount) -> int:
@@ -138,12 +150,10 @@ def end_app_access(user: UserAccount) -> dict[str, int]:
     }
 
 
-@transaction.atomic
 def forget_session_devices(session_keys: Collection[str | None]) -> None:
     """Delete the push devices the sessions under *session_keys*, which are
-    ending, added. Their rows are locked first: a registration that has not
-    committed yet holds its session's, so its device is deleted too."""
-    hold_sessions(session_keys)
+    ending, added. The caller holds their accounts, so a registration has
+    committed by now or finds the session gone."""
     # ``public``, where staff sign in, has no table of them.
     if db.connection.schema_name != get_public_schema_name():
         PushSubscription.objects.filter(session_key__in=session_keys).delete()

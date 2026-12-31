@@ -20,6 +20,7 @@ from django_tenants.middleware.main import TenantMainMiddleware
 from django_tenants.utils import get_public_schema_name
 lazy from allauth.usersessions.models import UserSession
 
+from core.session_store import settle
 from tenant import auth_backends, membership
 from tenant.cache import tenant_domains_key
 from tenant.customer_accounts import customer_accounts_on
@@ -328,9 +329,11 @@ class TenantAwareUserSessionsMiddleware:
         # which may get a new key, and its row is in the store's schema.
         signed_in = user is not None and user.is_authenticated
         if signed_in and session is not None and session.session_key != former:
-            # With the hash that goes with the new key, before a page reads
-            # the person's sessions and gives this one another key.
-            session.save()
+            # Before a page reads the person's sessions and gives this one
+            # another key.
+            signed_in = settle(session)
+            if not signed_in:
+                request.user = AnonymousUser()
 
         def track() -> None:
             usersessionkit.track_activity(

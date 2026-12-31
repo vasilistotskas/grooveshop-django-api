@@ -17,7 +17,7 @@ from allauth.socialaccount.models import SocialLogin
 from allauth.usersessions.models import UserSession
 from django import db
 from django.conf import settings
-from django.contrib.auth import get_user_model
+from django.contrib.auth import SESSION_KEY, get_user_model
 from django.contrib.auth.signals import (
     user_logged_in,
     user_logged_out,
@@ -30,7 +30,7 @@ from django.utils import timezone
 from django_tenants.utils import get_public_schema_name
 
 from core.api.tokens import date_token
-from core.session_store import session_key_changed, session_key_changing
+from core.session_store import session_key_changed, session_row_changing
 from tenant.celery import dispatch_on_commit
 from user import tasks
 from user.models.login_token import LoginToken
@@ -113,7 +113,7 @@ def log_auth_login_failed(sender, credentials, request=None, **kwargs):
     )
 
 
-@receiver(session_key_changing, dispatch_uid="user.hold_login")
+@receiver(session_row_changing, dispatch_uid="user.hold_login")
 def hold_login(sender, session, **kwargs):
     """What comes before the session's row (``user.services.logins``)."""
     logins.hold_account_of(session)
@@ -138,6 +138,8 @@ def follow_session_key(sender, session, former, **kwargs):
 def clear_up_on_logout(sender, request, **kwargs):
     """Django sends the signal while the session is still there. Its user may
     be none: a deactivated customer signs out too."""
+    if SESSION_KEY in request.session:
+        logins.hold_account_of(request.session)
     keys = [request.session.session_key]
     logins.clear_up(keys)
     logins.forget_session_devices(keys)

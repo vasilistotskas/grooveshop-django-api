@@ -1,7 +1,7 @@
 import re
-from collections.abc import Callable
 from urllib.parse import urlsplit
 
+from allauth.usersessions.models import UserSession
 from django import db
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -12,7 +12,6 @@ from django.db.models.functions import Coalesce
 from core.api.tokens import session_signs_in
 from core.db.locks import held_across_calls
 from notification.models.push import PushSubscription, endpoint_digest
-from user.services import logins
 from user.services.purchase_selection import lock_account
 
 #: A DNS name in ASCII, no label over 63 characters. A longer one fails only
@@ -67,28 +66,31 @@ def browser_family(agent: str) -> str:
 @transaction.atomic
 def subscribe(
     account,
-    read_session_key: Callable[[], str | None],
+    login: int | None,
     *,
     endpoint,
     keys,
     language,
     family,
 ) -> bool:
-    """Give the device to the login the request came by. *read_session_key*
-    says which key its session has, and is called once the account is held:
-    before that the session may be moving to a new one. False, with nothing
-    written, when the session no longer signs *account* in."""
+    """Give the device to *login*, the one the request came by, named by the id
+    of allauth's row of its session (``core.api.tokens.login_of``): that stays
+    when the session gets a new key or another token while the request runs.
+    False, with nothing written, when it no longer signs *account* in."""
     # The account's lock also serialises the device budget, for an account
     # with no devices yet too. Under it the account is read again: a password
     # change or a deactivation can have run since the request was let in.
     current = lock_account(account.pk)
-    session_key = read_session_key()
-    if current is None or session_key is None:
-        return False
-    # A sign-out does not take the account: it waits for the session's row,
-    # and then finds the device.
-    logins.hold_sessions([session_key])
-    if not session_signs_in([session_key], current):
+    session_key = (
+        UserSession.objects.filter(pk=login)
+        .values_list("session_key", flat=True)
+        .first()
+    )
+    if (
+        current is None
+        or session_key is None
+        or not session_signs_in([session_key], current)
+    ):
         return False
     digest = endpoint_digest(endpoint)
     devices = PushSubscription.objects

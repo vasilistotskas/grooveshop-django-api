@@ -7,8 +7,8 @@ These replace bare ``raise Exception(...)`` in the health-check and
 maintenance tasks. The distinction matters because a bare Exception cannot
 tell "the thing I am monitoring is unhealthy" — a real signal worth
 retrying — from "this task has a bug", which retrying only repeats.
-``StorePagesPurgeFailed`` and ``CacheSurfacesPurgeFailed`` are the ones
-a task retries; ``StorePagesPurgeRefused`` is what no retry can fix.
+``StorePagesPurgeFailed`` is the one a task retries (``autoretry_for``)
+and ``StorePagesPurgeRefused`` its twin that no retry can fix;
 ``HealthCheckFailed`` belongs to ``monitor_system_health``, which
 deliberately never retries, and ``ManagementCommandFailed`` is
 deterministic, so neither is in a retry set.
@@ -18,8 +18,7 @@ Exception Hierarchy:
     ├── HealthCheckFailed    — a monitored dependency reported unhealthy
     ├── ManagementCommandFailed — a wrapped `call_command` did not succeed
     ├── StorePagesPurgeFailed — a store's pages were not purged, yet
-    ├── StorePagesPurgeRefused — a store's pages cannot be purged by a retry
-    └── CacheSurfacesPurgeFailed — an edit's surfaces were not purged, yet
+    └── StorePagesPurgeRefused — a store's pages cannot be purged by a retry
 """
 
 from __future__ import annotations
@@ -66,15 +65,6 @@ class StorePagesPurgeRefused(CoreTaskError):
         super().__init__(
             f"Store page purge failed for {surfaces}; a retry cannot fix it"
         )
-
-
-class CacheSurfacesPurgeFailed(CoreTaskError):
-    """Cache surfaces made stale by an edit were not purged, and a retry
-    can fix it (``core.cache.invalidation.run_queued_purge``)."""
-
-    def __init__(self, surfaces: list[str]):
-        self.surfaces = surfaces
-        super().__init__(f"Cache purge failed for {surfaces}")
 
 
 class ManagementCommandFailed(CoreTaskError):

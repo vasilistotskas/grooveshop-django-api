@@ -152,18 +152,17 @@ next claim (the redelivery, or the next run) takes over what an earlier one
 left. An edit arriving during the work lands in the pending set and is claimed
 by the next run.
 
-A batched cache purge that runs to its end can still fail in part: the
-storefront, the gateway or Django's own Redis did not purge a surface. Such a
-surface moves to the store's failed set and stays there until a purge of it
-succeeds; every purge takes the set along, so a surface queued again meanwhile
-is purged once. `invalidate_cache_surfaces_task` retries, with backoff, only
-the surfaces whose failure a retry can fix (no answer, a 408, 429 or 5xx, a
-lost connection), and a surface that already waits starts no second series of
-retries, however many writes queue it. When the series ends, or at once for
-what no retry can fix (another 4xx, a store with no primary domain), the
-surface is logged once at ERROR; after that each later purge attempts it once,
-without retries, until one succeeds. A storefront or gateway that is not
-configured keeps nothing waiting.
+What a batched cache purge could not do goes back into its set. A backend that
+gave no answer, or a 408, 429 or 5xx, may do it later: the surface waits for
+that backend alone (`products:gateway`), with whatever is edited meanwhile, and
+the run queues the store's next task, 10 s later, then 20, 40 and every 60 s.
+The scheduled flag holds the id of the one task that waits, and only that task
+gives it back, so a store never has two chains. A run leaves nothing behind once
+every backend answered, and that ends the chain; otherwise the set's own
+lifetime does. An outage is one `ERROR`, at the fifth failed run in a row (a
+little over two minutes), and a `WARNING` before that. What no later purge can
+do (another 4xx, a store with no primary domain) is an `ERROR` at once and is
+dropped. A backend that is not configured owes nothing.
 
 The set is also what carries the work through a broker outage: the messages
 name none, and one task serves every write made while it is queued. So the sets

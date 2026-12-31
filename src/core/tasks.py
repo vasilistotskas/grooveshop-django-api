@@ -1,6 +1,5 @@
 import logging
 import os
-from collections.abc import Sequence
 from contextlib import suppress
 from dataclasses import asdict
 from datetime import datetime, timedelta
@@ -23,7 +22,6 @@ from core.cache.models import CachePurgeLog
 from core.cache.service import CacheService
 from core.cache.surfaces import SITEMAP_SEO_SURFACE, STORE_PAGES_SURFACE
 from core.exceptions import (
-    CacheSurfacesPurgeFailed,
     StorePagesPurgeFailed,
     StorePagesPurgeRefused,
 )
@@ -88,27 +86,25 @@ def clear_expired_sessions_task():
         raise
 
 
-@celery_app.task(bind=True, base=MonitoredTask, max_retries=5)
-def invalidate_cache_surfaces_task(self, retrying: Sequence[str] = ()):
+@celery_app.task(
+    bind=True,
+    base=MonitoredTask,
+    max_retries=5,
+    autoretry_for=TRANSIENT_ERRORS,
+    retry_backoff=True,
+    retry_jitter=True,
+)
+def invalidate_cache_surfaces_task(self):
     """Purge the cache surfaces the current schema's recent commits made stale.
 
     Queued by ``core.cache.invalidation`` after a write to a model a surface
     declares in ``invalidated_by``; runs in that schema (``TenantTask``).
-    Retried, with backoff, for the surfaces the storefront, the gateway or
-    Redis could not purge and may purge later: ``retrying`` names them on a
-    retry. ``run_queued_purge`` says which those are.
+    Retried only when it could not run (Redis or the database away): what a
+    purge leaves undone goes back into the set, for the next task
+    (``run_queued_purge``).
     """
-    try:
-        surfaces = cache_invalidation.run_queued_purge(
-            retrying, last_try=self.request.retries >= self.max_retries
-        )
-    except CacheSurfacesPurgeFailed as exc:
-        raise self.retry(
-            exc=exc,
-            kwargs={"retrying": exc.surfaces},
-            countdown=cache_invalidation.PURGE_RETRY_BACKOFF_SECONDS
-            * 2**self.request.retries,
-        ) from exc
+    cache_invalidation.release_schedule(self.request.id)
+    surfaces = cache_invalidation.run_queued_purge()
     return {"status": "success", "surfaces": surfaces}
 
 
@@ -135,12 +131,11 @@ def _purge_store_surfaces(codes: list[str]) -> dict[str, str | int]:
     is no failure (``CacheService`` reports it).
     """
     report = CacheService.purge(codes, include_related=False)
-    owed = [s for s in report.failed_surfaces if s.is_owed]
-    if owed:
-        failed = [s.code for s in owed]
-        if any(s.is_transient for s in owed):
-            raise StorePagesPurgeFailed(failed)
-        raise StorePagesPurgeRefused(failed)
+    failed = report.failed_surfaces
+    if owed := [name for surface in failed for name in surface.owed]:
+        raise StorePagesPurgeFailed(owed)
+    if refused := [name for surface in failed for name in surface.refused]:
+        raise StorePagesPurgeRefused(refused)
     return {"status": "success", "nuxt": report.nuxt_headline}
 
 

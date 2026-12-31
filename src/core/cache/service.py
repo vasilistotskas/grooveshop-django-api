@@ -14,6 +14,12 @@ lazy from django.contrib.auth.models import AbstractBaseUser
 from core.cache import edge as edge_cache
 from core.cache import gateway as gateway_client
 from core.cache import nuxt as nuxt_client
+from core.cache.backends import (
+    MAY_PASS,
+    NOT_ASKED,
+    Backend,
+    PurgeFailure,
+)
 from core.cache.protected import filter_protected
 from core.cache.registry import (
     CacheSurface,
@@ -24,7 +30,6 @@ from core.cache.registry import (
 from core.cache.surfaces import NUXT_ROUTE_PREFIX, nuxt_routes
 from core.retry import TRANSIENT_NETWORK_ERRORS
 lazy from core.cache.models import CachePurgeLog
-lazy from core.cache.nuxt import NuxtPurgeResult
 lazy from core.cache.queue import PurgeQueue
 
 logger = logging.getLogger(__name__)
@@ -43,16 +48,32 @@ class SurfaceResult:
     django_error: str | None = None
     gateway_removed: int = 0
     gateway_error: str | None = None
-    #: Whether a later purge can still do something that failed above
-    #: (not so where no backend is configured), and whether a retry can.
-    is_owed: bool = False
-    is_transient: bool = False
+    failures: dict[Backend, PurgeFailure] = field(default_factory=dict)
 
-    def note_failure(
-        self, *, is_transient: bool, is_unconfigured: bool = False
-    ) -> None:
-        self.is_owed |= not is_unconfigured
-        self.is_transient |= is_transient
+    def note_failure(self, backend: Backend, failure: PurgeFailure) -> None:
+        """One of the surface's requests failed; one that may pass counts
+        over the others, since the backend is asked again for all."""
+        if self.failures.get(backend) not in MAY_PASS:
+            self.failures[backend] = failure
+
+    @property
+    def owed(self) -> list[str]:
+        """What a later purge still has to do, as ``CacheService.purge``
+        takes it: the backends that failed. The whole surface when Django's
+        cache did, because the other two fill theirs from it."""
+        backends = [b for b, f in self.failures.items() if f in MAY_PASS]
+        if Backend.DJANGO in backends:
+            return [self.code]
+        return [f"{self.code}:{backend}" for backend in backends]
+
+    @property
+    def refused(self) -> list[str]:
+        """What no later purge can do."""
+        return [
+            f"{self.code}:{backend}"
+            for backend, failure in self.failures.items()
+            if failure is PurgeFailure.REFUSED
+        ]
 
     @property
     def total_deleted(self) -> int:
@@ -120,7 +141,31 @@ class PurgeReport:
         ]
 
 
-def _documents_last(codes: list[str]) -> list[str]:
+def _targets(
+    codes: Iterable[str], *, include_related: bool
+) -> dict[str, set[Backend]]:
+    """The surfaces ``codes`` name, each with the backends to purge.
+
+    A code names every backend, and the related surfaces with it;
+    ``products:gateway`` that one backend of that one surface.
+    """
+    whole: list[str] = []
+    single: list[tuple[str, Backend]] = []
+    for name in codes:
+        code, _, backend = name.partition(":")
+        if backend in Backend:
+            single.append((code, Backend(backend)))
+        else:
+            whole.append(name)
+    if include_related:
+        whole = expand_with_related(whole)
+    targets = {code: set(Backend) for code in whole}
+    for code, backend in single:
+        targets.setdefault(code, set()).add(backend)
+    return targets
+
+
+def _documents_last(codes: Iterable[str]) -> list[str]:
     """``codes`` with the surfaces that purge the page builder's documents
     last. The data a page is built from goes first: a page rendered between
     the two purges would read the cache that is still stale and store it
@@ -168,26 +213,40 @@ class CacheService:
         actor: AbstractBaseUser | None = None,
         include_related: bool = True,
     ) -> PurgeReport:
-        report = PurgeReport(dry_run=dry_run)
+        """Purge the surfaces ``codes`` name (:func:`_targets`).
 
-        ordered = _documents_last(
-            expand_with_related(codes) if include_related else list(codes)
-        )
+        A backend that gave no answer is not asked again: what is left for
+        it fails untried, so a purge waits out one time-out a backend.
+        """
+        report = PurgeReport(dry_run=dry_run)
+        targets = _targets(codes, include_related=include_related)
+        silent: set[Backend] = set()
 
         purged_pages = False
-        for code in ordered:
+        for code in _documents_last(targets):
             try:
                 surface = get_surface(code)
             except KeyError:
                 logger.warning("Skipping unknown cache surface: %s", code)
                 continue
 
-            result = CacheService._purge_surface(surface, dry_run=dry_run)
-            report.surfaces.append(result)
-            purged_pages = purged_pages or any(
-                pattern.startswith(NUXT_ROUTE_PREFIX)
-                for pattern in surface.nuxt_patterns
+            result = CacheService._purge_surface(
+                surface,
+                dry_run=dry_run,
+                backends=targets[code],
+                silent=silent,
             )
+            report.surfaces.append(result)
+            # Pages Nitro still holds are not refetched from it: the purge
+            # that drops them comes back here.
+            if (
+                Backend.NUXT in targets[code]
+                and result.failures.get(Backend.NUXT) not in MAY_PASS
+            ):
+                purged_pages = purged_pages or any(
+                    pattern.startswith(NUXT_ROUTE_PREFIX)
+                    for pattern in surface.nuxt_patterns
+                )
 
         # The rendered pages Nitro just dropped are also cached at the
         # Cloudflare edge, which refetches them from Nitro once purged.
@@ -199,15 +258,44 @@ class CacheService:
 
     @staticmethod
     def _purge_surface(
-        surface: CacheSurface, *, dry_run: bool
+        surface: CacheSurface,
+        *,
+        dry_run: bool,
+        backends: set[Backend],
+        silent: set[Backend],
     ) -> SurfaceResult:
-        """Process a single surface, isolating failures so one bad
-        pattern (e.g. Redis transient error) does not abort an entire
-        purge run."""
+        """Purge a single surface from ``backends``, isolating failures so
+        one bad pattern (e.g. Redis transient error) does not abort an
+        entire purge run. A backend that gives no answer joins ``silent``."""
 
         result = SurfaceResult(code=surface.code)
 
-        for pattern in surface.django_patterns:
+        def fail(backend: Backend, failure: PurgeFailure) -> None:
+            result.note_failure(backend, failure)
+            if failure is PurgeFailure.NO_ANSWER:
+                silent.add(backend)
+
+        def ask_storefront(patterns: list[str], **request) -> bool:
+            if Backend.NUXT in silent:
+                result.nuxt_error = result.nuxt_error or NOT_ASKED
+                fail(Backend.NUXT, PurgeFailure.NO_ANSWER)
+                return False
+            answer = nuxt_client.request_purge(patterns, **request)
+            result.nuxt_matched += answer.matched
+            result.nuxt_deleted += answer.deleted
+            result.nuxt_blocked += answer.blocked
+            if answer.error:
+                result.nuxt_error = answer.error
+                fail(Backend.NUXT, answer.failure)
+            return not answer.error
+
+        for pattern in (
+            surface.django_patterns if Backend.DJANGO in backends else ()
+        ):
+            if Backend.DJANGO in silent:
+                result.django_error = result.django_error or NOT_ASKED
+                fail(Backend.DJANGO, PurgeFailure.NO_ANSWER)
+                break
             try:
                 matched = cache_instance.keys(pattern)
                 safe, blocked = filter_protected(matched)
@@ -228,80 +316,63 @@ class CacheService:
                     exc,
                 )
                 result.django_error = str(exc)
-                result.note_failure(
-                    is_transient=isinstance(exc, TRANSIENT_NETWORK_ERRORS)
+                fail(
+                    Backend.DJANGO,
+                    PurgeFailure.NO_ANSWER
+                    if isinstance(exc, TRANSIENT_NETWORK_ERRORS)
+                    else PurgeFailure.REFUSED,
                 )
 
-        if surface.nuxt_patterns:
-            nuxt_result = nuxt_client.request_purge(
-                list(surface.nuxt_patterns),
-                dry_run=dry_run,
-                tenant_config=surface.invalidates_tenant_config,
-            )
-            result.nuxt_matched += nuxt_result.matched
-            result.nuxt_deleted += nuxt_result.deleted
-            result.nuxt_blocked += nuxt_result.blocked
-            if nuxt_result.error:
-                result.nuxt_error = nuxt_result.error
-                result.note_failure(
-                    is_transient=nuxt_result.is_transient,
-                    is_unconfigured=nuxt_result.is_unconfigured,
+        if Backend.NUXT in backends:
+            if surface.nuxt_patterns:
+                ask_storefront(
+                    list(surface.nuxt_patterns),
+                    dry_run=dry_run,
+                    tenant_config=surface.invalidates_tenant_config,
+                )
+            if not dry_run:
+                CacheService._purge_queued(
+                    surface.pages,
+                    lambda paths: ask_storefront(list(nuxt_routes(*paths))),
+                )
+                CacheService._purge_queued(
+                    surface.builder_documents,
+                    lambda documents: ask_storefront(
+                        [], builder_documents=documents
+                    ),
                 )
 
-        if not dry_run:
-            CacheService._purge_queued(
-                surface.pages,
-                lambda paths: nuxt_client.request_purge(
-                    list(nuxt_routes(*paths))
-                ),
-                result,
-            )
-            CacheService._purge_queued(
-                surface.builder_documents,
-                lambda documents: nuxt_client.request_purge(
-                    [], builder_documents=documents
-                ),
-                result,
-            )
-
-        if surface.invalidates_gateway_feeds and not dry_run:
-            # No dry-run equivalent: the gateway endpoint deletes or it
-            # does not, and reporting a speculative count would be worse
-            # than reporting nothing.
-            gateway_result = gateway_client.invalidate_feeds()
-            result.gateway_removed += gateway_result.removed
-            if gateway_result.error:
-                result.gateway_error = gateway_result.error
-                result.note_failure(
-                    is_transient=gateway_result.is_transient,
-                    is_unconfigured=gateway_result.is_unconfigured,
-                )
+        # No dry-run equivalent: the gateway endpoint deletes or it does
+        # not, and reporting a speculative count would be worse than
+        # reporting nothing.
+        if (
+            surface.invalidates_gateway_feeds
+            and Backend.GATEWAY in backends
+            and not dry_run
+        ):
+            if Backend.GATEWAY in silent:
+                result.gateway_error = NOT_ASKED
+                fail(Backend.GATEWAY, PurgeFailure.NO_ANSWER)
+                return result
+            feeds = gateway_client.invalidate_feeds()
+            result.gateway_removed += feeds.removed
+            if feeds.error:
+                result.gateway_error = feeds.error
+                fail(Backend.GATEWAY, feeds.failure)
 
         return result
 
     @staticmethod
     def _purge_queued(
-        queue: PurgeQueue | None,
-        request: Callable[[list[str]], NuxtPurgeResult],
-        result: SurfaceResult,
+        queue: PurgeQueue | None, purge: Callable[[list[str]], bool]
     ) -> None:
         """Purge what waits in ``queue``, a request a batch. A batch the
         storefront did not purge stays claimed, for the next purge."""
         if queue is None:
             return
         for batch in queue.claim():
-            answer = request(batch)
-            if answer.error:
-                result.nuxt_error = answer.error
-                result.note_failure(
-                    is_transient=answer.is_transient,
-                    is_unconfigured=answer.is_unconfigured,
-                )
-            else:
+            if purge(batch):
                 queue.settle(batch)
-            result.nuxt_matched += answer.matched
-            result.nuxt_deleted += answer.deleted
-            result.nuxt_blocked += answer.blocked
 
     @staticmethod
     def purge_all(

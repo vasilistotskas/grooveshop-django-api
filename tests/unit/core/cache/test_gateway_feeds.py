@@ -21,8 +21,9 @@ import requests
 from django.apps import apps
 
 from core.cache import gateway
+from core.cache.backends import Backend
 from core.cache.registry import CacheSurface, get_surface
-from core.cache.service import CacheService
+from core.cache.service import CacheService, SurfaceResult
 
 
 @pytest.fixture
@@ -164,6 +165,12 @@ class TestSurfaceWiring:
             assert not get_surface(code).invalidates_gateway_feeds, code
 
 
+def _purge(surface: CacheSurface, *, dry_run: bool) -> SurfaceResult:
+    return CacheService._purge_surface(
+        surface, dry_run=dry_run, backends=set(Backend), silent=set()
+    )
+
+
 class TestServiceIntegration:
     """The flag is only useful if ``_purge_surface`` acts on it."""
 
@@ -179,7 +186,7 @@ class TestServiceIntegration:
             "core.cache.service.gateway_client.invalidate_feeds",
             return_value=gateway.GatewayPurgeResult(removed=8),
         ) as invalidate:
-            result = CacheService._purge_surface(surface, dry_run=False)
+            result = _purge(surface, dry_run=False)
 
         invalidate.assert_called_once()
         assert result.gateway_removed == 8
@@ -192,7 +199,7 @@ class TestServiceIntegration:
         with patch(
             "core.cache.service.gateway_client.invalidate_feeds"
         ) as invalidate:
-            CacheService._purge_surface(surface, dry_run=False)
+            _purge(surface, dry_run=False)
 
         invalidate.assert_not_called()
 
@@ -209,7 +216,7 @@ class TestServiceIntegration:
         with patch(
             "core.cache.service.gateway_client.invalidate_feeds"
         ) as invalidate:
-            CacheService._purge_surface(surface, dry_run=True)
+            _purge(surface, dry_run=True)
 
         invalidate.assert_not_called()
 
@@ -225,6 +232,6 @@ class TestServiceIntegration:
             "core.cache.service.gateway_client.invalidate_feeds",
             return_value=gateway.GatewayPurgeResult(removed=0, error="boom"),
         ):
-            result = CacheService._purge_surface(surface, dry_run=False)
+            result = _purge(surface, dry_run=False)
 
         assert result.gateway_error == "boom"

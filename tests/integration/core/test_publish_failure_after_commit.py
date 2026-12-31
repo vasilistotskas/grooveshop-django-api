@@ -115,7 +115,6 @@ def test_a_purge_replayed_after_a_long_outage_loses_no_surface():
         assert invalidation.run_queued_purge() == [
             "pay_way",
             "regions_countries",
-            "shipping",
         ]
 
 

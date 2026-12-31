@@ -18,7 +18,6 @@ from django.utils import timezone
 from core import celery_app
 from core.cache import edge as edge_cache
 from core.cache import invalidation as cache_invalidation
-from core.cache import nuxt as nuxt_client
 from core.cache.edge import EdgePurgeError
 from core.cache.models import CachePurgeLog
 from core.cache.service import CacheService
@@ -26,6 +25,7 @@ from core.cache.surfaces import SITEMAP_SEO_SURFACE, STORE_PAGES_SURFACE
 from core.exceptions import (
     CacheSurfacesPurgeFailed,
     StorePagesPurgeFailed,
+    StorePagesPurgeRefused,
 )
 from core.monitored_task import MonitoredTask
 from core.publication import release_due_publications
@@ -124,30 +124,23 @@ def release_due_publications_task():
     return {"released": release_due_publications()}
 
 
-@celery_app.task(
-    base=MonitoredTask,
-    max_retries=5,
-    autoretry_for=(StorePagesPurgeFailed,),
-    retry_backoff=True,
-    retry_jitter=True,
-)
-def purge_store_pages_task():
-    """Purge every page the storefront has cached for the current store.
+def _purge_store_surfaces(codes: list[str]) -> dict[str, str | int]:
+    """Purge ``codes`` for the current store; raise for what stayed stale.
 
-    Queued by ``tenant.signals`` when one of the store's feature switches
-    really changes; runs in that store's schema (``TenantTask``).
-
-    Retried while the storefront's purge endpoint fails (unreachable, an
-    error answer): one switch queues one purge, so nothing later would
-    make up for it, and the store would keep showing the feature until
-    each page's copy expired. A purge is idempotent, so a retry is safe.
-    An endpoint that is not configured is reported by ``CacheService``
-    and not retried, since nothing would change.
+    ``StorePagesPurgeFailed``, which the tasks retry, when some failure
+    may pass (no answer, a 408, 429 or 5xx, a lost database).
+    ``StorePagesPurgeRefused``, which fails the task at once, when none
+    can: a wrong token answers 401 again, and a store with no primary
+    domain still has none. A backend this deployment does not configure
+    is no failure (``CacheService`` reports it).
     """
-    report = CacheService.purge([STORE_PAGES_SURFACE], include_related=False)
-    failed = [s.code for s in report.failed_surfaces]
-    if failed and nuxt_client.is_configured():
-        raise StorePagesPurgeFailed(failed)
+    report = CacheService.purge(codes, include_related=False)
+    owed = [s for s in report.failed_surfaces if s.is_owed]
+    if owed:
+        failed = [s.code for s in owed]
+        if any(s.is_transient for s in owed):
+            raise StorePagesPurgeFailed(failed)
+        raise StorePagesPurgeRefused(failed)
     return {"status": "success", "nuxt": report.nuxt_headline}
 
 
@@ -157,6 +150,31 @@ def purge_store_pages_task():
     autoretry_for=(StorePagesPurgeFailed,),
     retry_backoff=True,
     retry_jitter=True,
+    # ``MonitoredTask.on_failure`` logs the ERROR; this keeps Celery's
+    # own second one at INFO.
+    throws=(StorePagesPurgeRefused,),
+)
+def purge_store_pages_task():
+    """Purge every page the storefront has cached for the current store.
+
+    Queued by ``tenant.signals`` when one of the store's feature switches
+    really changes; runs in that store's schema (``TenantTask``).
+
+    Retried while the purge can still succeed (``_purge_store_surfaces``):
+    one switch queues one purge, so nothing later would make up for it,
+    and the store would keep showing the feature until each page's copy
+    expired. A purge is idempotent, so a retry is safe.
+    """
+    return _purge_store_surfaces([STORE_PAGES_SURFACE])
+
+
+@celery_app.task(
+    base=MonitoredTask,
+    max_retries=5,
+    autoretry_for=(StorePagesPurgeFailed,),
+    retry_backoff=True,
+    retry_jitter=True,
+    throws=(StorePagesPurgeRefused,),
 )
 def purge_store_locales_task():
     """Purge what the storefront cached for the current store's languages.
@@ -167,13 +185,7 @@ def purge_store_locales_task():
     lists each language's URLs, so both surfaces go. Retried like
     ``purge_store_pages_task``: one change queues one purge.
     """
-    report = CacheService.purge(
-        [STORE_PAGES_SURFACE, SITEMAP_SEO_SURFACE], include_related=False
-    )
-    failed = [s.code for s in report.failed_surfaces]
-    if failed and nuxt_client.is_configured():
-        raise StorePagesPurgeFailed(failed)
-    return {"status": "success", "nuxt": report.nuxt_headline}
+    return _purge_store_surfaces([STORE_PAGES_SURFACE, SITEMAP_SEO_SURFACE])
 
 
 @celery_app.task(

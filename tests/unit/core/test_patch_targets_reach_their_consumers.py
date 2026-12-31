@@ -1290,10 +1290,6 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
         "shipping_boxnow.views.webhook",
     ),
     (
-        "tests/unit/tenant/test_switch_purges_store_pages.py",
-        "core.cache.nuxt.is_configured",
-    ): ("admin.admin",),
-    (
         "tests/unit/tenant/test_usersessions_middleware.py",
         "django_tenants.utils.schema_context",
     ): (

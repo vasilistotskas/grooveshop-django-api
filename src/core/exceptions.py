@@ -7,7 +7,8 @@ These replace bare ``raise Exception(...)`` in the health-check and
 maintenance tasks. The distinction matters because a bare Exception cannot
 tell "the thing I am monitoring is unhealthy" — a real signal worth
 retrying — from "this task has a bug", which retrying only repeats.
-``StorePagesPurgeFailed`` is the one a task retries (``autoretry_for``);
+``StorePagesPurgeFailed`` and ``CacheSurfacesPurgeFailed`` are the ones
+a task retries; ``StorePagesPurgeRefused`` is what no retry can fix.
 ``HealthCheckFailed`` belongs to ``monitor_system_health``, which
 deliberately never retries, and ``ManagementCommandFailed`` is
 deterministic, so neither is in a retry set.
@@ -16,7 +17,9 @@ Exception Hierarchy:
     CoreTaskError (base)
     ├── HealthCheckFailed    — a monitored dependency reported unhealthy
     ├── ManagementCommandFailed — a wrapped `call_command` did not succeed
-    └── StorePagesPurgeFailed — the storefront did not purge a store's pages
+    ├── StorePagesPurgeFailed — a store's pages were not purged, yet
+    ├── StorePagesPurgeRefused — a store's pages cannot be purged by a retry
+    └── CacheSurfacesPurgeFailed — an edit's surfaces were not purged, yet
 """
 
 from __future__ import annotations
@@ -44,7 +47,7 @@ class HealthCheckFailed(CoreTaskError):
 
 
 class StorePagesPurgeFailed(CoreTaskError):
-    """The storefront's purge endpoint failed to purge a store's pages.
+    """A store's pages were not purged, and a retry can fix it.
 
     Raised so the purge is retried: until it succeeds, the store keeps
     showing a feature it has just switched off.
@@ -53,6 +56,16 @@ class StorePagesPurgeFailed(CoreTaskError):
     def __init__(self, surfaces: list[str]):
         self.surfaces = surfaces
         super().__init__(f"Store page purge failed for {surfaces}")
+
+
+class StorePagesPurgeRefused(CoreTaskError):
+    """A store's pages were not purged, and no retry can fix it."""
+
+    def __init__(self, surfaces: list[str]):
+        self.surfaces = surfaces
+        super().__init__(
+            f"Store page purge failed for {surfaces}; a retry cannot fix it"
+        )
 
 
 class CacheSurfacesPurgeFailed(CoreTaskError):

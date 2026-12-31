@@ -8,25 +8,27 @@ stayed on show until each copy expired.
 
 from __future__ import annotations
 
+import logging
 from types import SimpleNamespace
 from unittest.mock import call, patch
 
 import pytest
+import requests
 from django.conf import settings
 from extra_settings.models import Setting
 
 from core.cache.nuxt import NuxtPurgeResult
-from core.cache.service import PurgeReport, SurfaceResult
 from core.cache.surfaces import STORE_PAGES_SURFACE
-from core.exceptions import StorePagesPurgeFailed
+from core.exceptions import StorePagesPurgeFailed, StorePagesPurgeRefused
 from core.store_settings import declared_default, store_setting
-from core.tasks import purge_store_pages_task
+from core.tasks import purge_store_locales_task, purge_store_pages_task
 from tenant.features import (
     feature_plan_flags,
     feature_setting_gates,
     feature_setting_keys,
     preference_setting_keys,
 )
+from tenant.models import TenantDomain
 from tests.utils.staff import store_tenant
 from tests.utils.store_settings import switch_store_settings
 
@@ -187,35 +189,83 @@ def test_the_task_purges_the_store_pages_surface_alone():
     purge.assert_called_once_with([STORE_PAGES_SURFACE], include_related=False)
 
 
-def failed_purge() -> PurgeReport:
-    return PurgeReport(
-        surfaces=[SurfaceResult(code=STORE_PAGES_SURFACE, nuxt_error="503")]
-    )
+STORE_PURGES = [
+    pytest.param(purge_store_pages_task, 1, id="pages"),
+    # ``store_pages`` and ``sitemap_seo``.
+    pytest.param(purge_store_locales_task, 2, id="locales"),
+]
 
 
-def test_a_failed_purge_is_retried():
-    """One switch queues one purge: if the storefront fails it, nothing
-    later makes up for it, and the feature stays on show."""
-    with (
-        patch(
-            "core.cache.service.CacheService.purge",
-            return_value=failed_purge(),
-        ),
-        patch("core.cache.nuxt.is_configured", return_value=True),
-        pytest.raises(StorePagesPurgeFailed),
-    ):
-        purge_store_pages_task.run()
+@pytest.fixture
+def storefront(settings):
+    """A configured purge endpoint; ``requests.post`` is what answers."""
+    settings.NUXT_INTERNAL_BASE_URL = "http://storefront.test"
+    settings.NUXT_CACHE_PURGE_TOKEN = "token"
+    # An eager retry runs inside ``apply`` only when its ``Retry`` is not
+    # raised out of it.
+    settings.CELERY_TASK_EAGER_PROPAGATES = False
+    with patch("requests.post") as post:
+        post.return_value = answer(200)
+        yield post
 
 
-def test_an_unconfigured_purge_endpoint_is_not_retried():
-    with (
-        patch(
-            "core.cache.service.CacheService.purge",
-            return_value=failed_purge(),
-        ),
-        patch("core.cache.nuxt.is_configured", return_value=False),
-    ):
-        assert purge_store_pages_task.run()["status"] == "success"
+def answer(status: int) -> requests.Response:
+    response = requests.Response()
+    response.status_code = status
+    response._content = b'{"matched": 1, "deleted": 1}'
+    return response
+
+
+def run_for_a_store(task, *, has_domain: bool = True):
+    """The task and every retry it makes, in a store's schema."""
+    tenant = store_tenant("shop_purge")
+    if has_domain:
+        TenantDomain.objects.create(
+            domain="shop-purge.test", tenant=tenant, is_primary=True
+        )
+    return task.apply(headers={"_schema_name": tenant.schema_name})
+
+
+@pytest.mark.parametrize(("task", "surfaces"), STORE_PURGES)
+def test_a_failed_purge_is_retried(storefront, task, surfaces):
+    """One change queues one purge: if the storefront fails it, nothing
+    later makes up for it, and the old pages stay on show."""
+    storefront.return_value = answer(503)
+
+    result = run_for_a_store(task)
+
+    assert isinstance(result.result, StorePagesPurgeFailed)
+    assert storefront.call_count == surfaces * (task.max_retries + 1)
+
+
+@pytest.mark.parametrize(("task", "surfaces"), STORE_PURGES)
+@pytest.mark.parametrize("cause", ["wrong-token", "no-primary-domain"])
+def test_what_no_retry_can_fix_fails_at_once_with_one_error(
+    storefront, caplog, task, surfaces, cause
+):
+    storefront.return_value = answer(401)
+    has_domain = cause == "wrong-token"
+
+    result = run_for_a_store(task, has_domain=has_domain)
+
+    assert result.state == "FAILURE"
+    assert isinstance(result.result, StorePagesPurgeRefused)
+    # One attempt at each surface, sent or refused for want of a host.
+    assert storefront.call_count == (surfaces if has_domain else 0)
+    attempts = [r for r in caplog.records if r.name == "core.cache.nuxt"]
+    assert [r.levelname for r in attempts] == ["WARNING"] * surfaces
+    assert [r.name for r in caplog.records if r.levelno >= logging.ERROR] == [
+        "core.monitored_task"
+    ]
+
+
+def test_an_unconfigured_purge_endpoint_is_no_failure(storefront, settings):
+    settings.NUXT_CACHE_PURGE_TOKEN = ""
+
+    result = run_for_a_store(purge_store_pages_task)
+
+    assert result.result["status"] == "success"
+    storefront.assert_not_called()
 
 
 def test_news_sitemap_switch_purges_robots_and_news(bind_tenant_and_schema):

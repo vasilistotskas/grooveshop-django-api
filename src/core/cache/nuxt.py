@@ -140,7 +140,9 @@ def request_purge(
         host = _current_tenant_host()
     except StoreHostUnresolvedError as exc:
         # Sending this without a host would be a platform-wide purge.
-        logger.error(
+        # A warning, as for a failed request: the caller owns the purge
+        # and reports it once.
+        logger.warning(
             "Nuxt cache purge skipped for store schema %s: %s; the store's "
             "cached pages were not purged",
             exc.schema_name,

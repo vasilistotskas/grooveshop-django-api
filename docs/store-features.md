@@ -444,6 +444,12 @@ its copy of the tenant-resolve payload and a purge before that copy expires
 would re-cache pages rendered from the old list. A save that leaves the list
 unchanged queues nothing.
 
+`purge_store_locales_task` and `purge_store_pages_task` (the purge a feature
+switch queues) are retried, with backoff, while a retry can fix the failure (no
+answer, a 408, 429 or 5xx, a lost database). What no retry can fix (another
+4xx, a store with no primary domain) fails the task at once, logged once at
+ERROR.
+
 ## The admin
 
 The store admin shows a feature by one rule: **a feature's surface is shown

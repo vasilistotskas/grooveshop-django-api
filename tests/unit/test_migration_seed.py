@@ -9,12 +9,14 @@ refuses.
 from __future__ import annotations
 
 import threading
+from collections.abc import Callable
 from types import SimpleNamespace
 
 import pytest
 from django.core.management import call_command
 from django.db import connection, transaction
 from django.test import TransactionTestCase
+from django_tenants.utils import schema_context
 
 from shipping.models import ShippingRate
 from tag.models import Tag
@@ -83,18 +85,34 @@ class TestTheNextTestStartsFromTheSeed(TransactionTestCase):
         assert ShippingRate.objects.count() == seeded
         assert not Tag.objects.exists()
 
+    def test_a_test_that_ends_in_another_schema_leaves_nothing(self):
+        Tag.objects.create(active=True)
+
+        with schema_context("no_such_store"):
+            self._fixture_teardown()
+
+        assert not Tag.objects.exists()
+
     def test_it_waits_for_a_writer_that_has_not_committed(self):
-        written, restoring = threading.Event(), threading.Event()
+        self._it_waits_for(lambda: Tag.objects.create(active=True))
+
+    def test_it_waits_for_a_transaction_that_has_only_read(self):
+        """It may write after the look for tables that hold rows."""
+        self._it_waits_for(Tag.objects.exists)
+
+    def _it_waits_for(self, first: Callable[[], object]) -> None:
+        begun, restoring = threading.Event(), threading.Event()
         failures: list[BaseException] = []
 
         def write_late() -> None:
             with transaction.atomic():
-                Tag.objects.create(active=True)
-                written.set()
+                first()
+                begun.set()
                 restoring.wait(WAIT)
+                Tag.objects.create(active=True)
 
         writer = in_thread(write_late, failures)
-        assert written.wait(WAIT), "the other connection did not write"
+        assert begun.wait(WAIT), "the other connection did not begin"
         restorer = in_thread(
             lambda: migration_seed.restore_snapshot(connection), failures
         )

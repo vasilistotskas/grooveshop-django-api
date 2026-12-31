@@ -58,7 +58,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.db import connections, transaction
 from django.db.models.signals import post_migrate, pre_migrate
 from django.test import TransactionTestCase
-from django_tenants.utils import get_public_schema_name
+from django_tenants.utils import get_public_schema_name, schema_context
 
 SNAPSHOT_SCHEMA = "test_migration_seed"
 
@@ -113,13 +113,14 @@ def restore_snapshot(connection) -> None:
     schema = _quote(connection, SNAPSHOT_SCHEMA)
     with transaction.atomic(using=connection.alias):
         with connection.cursor() as cursor:
-            # Waits, as ``TRUNCATE`` would, for a writer on another
-            # connection that has not committed: its rows are invisible to
-            # the look below and would land in the next test.
+            # Waits, as ``TRUNCATE`` would, for every transaction open on
+            # another connection, one that has only read so far included:
+            # what it writes would be invisible to the look below, or come
+            # after it, and land in the next test.
             cursor.execute(
                 "LOCK TABLE "
                 + ", ".join(_quote(connection, t) for t in tables)
-                + " IN SHARE ROW EXCLUSIVE MODE"
+                + " IN ACCESS EXCLUSIVE MODE"
             )
             # Only the tables that hold rows: a ``TRUNCATE`` of the empty
             # ones gives each of them new files all the same. ``DELETE``
@@ -149,8 +150,10 @@ def restore_snapshot(connection) -> None:
 
 
 def _restore_instead_of_flush(test_case: TransactionTestCase) -> None:
-    for alias in test_case._databases_names(include_mirrors=False):
-        restore_snapshot(connections[alias])
+    # The seed is the public schema's, wherever the test left the connection.
+    with schema_context(get_public_schema_name()):
+        for alias in test_case._databases_names(include_mirrors=False):
+            restore_snapshot(connections[alias])
 
 
 def _on_post_migrate(sender, using, plan=None, **kwargs) -> None:

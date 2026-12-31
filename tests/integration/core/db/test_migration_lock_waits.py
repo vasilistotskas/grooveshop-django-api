@@ -35,6 +35,7 @@ from core.db.migration_operations import (
     AddIndexAdaptively,
     AddUniqueConstraintAdaptively,
 )
+from tests import migration_seed
 
 
 def _lock_timeout() -> str:
@@ -54,8 +55,15 @@ def _a_pod_reading(table: str) -> Generator[None]:
 
 @pytest.mark.django_db
 class TestTheMigrateCommand:
-    def test_a_lock_a_pod_holds_fails_the_migration_fast(self, settings):
+    def test_a_lock_a_pod_holds_fails_the_migration_fast(
+        self, settings, monkeypatch
+    ):
         settings.DB_MIGRATION_LOCK_TIMEOUT_MS = 50
+        # The suite's own restore before new migrations locks every table, so
+        # it would wait for the pod in the migration's place.
+        monkeypatch.setattr(
+            migration_seed, "restore_snapshot", lambda connection: None
+        )
 
         executor = MigrationExecutor(connection)
         for migration, _ in executor.migration_plan(

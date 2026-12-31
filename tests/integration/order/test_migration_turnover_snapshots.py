@@ -28,6 +28,10 @@ def _settle_deferred_constraints():
 
 
 class TestTurnoverSnapshotsMigration(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        migrate_to(BEFORE)
+
     def _order_before(self):
         apps = migrate_to(BEFORE)
         Order = apps.get_model("order", "Order")

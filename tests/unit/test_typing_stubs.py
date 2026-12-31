@@ -195,6 +195,18 @@ COPIES = {
             "SimpleRateThrottle: cache: CustomCache",
         ],
     ),
+    "django-stubs/test/testcases.pyi": (
+        "django-stubs",
+        [],
+        [
+            (
+                "TransactionTestCase: @classmethod\n"
+                "def _databases_names(cls, include_mirrors: bool=True) ->"
+                " list[str]:\n    ..."
+            ),
+            "TransactionTestCase: def _fixture_teardown(self) -> None:\n    ...",
+        ],
+    ),
     "django-stubs/middleware/csrf.pyi": (
         "django-stubs",
         [],

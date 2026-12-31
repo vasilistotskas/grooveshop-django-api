@@ -5,9 +5,11 @@ every later query on that table queues behind it, so a deploy that waits is
 an outage of the table. ``core.db.migrate_command`` bounds each wait by
 ``settings.DB_MIGRATION_LOCK_TIMEOUT_MS`` (#1106).
 
-A second session holds the lock here, as a pod would. The migration
-unapplied is the last of ``blog`` that alters ``blog_blogpost``, inside the
-test's own transaction, which puts it back.
+A second session holds the lock here, as a pod would. The command applies
+a migration of ``blog`` that alters ``blog_blogpost``: the test's own
+transaction marks it, and every migration after it, unapplied, and puts the
+rows back. Reaching the same state by reversing the schema takes over a
+minute of Django's state rendering (measured 2026-12-31).
 """
 
 from __future__ import annotations
@@ -17,12 +19,14 @@ import time
 from collections.abc import Generator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
+from io import StringIO
 
 import psycopg
 import pytest
 from django.apps import apps as global_apps
 from django.core.management import call_command
 from django.db import OperationalError, connection, models, transaction
+from django.db.migrations.executor import MigrationExecutor
 from django.db.migrations.state import ProjectState
 from psycopg.errors import LockNotAvailable
 
@@ -31,6 +35,7 @@ from core.db.migration_operations import (
     AddIndexAdaptively,
     AddUniqueConstraintAdaptively,
 )
+from tests import migration_seed
 
 
 def _lock_timeout() -> str:
@@ -50,8 +55,24 @@ def _a_pod_reading(table: str) -> Generator[None]:
 
 @pytest.mark.django_db
 class TestTheMigrateCommand:
-    def test_a_lock_a_pod_holds_fails_the_migration_fast(self, settings):
+    def test_a_lock_a_pod_holds_fails_the_migration_fast(
+        self, settings, monkeypatch
+    ):
         settings.DB_MIGRATION_LOCK_TIMEOUT_MS = 50
+        # The suite's own restore before new migrations locks every table, so
+        # it would wait for the pod in the migration's place.
+        monkeypatch.setattr(
+            migration_seed, "restore_snapshot", lambda connection: None
+        )
+
+        executor = MigrationExecutor(connection)
+        for migration, _ in executor.migration_plan(
+            [("blog", "0036_copy_seo_into_translations")]
+        ):
+            executor.recorder.record_unapplied(
+                migration.app_label, migration.name
+            )
+        out = StringIO()
 
         with (
             _a_pod_reading("blog_blogpost"),
@@ -61,11 +82,15 @@ class TestTheMigrateCommand:
             call_command(
                 Command(),
                 "blog",
-                "0036_copy_seo_into_translations",
-                verbosity=0,
+                "0037_remove_shared_seo_fields",
+                stdout=out,
             )
 
         assert isinstance(caught.value.__cause__, LockNotAvailable)
+        # The wait was the migration's own, not one before it started.
+        assert (
+            "Applying blog.0037_remove_shared_seo_fields..." in out.getvalue()
+        )
 
     def test_its_statements_run_under_the_setting(self, settings, monkeypatch):
         settings.DB_MIGRATION_LOCK_TIMEOUT_MS = 1234

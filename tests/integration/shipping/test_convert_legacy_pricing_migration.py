@@ -22,6 +22,7 @@ import importlib
 from decimal import Decimal
 
 import pytest
+from django.db import transaction
 from extra_settings.models import Setting
 
 from country.models import Country
@@ -34,6 +35,16 @@ BEFORE_ZONES = ("shipping", "0021_drop_acs_smartpoint_setting")
 class _SchemaEditor:
     class connection:
         alias = "default"
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _before_the_zones(django_db_setup, django_db_blocker):
+    """Rolls back once for the module: each test's ``apps`` then has nothing
+    left to unapply."""
+    with django_db_blocker.unblock(), transaction.atomic():
+        migrate_to(BEFORE_ZONES)
+        yield
+        transaction.set_rollback(True)
 
 
 @pytest.fixture

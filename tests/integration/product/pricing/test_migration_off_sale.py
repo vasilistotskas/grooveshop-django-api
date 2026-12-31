@@ -32,6 +32,10 @@ def ago(days: float) -> datetime:
 class RunsTheMigration(TestCase):
     __test__ = False
 
+    @classmethod
+    def setUpTestData(cls):
+        migrate_to(cls.BEFORE)
+
     BEFORE: tuple[str, str]
     AFTER: tuple[str, str]
 

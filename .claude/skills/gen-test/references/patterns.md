@@ -636,7 +636,7 @@ def test_admin_can_access_any_resource(self):
   was registered `robust=True`
 - Keeps every migration-seeded row (countries, pay ways, shipping providers,
   settings, …) present in every test: `tests/migration_seed.py` restores the
-  seed after each flush. Need a table without its seed? Delete it inside the
+  seed at the end of each transactional test. Need a table without its seed? Delete it inside the
   test's own transaction (`setUpTestData` or the test body)
 - Clears the `Site` cache and closes idle connections
 

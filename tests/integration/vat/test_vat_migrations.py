@@ -11,6 +11,7 @@ the ``TestCase`` transaction undoes the schema changes.
 
 from __future__ import annotations
 
+import pytest
 from django.db import IntegrityError, connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TestCase
@@ -21,6 +22,13 @@ PRODUCT_BEFORE = ("product", "0069_product_vat_required")
 PRODUCT_AFTER = ("product", "0070_product_vat_not_null")
 VAT_BEFORE = ("vat", "0009_field_verbose_names")
 VAT_AFTER = ("vat", "0010_vat_value_unique")
+
+
+@pytest.fixture
+def _clear_seeded_vat_rates():
+    """Stands in for the package's autouse fixture, which deletes through the
+    current models: these tests run on an older schema, rolled back once for
+    the class, and the ones that count rates delete them themselves."""
 
 
 def _vat_id_is_nullable() -> bool:
@@ -39,6 +47,10 @@ def _settle_deferred_constraints():
 
 
 class TestProductVatNotNull(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        migrate_to(PRODUCT_BEFORE)
+
     def test_it_is_a_contract_of_the_expand_migration(self):
         executor = MigrationExecutor(connection)
         migration = executor.loader.get_migration(*PRODUCT_AFTER)
@@ -86,6 +98,10 @@ class TestProductVatNotNull(TestCase):
 
 
 class TestVatValueUnique(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        migrate_to(VAT_BEFORE)
+
     def test_it_refuses_existing_duplicates_without_changing_them(self):
         Vat = migrate_to(VAT_BEFORE).get_model("vat", "Vat")
         Vat.objects.all().delete()

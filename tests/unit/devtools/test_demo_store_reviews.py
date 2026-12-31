@@ -33,6 +33,7 @@ from product.models import (
     Product,
     ProductReview,
 )
+from tests.unit.devtools.conftest import seeded_demo_store
 
 
 class TestReviewPlan(TestCase):
@@ -191,21 +192,26 @@ class TestReviewPlan(TestCase):
         assert moved.key != order.key
 
 
+def _an_online_pay_way():
+    if not PayWay.objects.filter(settlement=PaySettlement.ONLINE).exists():
+        PayWayFactory.create_online_payment()
+
+
+@pytest.mark.django_db
 class TestReviewSeed:
-    """The seeder writes the plan, silently, and a second run is a no-op."""
+    """The seeder writes the plan, and a second run is a no-op."""
 
-    @pytest.fixture
-    def seeded(self, demo_tenant, monkeypatch):
-
-        monkeypatch.setattr(catalogue, "ensure_assets", lambda keys: {})
-        monkeypatch.setattr(
-            catalogue, "storage_name", lambda key: f"uploads/{key}.avif"
-        )
-        catalogue.seed_categories()
-        catalogue.seed_products()
-        if not PayWay.objects.filter(settlement=PaySettlement.ONLINE).exists():
-            PayWayFactory.create_online_payment()
-        return catalogue.seed_reviews()
+    @pytest.fixture(scope="class")
+    @classmethod
+    def seeded(cls, django_db_setup, django_db_blocker):
+        with seeded_demo_store(
+            django_db_blocker,
+            catalogue.seed_categories,
+            catalogue.seed_products,
+            _an_online_pay_way,
+            catalogue.seed_reviews,
+        ) as report:
+            yield report
 
     def test_every_planned_review_is_written_and_verified(self, seeded):
 
@@ -323,14 +329,13 @@ class TestReviewSeed:
         assert report["reviews_removed"] == 1
         assert not ProductReview.objects.filter(pk=stray.pk).exists()
 
-    def test_seeding_is_silent(
-        self,
-        demo_tenant,
-        monkeypatch,
-        settings,
-        django_capture_on_commit_callbacks,
-    ):
 
+class TestTheReviewSeedingRun:
+    """What one run of ``seed_reviews`` does beside the rows, on a store
+    that has no review yet."""
+
+    @pytest.fixture
+    def products(self, demo_tenant, monkeypatch):
         monkeypatch.setattr(catalogue, "ensure_assets", lambda keys: {})
         monkeypatch.setattr(
             catalogue, "storage_name", lambda key: f"uploads/{key}.avif"
@@ -338,8 +343,13 @@ class TestReviewSeed:
         catalogue.seed_categories()
         catalogue.seed_products()
 
-        if not PayWay.objects.filter(settlement=PaySettlement.ONLINE).exists():
-            PayWayFactory.create_online_payment()
+    def test_seeding_is_silent(
+        self,
+        products,
+        settings,
+        django_capture_on_commit_callbacks,
+    ):
+        _an_online_pay_way()
 
         mail.outbox = []
         with (
@@ -352,15 +362,8 @@ class TestReviewSeed:
         dispatched.assert_not_called()
 
     def test_reviews_are_still_written_without_an_online_pay_way(
-        self, demo_tenant, monkeypatch
+        self, products
     ):
-
-        monkeypatch.setattr(catalogue, "ensure_assets", lambda keys: {})
-        monkeypatch.setattr(
-            catalogue, "storage_name", lambda key: f"uploads/{key}.avif"
-        )
-        catalogue.seed_categories()
-        catalogue.seed_products()
         PayWay.objects.all().delete()
 
         report = catalogue.seed_reviews()

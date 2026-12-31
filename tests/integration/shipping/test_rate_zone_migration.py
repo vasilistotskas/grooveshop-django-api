@@ -30,6 +30,10 @@ def _settle_deferred_constraints():
 
 
 class TestRatesMoveIntoZones(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        migrate_to(BEFORE)
+
     def _rates_before(self, *countries: str) -> None:
         apps = migrate_to(BEFORE)
         Country = apps.get_model("country", "Country")
@@ -164,6 +168,10 @@ def _country_name(apps, code: str) -> str:
 
 
 class TestTheBackfillIsSafeToRunAgain(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        migrate_to(BEFORE)
+
     def test_a_name_another_zone_has_takes_the_country_code(self):
         apps = migrate_to(BEFORE)
         Country = apps.get_model("country", "Country")
@@ -252,6 +260,10 @@ class TestTheContractRerun(TestCase):
     """What the release before writes during the rollout, as the contract
     release finds it when it runs ``0024``'s function again."""
 
+    @classmethod
+    def setUpTestData(cls):
+        migrate_to(AFTER)
+
     def _greece(self, apps):
         Zone = apps.get_model("shipping", "ShippingZone")
         Rate = apps.get_model("shipping", "ShippingRate")
@@ -317,6 +329,10 @@ class TestTheContractRerun(TestCase):
 
 class TestTheZoneBecomesRequired(TestCase):
     """``0026`` and ``0027``, as a store meets them."""
+
+    @classmethod
+    def setUpTestData(cls):
+        migrate_to(("shipping", "0025_shipping_rate_zone_required"))
 
     def test_a_zone_less_rate_is_zoned_and_the_column_is_tightened(self):
         apps = migrate_to(("shipping", "0025_shipping_rate_zone_required"))

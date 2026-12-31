@@ -210,7 +210,7 @@ def _migrate_the_public_schema_only(self, *args, **options):
 
 _MigrateSchemasCommand.handle = _migrate_the_public_schema_only
 
-# Migration-seeded rows survive every ``flush`` — see the module.
+# Every test starts from the migration-seeded rows — see the module.
 from tests import migration_seed  # noqa: E402
 from tests.utils.emails import open_email_gates  # noqa: E402, F401
 
@@ -237,16 +237,12 @@ _test_db_options = with_test_session_options(
 # Disable the psycopg connection pool for the test suite. Pooling
 # extends connection lifetimes per-process so that ``conn.close()`` on
 # a Django wrapper hands the underlying socket back to the pool rather
-# than terminating the Postgres session. That bites on
-# TransactionTestCase teardown: pytest-django's ``flush`` step issues
-# TRUNCATE against every table, which blocks behind any other session
-# still holding row-level locks (e.g. an async test's lingering
-# ``database_sync_to_async`` connection). When the truncate stalls or
-# fails, the next test in the same worker observes leaked rows
-# (e.g. ``InvoiceCounter`` for year 2026 already present, breaking
-# ``test_allocate_creates_counter_on_first_call``). With pooling off,
-# ``conn.close()`` actually terminates the session, freeing locks
-# immediately.
+# than terminating the Postgres session. That bites at the end of a
+# transactional test: the restore of the seed (``tests/migration_seed.py``)
+# locks every table, and so waits for any other session still writing
+# (e.g. an async test's lingering ``database_sync_to_async``
+# connection). With pooling off, ``conn.close()`` actually terminates
+# the session, freeing locks immediately.
 _test_db_options.pop("pool", None)
 settings.DATABASES["default"]["OPTIONS"] = _test_db_options
 
@@ -446,7 +442,7 @@ def _assert_english_locale_if_marked(request):
 
 
 def _is_transactional(request) -> bool:
-    """Whether the test really commits, and ends with a ``flush``.
+    """Whether the test really commits, and ends with the seed restored.
 
     pytest-django's own rule (``pytest_django.fixtures._django_db_helper``)
     for pytest-style tests; a Django ``TransactionTestCase`` (not a
@@ -564,7 +560,7 @@ def _close_db_connections_after_test(request):
        accessed by other users')`` during ``TransactionTestCase``
        teardown — async helpers, Channels async-to-sync wrappers, and
        Celery EAGER task bodies leave per-thread connections behind that
-       the test runner's ``flush`` step can't preempt.
+       the end of the test can't preempt.
     2. Pool exhaustion mid-suite — psycopg's pool caps connections per
        process, and EAGER signal cascades open many short-lived ones
        that linger on the pool's free-list well after the test ends.

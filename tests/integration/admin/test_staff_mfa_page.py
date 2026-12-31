@@ -35,6 +35,7 @@ from kombu.exceptions import OperationalError
 
 from admin import staff_mfa
 from admin.staff_mfa import Step
+from core.session_store import SessionStore
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tenant.models import DeferredDispatch, PlatformStaffToken
 from tenant.staff_login_limits import StaffLoginUnavailable
@@ -778,6 +779,27 @@ class TestTwoAtOnce:
             person.app_secret(): person.unused_codes()
         }
         assert [_signed_in(browser) for browser in browsers].count(True) == 1
+
+    def test_a_session_that_ends_under_a_first_request_answers_as_ever(
+        self, person, settings
+    ):
+        """The first one after the secret key was replaced, which has the
+        session's new hash to save."""
+        client = person.browser()
+        key = client.session.session_key
+        settings.SECRET_KEY_FALLBACKS = [settings.SECRET_KEY]
+        settings.SECRET_KEY = "a-new-secret-key-for-this-test-alone"
+        hold_account = staff_mfa.hold_account
+
+        def once_it_ended(user):
+            SessionStore().delete(key)
+            return hold_account(user)
+
+        with patch.object(staff_mfa, "hold_account", once_it_ended):
+            answer = client.post(page_url(), {"step_posted": "code"})
+
+        assert answer.status_code == 302
+        assert not SessionStore().exists(key)
 
     def test_a_double_submit_of_the_proof_signs_nobody_out(self, person):
         """The first gives the session a new key; the second, under the old

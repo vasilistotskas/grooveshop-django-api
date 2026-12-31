@@ -122,9 +122,11 @@ cache-invalidated by the rewrite, and `updated_at` keeps its value.
   `STAGING_DOMAIN_SUFFIXES`. The label is `staging` with optional hyphenated
   parts around it (`staging`, `<name>-staging`, `staging-<name>`), matched whole, never as a
   substring. A store's [web push](web-push.md) key pair is cleared with them,
-  and staging sends a push only for a store whose pair is in that document
+  and its devices are deleted. A store whose pair is in that document
   (`vapid_private_key` and `vapid_public_key`, from one call of
-  `tenant.validators.generate_vapid_keys`).
+  `tenant.validators.generate_vapid_keys`; one without the other is refused)
+  gets that one; any other gets a
+  pair of its own with its next save.
 - **Deleted**: the answers to the forms of a store's pages (a store asks what
   it likes, so no rule can tell a name from a colour), sessions, Knox tokens, MFA and WebAuthn authenticators, social
   accounts and tokens, e-mail confirmations, OIDC tokens, GDPR export rows, reading streaks and badge preferences,

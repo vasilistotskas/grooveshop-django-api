@@ -40,6 +40,7 @@ from devtools.anonymise import engine, guard, rules, scan
 from devtools.anonymise.credentials import arm_credentials
 from giftcard.factories import GiftCardFactory
 from giftcard.models import GiftCard
+from notification.models import PushSubscription
 from order.factories.order import OrderFactory
 from order.models import Order
 from promotion.factories.promotion import (
@@ -50,6 +51,8 @@ from promotion.models import PromotionCode
 from search.models import SearchQuery
 from shipping_acs.factories import AcsShipmentFactory
 from tenant.models import Tenant, TenantDomain
+from tenant.validators import generate_vapid_keys
+from tests.utils.push import Browser
 from user.factories.account import UserAccountFactory
 from user.factories.address import UserAddressFactory
 from user.models import SubscriptionTopic, UserAccount, UserSubscription
@@ -617,6 +620,42 @@ def test_arming_refuses_a_database_that_was_not_anonymised(seeded, staging):
         arm_credentials(
             f'{{"{tenant.schema_name}": {{"stripe_secret_key": "x"}}}}'
         )
+
+
+def test_staging_arms_a_whole_push_key_pair_or_none(seeded, staging):
+    tenant, _ = seeded
+    _stage_domain(tenant)
+    private, public = generate_vapid_keys()
+    with tenant_context(tenant):
+        Browser().register(UserAccountFactory())
+
+    def arm(**values) -> dict[str, list[str]]:
+        return arm_credentials(json.dumps({tenant.schema_name: values}))
+
+    with pytest.raises(ValueError, match="a private and a public key"):
+        arm(vapid_private_key=private, stripe_secret_key="sk_test_own")
+    row = Tenant.objects.get(pk=tenant.pk)
+    assert row.vapid_private_key != private
+    assert row.stripe_secret_key != "sk_test_own"
+
+    written = arm(
+        vapid_private_key=private,
+        vapid_public_key=public,
+        stripe_secret_key="sk_test_own",
+    )
+
+    assert written == {
+        tenant.schema_name: [
+            "stripe_secret_key",
+            "vapid_private_key",
+            "vapid_public_key",
+        ]
+    }
+    row = Tenant.objects.get(pk=tenant.pk)
+    assert (row.vapid_private_key, row.vapid_public_key) == (private, public)
+    assert row.stripe_secret_key == "sk_test_own"
+    with tenant_context(tenant):
+        assert not PushSubscription.objects.exists()
 
 
 def test_no_credentials_supplied_means_none_written(seeded, staging):

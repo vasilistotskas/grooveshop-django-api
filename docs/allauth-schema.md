@@ -115,23 +115,64 @@ thirtieth day. One who stays away goes on with a new token as long as the sessio
 row lasts, fourteen days from the last time it was saved, and never past thirty days
 from the sign-in. Every token of a session counts its age from the last sign-in
 (`created_at` of allauth's row of the session): a passkey used over a session that is
-signed in starts it anew; a changed email address does not, since its code proves the new
-mailbox and allauth asks for no fresh confirmation of the person
-(`ACCOUNT_REAUTHENTICATION_REQUIRED` is off).
+signed in starts it anew, for the token the session has too; a changed email address
+does not, since its code proves the new mailbox and allauth asks for no fresh
+confirmation of the person (`ACCOUNT_REAUTHENTICATION_REQUIRED` is off).
 
-**A new key for the same session.** When the secret key was replaced, Django gives a
-signed-in session a new key. Whatever names a session by its key moves with it, in
-the same transaction, in a receiver of `core.session_store.session_key_changed`; a
-new field that holds such a key fails `tests/unit/core/test_session_key_fields.py`
-until that is decided. A session ended from another one while it is getting its new key
-ends under that key; when the ending is the first of the two, by milliseconds, it does
-not reach the new key, and that session goes on until it is ended again. The two can
-also wait for each other: PostgreSQL then stops one of them, and nothing of it is kept.
+**The session's name stays.** A customer's session keeps its key (`X-Session-Token`)
+from the sign-in to its end. When the secret key was replaced and the former one is still
+accepted (`SECRET_KEY_FALLBACKS`), Django checks the session against the former key once
+more and asks for a new name. The name is random and signed with nothing, so
+`core.session_store` keeps it, and the first request saves the session with the hash that
+goes with the new secret key: the answer brings no new token, and of two such requests at
+once both save the same. If that request fails, the next one saves it.
+
+Only a request that comes with the session itself saves the new hash: allauth's API with
+`X-Session-Token`, and a page with the session's cookie. A request with the API token
+(`Authorization: Bearer`) does not, although it keeps the session alive, and neither does
+the list of sessions for the others in it. A login that made none of the first kind while
+the former key was accepted ends when that key goes, its API token included. So
+`SECRET_KEY_FALLBACK` stays for 30 days after the replacement: no login gets older than
+that without a new sign-in (`KNOX_ABSOLUTE_MAX_AGE`), which makes its hash with the new key.
+
+A staff member's session gets a new key in the admin when they change their password or
+their second factor, so that a copy of their cookie is left behind. What names it by the
+key moves with it, in the same transaction, in a receiver of
+`core.session_store.session_key_changed`; a new field that holds a session's key fails
+`tests/unit/core/test_session_key_fields.py` until that is decided. One that was ended
+meanwhile gets no new key.
+
+**The order of the locks.** Whatever ends, moves or dates a login, or gives it a push
+device, locks in one order, written down in `user.services.logins`:
+
+1. the account's row, and of several accounts the one with the lower id first;
+2. the session's API token, then its link (`user.LoginToken`);
+3. the session's row in `django_session`;
+4. what names the session by its key: allauth's row of it, the push devices.
+
+For one session a path leaves out what it does not touch and never goes back, so of two
+at once one waits for the other. The row of a signed-in session goes, or gets a new key (a
+staff member's), only under the account's lock: the session engine sends
+`core.session_store.session_row_changing` before it touches the row. A sign-in over
+somebody else's session ends that one, and takes both accounts first
+(`UserAccountAdapter.login`).
+
+What does not follow the order:
+
+* An answer that gives a session a token does not take the account. It touches one session
+  only, and keeps to the rest of the order.
+* A sign-in as somebody else that carries a session which signs its own customer in no
+  longer (from before a new password). Django ends that session as it reads it, before the
+  request says who signs in, so that customer's account comes first whatever its id. It
+  can cross only what holds both accounts, such as a deletion of several logins in the
+  admin, or a second such sign-in the other way round. PostgreSQL then stops one of them.
+* allauth's own clean-up of the list of sessions, which deletes rows whose session is gone.
 
 The shopping assistant's cart token ([`docs/cart-agent-token.md`](cart-agent-token.md))
 asks the same. An open socket belongs to the session: it asks whether that signs the
-customer in, whatever token or key the session has by now, so it goes on when the token
-was replaced, taken by the limit or ran out. It asks when it has joined its group and
+customer in, whatever token the session has by now, so it goes on when the token
+was replaced, taken by the limit or ran out, and ends thirty days after the sign-in as the
+token does. It asks when it has joined its group and
 when a sign-out or another ending tells the customer's sockets to look (`push_force_logout`), and closes
 with 4003. After an ending that tells nobody (a session that ran out, a deactivated
 customer) it asks at the next ping or before the next message, at most once in
@@ -147,7 +188,7 @@ goes on, and the next look due asks again.
 
 `UserSessionsAdapter` and the `user_logged_out` receiver delete the token of a
 session that ends (`user.services.logins.clear_up`), so that ended ones do not use
-up the customer's limit; the nightly clean-up deletes what is left. No refusal waits
+up the customer's limit; the weekly clean-up deletes what is left. No refusal waits
 for either. Two endings at once wait for each other. A request whose own session is
 ended while it runs answers the 410 that its next one gets, and changes nothing where
 the view runs in a transaction (all but those that wait on a provider, `urls._atomic`).
@@ -173,9 +214,8 @@ The change ends every login of the customer but the one that made it
   customer picks another of their verified addresses. The client stores it; the
   old token answers 401 from then on. `X-Session-Token` stays the same.
 * Every other session (410), API token, WebSocket ticket and AI agent token of
-  the customer ends. A session ends in the cache at the commit too
-  (`src/core/session_store.py`, the project's `SESSION_ENGINE`). Their sockets
-  close; those of the session that goes on stay open.
+  the customer ends. Their sockets close; those of the session that goes on stay
+  open.
 * A request with no signed-in app session of that customer (a sign-up confirming
   its address, allauth's own pages) gets no token from the change; the sign-up's
   sign-in brings its own. A password reset finished in a signed-in session gets

@@ -206,18 +206,24 @@ def test_an_app_connected_in_the_same_session_ends_its_editors(person, store):
     assert _editor_status(_editor(client)) == status.HTTP_200_OK
 
 
-def test_a_replaced_secret_key_ends_no_editor(person, store, settings):
+def test_a_replaced_secret_key_ends_no_admin_session_and_no_editor(
+    person, store, settings
+):
     client = _signed_in(person)
     former = client.session.session_key
     editor, unspent = _editor(client), _ticket_from_the_admin(client)
     settings.SECRET_KEY_FALLBACKS = [settings.SECRET_KEY]
     settings.SECRET_KEY = "a-new-secret-key-for-this-test-alone"
 
-    client.get(reverse("admin:two_step_verification"))
-
-    assert client.session.session_key != former
-    assert _editor_status(editor) == status.HTTP_200_OK
+    page = reverse("admin:two_step_verification")
+    assert client.get(page).status_code == status.HTTP_200_OK
     later = staff_session.open_session(unspent).token
+    # What that request saved is enough without the former key.
+    settings.SECRET_KEY_FALLBACKS = []
+
+    assert client.session.session_key == former
+    assert client.get(page).status_code == status.HTTP_200_OK
+    assert _editor_status(editor) == status.HTTP_200_OK
     assert _editor_status(later) == status.HTTP_200_OK
 
 

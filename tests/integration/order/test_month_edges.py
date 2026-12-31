@@ -343,7 +343,10 @@ class TestASaleRefundedBeforeItsReceipt:
             created_at=left + timedelta(days=10)
         )
 
-        assert _listed((date(2026, 2, 1), date(2026, 2, 15))) == {}
+        assert (
+            _orders((date(2026, 2, 1), date(2026, 2, 15)), Edge.NO_RECEIPT)
+            == []
+        )
 
     def test_in_part_still_waits_for_its_receipt(self):
         order = _order(LAST_OF_FEBRUARY)

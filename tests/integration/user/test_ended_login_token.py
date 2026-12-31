@@ -450,20 +450,6 @@ def test_a_session_of_another_account_or_of_staff_is_no_login(account):
         assert _token_status(account, own) == status.HTTP_401_UNAUTHORIZED
 
 
-def test_a_replaced_secret_key_ends_no_login(account, settings):
-    own = _sign_in(account)
-    settings.SECRET_KEY_FALLBACKS = [settings.SECRET_KEY]
-    settings.SECRET_KEY = "a-new-secret-key-for-this-test-alone"
-    assert _token_status(account, own) == status.HTTP_200_OK
-
-    # Django gives the session a new key when it is next read.
-    read = _call("get", "/auth/session", session=own.session)
-
-    session = read.json()["meta"]["session_token"]
-    assert session != own.session
-    assert _works(account, Login(session, own.api)) == LIVE
-
-
 def test_a_staff_members_sign_out_ends_no_customers_login(account):
     login = _sign_in(account)
     client = Client()

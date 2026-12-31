@@ -17,7 +17,7 @@ from django.test import RequestFactory
 from django_tenants.utils import schema_context
 from knox.models import get_token_model
 
-from core.api.tokens import login_of, session_key_of
+from core.api.tokens import session_key_of
 from core.session_store import SessionStore
 from notification import devices
 from notification.models.push import PushSubscription
@@ -121,21 +121,6 @@ def _bound_to(store: str, call):
     return bound
 
 
-def test_an_ending_while_the_session_gets_a_new_key_removes_its_device(store):
-    account = UserAccountFactory(num_addresses=0)
-    with schema_context(store):
-        former = Browser().register(account).session_key
-    listed = UserSession.objects.get(session_key=former)
-
-    _while_the_first_is_uncommitted(
-        _bound_to(store, lambda: SessionStore(former).cycle_key()),
-        _bound_to(store, lambda: get_adapter().end_sessions([listed])),
-    )
-
-    assert not PushSubscription.objects.exists()
-    assert not Session.objects.exists()
-
-
 def _sign_out(session_key: str) -> None:
     request = RequestFactory().post("/")
     request.session = SessionStore(session_key)
@@ -165,37 +150,12 @@ def _registration(account, token):
     """A registration by a request that came with *token*."""
     return lambda: devices.subscribe(
         account,
-        login_of(token.digest),
+        session_key_of(token),
         endpoint=ENDPOINT,
         keys=Browser().keys,
         language="en",
         family="Firefox",
     )
-
-
-@pytest.mark.parametrize("first", ["the key change", "the registration"])
-def test_a_registration_while_its_session_gets_a_new_key_follows_it(
-    store, first
-):
-    account = UserAccountFactory(num_addresses=0)
-    token, _ = signed_in_token(account)
-    former = session_key_of(token)
-    registered: list[bool] = []
-    register = _registration(account, token)
-    steps = [
-        lambda: SessionStore(former).cycle_key(),
-        lambda: registered.append(register()),
-    ]
-    if first == "the registration":
-        steps.reverse()
-
-    _while_the_first_is_uncommitted(*(_bound_to(store, step) for step in steps))
-
-    assert registered == [True]
-    [session] = Session.objects.all()
-    assert session.session_key != former
-    [device] = PushSubscription.objects.all()
-    assert device.session_key == session.session_key
 
 
 def test_a_sign_out_during_its_own_registration_leaves_no_device(store):

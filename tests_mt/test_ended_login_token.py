@@ -16,6 +16,7 @@ from allauth.usersessions.models import UserSession
 from django.conf import settings
 from django.contrib.admin import AdminSite
 from django.contrib.sessions.models import Session
+from django.core.cache import cache
 from django.db import connection
 from django.test import RequestFactory
 from django.urls import reverse
@@ -185,8 +186,7 @@ def test_an_editor_belongs_to_the_admin_sign_in_of_its_store(
 def test_a_replaced_secret_key_signs_no_staff_out_of_a_stores_admin(
     mt_tenant, settings
 ):
-    """Django gives the session a new key as it restores it: in the store,
-    where its row is, though the person's is in ``public``."""
+    """The session's row is in the store, the person's in ``public``."""
     with schema_context(get_public_schema_name()):
         staff = UserAccount.objects.create_user(
             email="mt-secret@example.com",
@@ -210,19 +210,18 @@ def test_a_replaced_secret_key_signs_no_staff_out_of_a_stores_admin(
     settings.SECRET_KEY_FALLBACKS = [settings.SECRET_KEY]
     settings.SECRET_KEY = "a-new-secret-key-for-this-test-alone"
 
-    pages = [
-        client.get(reverse("admin:two_step_verification")).status_code
-        for _ in range(2)
-    ]
+    pages = [client.get(reverse("admin:two_step_verification")).status_code]
+    # What that request saved is enough without the former key.
+    settings.SECRET_KEY_FALLBACKS = []
+    cache.clear()
+    pages.append(client.get(reverse("admin:two_step_verification")).status_code)
 
     assert pages == [200, 200]
-    session_key = client.cookies[settings.SESSION_COOKIE_NAME].value
-    assert session_key != former
+    assert client.cookies[settings.SESSION_COOKIE_NAME].value == former
     with schema_context(get_public_schema_name()):
-        assert not Session.objects.filter(session_key=session_key).exists()
-        # The same row in the list, with the time of the sign-in.
+        assert not Session.objects.filter(session_key=former).exists()
         assert list(UserSession.objects.values_list("pk", "session_key")) == [
-            (listed.pk, session_key)
+            (listed.pk, former)
         ]
     editor = TenantClient(mt_tenant).get(
         reverse("builder:staff-session"),

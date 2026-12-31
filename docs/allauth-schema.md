@@ -115,20 +115,25 @@ thirtieth day. One who stays away goes on with a new token as long as the sessio
 row lasts, fourteen days from the last time it was saved, and never past thirty days
 from the sign-in. Every token of a session counts its age from the last sign-in
 (`created_at` of allauth's row of the session): a passkey used over a session that is
-signed in starts it anew, for the token the session has too; a changed email address does not, since its code proves the new
-mailbox and allauth asks for no fresh confirmation of the person
-(`ACCOUNT_REAUTHENTICATION_REQUIRED` is off).
+signed in starts it anew, for the token the session has too; a changed email address
+does not, since its code proves the new mailbox and allauth asks for no fresh
+confirmation of the person (`ACCOUNT_REAUTHENTICATION_REQUIRED` is off).
 
-**A new key for the same session.** When the secret key was replaced, Django gives a
-signed-in session a new key. Whatever names a session by its key moves with it, in
-the same transaction, in a receiver of `core.session_store.session_key_changed`; a
-new field that holds such a key fails `tests/unit/core/test_session_key_fields.py`
-until that is decided. A session ended from another one while it is getting its new key
-ends under that key; when the ending is the first of the two, the session gets no new
-key. The request that was to give it one answers the 410 that its next one gets, or goes
-on as a visitor's where the session is a browser's own. Two requests at once
-share the new key: the second finds it noted under the former one
-(`core.session_store.MOVE_NOTED_SECONDS`).
+**The session's name stays.** A customer's session keeps its key (`X-Session-Token`)
+from the sign-in to its end. When the secret key was replaced and the former one is still
+accepted (`SECRET_KEY_FALLBACKS`), Django checks the session against the former key once
+more and asks for a new name. The name is random and signed with nothing, so
+`core.session_store` keeps it, and the first request saves the session with the hash that
+goes with the new secret key: the answer brings no new token, and of two such requests at
+once both save the same. A session that made no request of its own (with its token or its
+cookie) while the former key was accepted ends with that key, and its API token with it.
+
+A staff member's session gets a new key in the admin when they change their password or
+their second factor, so that a copy of their cookie is left behind. What names it by the
+key moves with it, in the same transaction, in a receiver of
+`core.session_store.session_key_changed`; a new field that holds a session's key fails
+`tests/unit/core/test_session_key_fields.py` until that is decided. One that was ended
+meanwhile gets no new key.
 
 **The order of the locks.** Whatever ends, moves or dates a login, or gives it a push
 device, locks in one order, written down in `user.services.logins`:
@@ -139,12 +144,11 @@ device, locks in one order, written down in `user.services.logins`:
 4. what names the session by its key: allauth's row of it, the push devices.
 
 For one session a path leaves out what it does not touch and never goes back, so of two
-at once one waits for the other. The row of a signed-in session gets a new key, or goes,
-only under the account's lock: the session engine sends
-`core.session_store.session_row_changing` before it touches the row, in `cycle_key` and in
-`flush`. So whoever ends a login reads its key again once it holds the account
-(`hold_accounts`). A sign-in over somebody else's session ends that one, and takes both
-accounts first (`UserAccountAdapter.login`).
+at once one waits for the other. The row of a signed-in session goes, or gets a new key (a
+staff member's), only under the account's lock: the session engine sends
+`core.session_store.session_row_changing` before it touches the row. A sign-in over
+somebody else's session ends that one, and takes both accounts first
+(`UserAccountAdapter.login`).
 
 What does not follow the order:
 
@@ -159,7 +163,7 @@ What does not follow the order:
 
 The shopping assistant's cart token ([`docs/cart-agent-token.md`](cart-agent-token.md))
 asks the same. An open socket belongs to the session: it asks whether that signs the
-customer in, whatever token or key the session has by now, so it goes on when the token
+customer in, whatever token the session has by now, so it goes on when the token
 was replaced, taken by the limit or ran out, and ends thirty days after the sign-in as the
 token does. It asks when it has joined its group and
 when a sign-out or another ending tells the customer's sockets to look (`push_force_logout`), and closes

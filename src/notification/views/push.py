@@ -1,6 +1,5 @@
 import base64
 
-from allauth.usersessions.models import UserSession
 from cryptography.hazmat.primitives.asymmetric import ec
 from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext_lazy as _
@@ -12,7 +11,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from core.api.tokens import login_of, session_key_of
+from core.api.tokens import session_key_of
 from core.utils.tenant_urls import storefront_language_choices
 from notification.devices import browser_family, service_host, subscribe
 from notification.models.push import PushSubscription, endpoint_digest
@@ -94,17 +93,6 @@ def _session_key(request) -> str | None:
     return request.session.session_key
 
 
-def _login(request) -> int | None:
-    """This request's login, by the id of allauth's row of its session."""
-    if isinstance(request.auth, get_token_model()):
-        return login_of(request.auth.digest)
-    return (
-        UserSession.objects.filter(session_key=request.session.session_key)
-        .values_list("pk", flat=True)
-        .first()
-    )
-
-
 class PushDeviceSerializer(serializers.ModelSerializer):
     #: This browser's address, switched on by the login that asks.
     current = serializers.SerializerMethodField()
@@ -146,7 +134,7 @@ class SubscribeView(PushView):
         data.is_valid(raise_exception=True)
         if not subscribe(
             request.user,
-            _login(request),
+            _session_key(request),
             family=browser_family(request.headers.get("User-Agent", "")),
             **data.validated_data,
         ):

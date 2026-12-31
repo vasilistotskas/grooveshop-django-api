@@ -4,8 +4,6 @@ from unittest.mock import patch
 
 import pytest
 from allauth.account.signals import password_changed
-from allauth.usersessions.models import UserSession
-from django.contrib.auth import SESSION_KEY
 from django.contrib.sessions.models import Session
 from django.urls import reverse
 from django.utils import timezone
@@ -343,18 +341,8 @@ def _another_token(user, session_key):
     assert SessionTokenStrategy().create_access_token(request)
 
 
-def _another_key(user, session_key):
-    session = SessionStore(session_key)
-    assert session.get(SESSION_KEY) == str(user.pk)
-    session.cycle_key()
-
-
-@pytest.mark.parametrize("change", [_another_token, _another_key])
-def test_a_registration_goes_to_a_login_that_goes_on(
-    customer, settings, change
-):
-    """The request came with a token, or by a key, that its session has no
-    longer."""
+def test_a_registration_outlives_the_token_it_came_with(customer, settings):
+    """The customer's address changed in the same session meanwhile."""
     settings.SESSION_ENGINE = "core.session_store"
     user = UserAccountFactory()
     token, key = signed_in_token(user)
@@ -363,7 +351,7 @@ def test_a_registration_goes_to_a_login_that_goes_on(
     session_key = session_key_of(token)
 
     def meanwhile(agent):
-        change(user, session_key)
+        _another_token(user, session_key)
         return "Firefox"
 
     with patch(
@@ -373,12 +361,8 @@ def test_a_registration_goes_to_a_login_that_goes_on(
 
     ran.assert_called_once()
     assert response.status_code == status.HTTP_204_NO_CONTENT
-    [session] = Session.objects.filter(
-        session_key__in=UserSession.objects.filter(user=user).values(
-            "session_key"
-        )
-    )
-    assert PushSubscription.objects.get().session_key == session.session_key
+    assert session_key_of(token) is None
+    assert PushSubscription.objects.get().session_key == session_key
 
 
 def test_either_login_registers(app):

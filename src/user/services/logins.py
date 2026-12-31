@@ -32,10 +32,10 @@ it a device:
 
 For one session a path leaves out what it does not touch and never goes back.
 One does not take the account, and touches one session only: an answer that
-gives a session a token. Every other one does, before it relies on the key a
-session has: the row of a signed-in session gets a new key, or goes, only under
-the account's lock (``core.session_store.session_row_changing``). So of two at
-once one waits before it holds anything the other asks for.
+gives a session a token. Every other one does: the row of a signed-in session
+goes, or gets a new key (a staff member's), only under the account's lock
+(``core.session_store.session_row_changing``). So of two at once one waits
+before it holds anything the other asks for.
 
 One path cannot take two accounts in their order: a sign-in as somebody else
 that carries a session which signs its own customer in no longer. Django ends
@@ -64,6 +64,7 @@ from django_tenants import utils as tenant_utils
 from django_tenants.utils import get_public_schema_name
 from knox.models import get_token_model
 
+from core.session_store import account_schema
 from notification.models import PushSubscription
 from tenant import celery as tenant_celery
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
@@ -88,8 +89,8 @@ def _lock_accounts(pks: Collection[int]) -> None:
 
 def hold_accounts(sessions: Iterable[UserSession]) -> list[UserSession]:
     """Lock the accounts of *sessions* until the caller's transaction ends.
-    Returns those of *sessions* that are still there, read again: under the
-    key each has now."""
+    Returns those of *sessions* that are still there, read again: a staff
+    member's may have got a new key."""
     sessions = list(sessions)
     _lock_accounts({session.user_id for session in sessions})
     return list(
@@ -100,11 +101,8 @@ def hold_accounts(sessions: Iterable[UserSession]) -> list[UserSession]:
 @transaction.atomic
 def hold_account_of(session: SessionBase) -> None:
     """Lock the account that *session* signs in until the caller's transaction
-    ends. Staff's is in ``public``, whichever store their session is in."""
-    staff = session[BACKEND_SESSION_KEY] == PLATFORM_STAFF_BACKEND_PATH
-    with tenant_utils.schema_context(
-        get_public_schema_name() if staff else db.connection.schema_name
-    ):
+    ends."""
+    with tenant_utils.schema_context(account_schema(session)):
         lock_account(int(session[SESSION_KEY]))
 
 
@@ -189,7 +187,6 @@ def end_logins(tokens: QuerySet) -> None:
     answer. One that no session has is only deleted. Like a sign-out, it
     leaves the AI apps, which belong to the account."""
     digests = list(tokens.values_list("pk", flat=True))
-    # One statement: a session may be moving to a new key.
     sessions = UserSession.objects.filter(
         session_key__in=LoginToken.objects.filter(digest__in=digests).values(
             "session_key"

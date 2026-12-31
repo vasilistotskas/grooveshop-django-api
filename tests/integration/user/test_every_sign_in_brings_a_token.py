@@ -372,10 +372,12 @@ def test_a_sign_in(way, by):
 def test_a_confirmation_that_it_is_them(way):
     account, visitor = _account(), Visitor()
     visitor.sign_in(account)
+    session = visitor.session
 
     answer = CONFIRMATIONS[way](visitor, account)
 
     assert answer.status_code == status.HTTP_200_OK, answer.json()
+    assert visitor.session == session
     assert visitor.token_works_for(account.pk)
     assert visitor.signed_in_as() == account.pk
 
@@ -527,32 +529,6 @@ def test_of_two_answers_at_once_one_brings_the_token(had, monkeypatch):
     [visitor.token] = [token for token in brought if token is not None]
     assert visitor.token_works_for(account.pk)
     assert _token_rows() == 1
-
-
-@pytest.mark.parametrize("first", ["the list", "the page"])
-def test_the_list_of_sessions_as_the_first_request_after_a_new_secret_key(
-    settings, first
-):
-    """Reading the list restores each session, this one too."""
-    account, visitor = _account(), Visitor()
-    visitor.sign_in(account)
-    former = visitor.session
-    settings.SECRET_KEY_FALLBACKS = [settings.SECRET_KEY]
-    settings.SECRET_KEY = "a-new-secret-key-for-this-test-alone"
-
-    if first == "the list":
-        answer = visitor.call("get", "/auth/sessions")
-        assert [row["is_current"] for row in answer.json()["data"]] == [True]
-    else:
-        browser = Client()
-        browser.cookies[settings.SESSION_COOKIE_NAME] = former
-        answer = browser.get(reverse("usersessions_list"))
-        visitor.session = browser.cookies[settings.SESSION_COOKIE_NAME].value
-
-    assert answer.status_code == status.HTTP_200_OK
-    assert visitor.session != former
-    assert visitor.token_works_for(account.pk)
-    assert visitor.signed_in_as() == account.pk
 
 
 def test_an_account_being_deleted_is_given_no_other_token():

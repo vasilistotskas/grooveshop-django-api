@@ -57,8 +57,8 @@ class EndsTheTokensLogin(EndsTheLogin):
 class EndsTheSession(EndsTheLogin):
     @transaction.atomic
     def delete_queryset(self, request, queryset):
-        # Under the keys they have once their accounts are held: a key changes
-        # under that lock alone, so these are the ones to delete below too.
+        # Under the keys they have once their accounts are held: a staff
+        # member's changes under that lock alone, so these go below too.
         sessions = logins.hold_accounts(queryset)
         get_sessions_adapter().end_sessions(sessions)
         if db.connection.schema_name != get_public_schema_name():

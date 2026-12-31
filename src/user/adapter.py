@@ -48,8 +48,7 @@ class UserSessionsAdapter(DefaultUserSessionsAdapter):
     @transaction.atomic
     def end_sessions(self, sessions) -> None:
         """End *sessions*, with what they were given, in the order of
-        ``user.services.logins``: a session that is getting a new key
-        meanwhile is waited for, and ended under that key."""
+        ``user.services.logins``."""
         sessions = logins.hold_accounts(sessions)
         keys = [session.session_key for session in sessions]
         logins.clear_up(keys)

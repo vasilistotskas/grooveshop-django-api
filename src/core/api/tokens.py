@@ -2,7 +2,6 @@ from collections.abc import Iterable
 from datetime import datetime, timedelta
 from typing import Any
 
-from allauth.core.internal.sessionkit import get_session_user
 from allauth.headless.tokens.strategies.sessions import (
     SessionTokenStrategy as BaseSessionTokenStrategy,
 )
@@ -30,7 +29,6 @@ from rest_framework import exceptions
 from rest_framework.authentication import get_authorization_header
 lazy from allauth.usersessions.models import UserSession
 
-from core.session_store import settle
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tenant.customer_accounts import customer_accounts_on
 
@@ -129,7 +127,7 @@ def _sessions_given(auth_token) -> QuerySet:
 
 
 def session_key_of(auth_token) -> str | None:
-    """The key, today, of the session this customer token was given to."""
+    """The key of the session this customer token was given to."""
     return (
         _sessions_given(auth_token)
         .values_list("session_key", flat=True)
@@ -295,7 +293,7 @@ def is_auth_token_live(user_id: int, digest: str) -> bool:
 def login_of(digest: str) -> int | None:
     """The login the token with this digest was given to, by the id of
     allauth's row of its session: that stays when the session gets another
-    token or a new key."""
+    token."""
     return (
         UserSession.objects.filter(
             session_key__in=_login_tokens()
@@ -313,13 +311,12 @@ def is_login_live(login: int) -> bool:
     age: what an open socket asks."""
     if not customer_accounts_on():
         return False
-    rows = UserSession.objects.filter(pk=login)
-    row = rows.select_related("user").first()
-    if row is None or _past_its_age(row.created_at):
-        return False
-    # The key is read again with the session, in one statement: it may be
-    # moving to a new one.
-    return session_signs_in(rows.values("session_key"), row.user)
+    row = UserSession.objects.select_related("user").filter(pk=login).first()
+    return (
+        row is not None
+        and not _past_its_age(row.created_at)
+        and session_signs_in([row.session_key], row.user)
+    )
 
 
 def _tokens_that_work() -> QuerySet:
@@ -373,25 +370,11 @@ _GIVEN_TOKEN = "_grooveshop_given_token"
 
 class SessionTokenStrategy(BaseSessionTokenStrategy):
     def lookup_session(self, session_token):
-        """The headless API takes only a store customer's session.
-
-        While a former secret key is still accepted, Django gives a session
-        that was checked against it a new key when it restores its customer,
-        and a new hash that is saved with the answer. It is done and saved
-        here, first: a request that reads the customer's sessions would find
-        this one with the former hash and give it another key. One that was
-        ended meanwhile is no session, as for its next request."""
+        """The headless API takes only a store customer's session."""
         session = super().lookup_session(session_token)
         if (
             session is None
             or session.get(BACKEND_SESSION_KEY) == PLATFORM_STAFF_BACKEND_PATH
-        ):
-            return None
-        if (
-            settings.SECRET_KEY_FALLBACKS
-            and get_session_user(session) is not None
-            and session.session_key != session_token
-            and not settle(session)
         ):
             return None
         return session

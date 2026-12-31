@@ -30,10 +30,9 @@ from django.utils import timezone
 from django_tenants.utils import get_public_schema_name
 
 from core.api.tokens import date_token
-from core.session_store import session_key_changed, session_row_changing
+from core.session_store import session_row_changing
 from tenant.celery import dispatch_on_commit
 from user import tasks
-from user.models.login_token import LoginToken
 from user.models.photo_removal import PhotoRemoval
 from user.models.subscription import SubscriptionTopic, UserSubscription
 from user.services import logins, mailbox_proof, photo_removal
@@ -113,25 +112,10 @@ def log_auth_login_failed(sender, credentials, request=None, **kwargs):
     )
 
 
-@receiver(session_row_changing, dispatch_uid="user.hold_login")
-def hold_login(sender, session, **kwargs):
-    """What comes before the session's row (``user.services.logins``)."""
+@receiver(session_row_changing, dispatch_uid="user.hold_account_of_session")
+def hold_account_of_session(sender, session, **kwargs):
+    """The account comes before the session's row (``user.services.logins``)."""
     logins.hold_account_of(session)
-    list(
-        LoginToken.objects.select_for_update()
-        .filter(session_key=session.session_key)
-        .values_list("pk")
-    )
-
-
-@receiver(session_key_changed, dispatch_uid="user.follow_session_key")
-def follow_session_key(sender, session, former, **kwargs):
-    """A customer's session under a new key keeps its API token, and its row
-    in the list of the customer's sessions."""
-    for model in (LoginToken, UserSession):
-        model.objects.filter(session_key=former).update(
-            session_key=session.session_key
-        )
 
 
 @receiver(user_logged_out, dispatch_uid="user.clear_up_on_logout")

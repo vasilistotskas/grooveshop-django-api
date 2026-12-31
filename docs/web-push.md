@@ -7,9 +7,9 @@ The store configuration from `tenant/resolve` gives the storefront
 `features.webPush` and `vapidPublicKey`. The latter is empty while the
 feature is off, and between a staging refresh, which clears the pair
 ([staging refresh](staging-anonymise.md)), and the store's next save, which
-makes one: an empty key means push is not offered. The switch also controls which recipients the generated
-privacy policy lists. Switching it off stops delivery, including jobs
-already waiting in the queue.
+makes one: an empty key means push is not offered. The switch also
+controls which recipients the generated privacy policy lists. Switching it
+off stops delivery, including jobs already waiting in the queue.
 
 Each store has a separate VAPID pair. Creation and migration use
 `tenant.validators.generate_vapid_keys`. The public key is the uncompressed
@@ -54,14 +54,10 @@ same account under a new login keeps the row and moves it to that login. An
 advisory lock on the endpoint makes accounts that register it at once take it
 over one at a time.
 
-Registration locks the account first, as every path that ends a login or gives its
-session a new key does
+Registration locks the account first, as every path that ends a login does
 ([the order of the locks](allauth-schema.md#a-token-works-only-while-its-login-exists)).
-It names the login by the id of allauth's row of the session, and reads the session's
-key once the account is held. So a session that got a new key or another API token (a
-changed email address) while the request ran still gets its device, and a device never
-keeps a key that its session has just given up. A request whose login ended meanwhile
-answers 401.
+Then it reads the account again and checks that the login still signs the customer in: a
+request whose login ended while it ran answers 401.
 The account's lock also serves `PUSH_DEVICES_PER_ACCOUNT` (10). One more device takes
 the place of the one delivered to longest ago; a device nothing was sent to yet
 counts from when it last subscribed. A device that another transaction holds at
@@ -72,8 +68,7 @@ each other's devices never wait on one another.
 
 Its row keeps the key of the session that switched notices on: for a request
 with an API token, the session the token was given to. The key is serialised and
-shown nowhere, and it follows the session to a new key
-(`core.session_store.session_key_changed`).
+shown nowhere. A customer's session keeps its key to its end.
 
 A notice goes to the device only while that session signs the customer in, by
 the rule a request is let in by (`core.api.tokens.session_data_signs_in`): the

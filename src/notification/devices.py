@@ -1,7 +1,6 @@
 import re
 from urllib.parse import urlsplit
 
-from allauth.usersessions.models import UserSession
 from django import db
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -65,32 +64,16 @@ def browser_family(agent: str) -> str:
 
 @transaction.atomic
 def subscribe(
-    account,
-    login: int | None,
-    *,
-    endpoint,
-    keys,
-    language,
-    family,
+    account, session_key, *, endpoint, keys, language, family
 ) -> bool:
-    """Give the device to *login*, the one the request came by, named by the id
-    of allauth's row of its session (``core.api.tokens.login_of``): that stays
-    when the session gets a new key or another token while the request runs.
-    False, with nothing written, when it no longer signs *account* in."""
+    """Give the device to the login under *session_key*, the one the request
+    came by. False, with nothing written, when that session no longer signs
+    *account* in."""
     # The account's lock also serialises the device budget, for an account
     # with no devices yet too. Under it the account is read again: a password
     # change or a deactivation can have run since the request was let in.
     current = lock_account(account.pk)
-    session_key = (
-        UserSession.objects.filter(pk=login)
-        .values_list("session_key", flat=True)
-        .first()
-    )
-    if (
-        current is None
-        or session_key is None
-        or not session_signs_in([session_key], current)
-    ):
+    if current is None or not session_signs_in([session_key], current):
         return False
     digest = endpoint_digest(endpoint)
     devices = PushSubscription.objects

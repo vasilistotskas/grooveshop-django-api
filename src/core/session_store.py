@@ -13,7 +13,13 @@ Sync only: nothing here loads a session through its async methods.
 from __future__ import annotations
 
 from django import db
-from django.contrib.auth import SESSION_KEY
+from django.conf import settings
+from django.contrib.auth import (
+    BACKEND_SESSION_KEY,
+    HASH_SESSION_KEY,
+    SESSION_KEY,
+    get_user_model,
+)
 from django.contrib.sessions.backends.base import SessionBase, UpdateError
 from django.contrib.sessions.backends.cached_db import (
     SessionStore as CachedDBStore,
@@ -23,7 +29,11 @@ from django.core.exceptions import ObjectNotUpdated
 from django.db import transaction
 from django.dispatch import Signal
 from django.utils import timezone
+from django.utils.crypto import constant_time_compare
 from django_tenants import utils as tenant_utils
+from django_tenants.utils import get_public_schema_name
+
+from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 
 #: The row of a signed-in session is about to go, for one under a new key or
 #: for good, and nothing of it is locked yet: a receiver locks here what comes
@@ -31,15 +41,19 @@ from django_tenants import utils as tenant_utils
 #: (``user.services.logins``). Argument: ``session``.
 session_row_changing = Signal()
 
-#: A signed-in session goes on under a new key. Whatever names a session by
-#: its key moves it in a receiver of this signal, in the same transaction.
-#: Arguments: ``session`` (under the new key) and ``former`` (the key before).
+#: A signed-in session goes on under a new key: a staff member's
+#: (``SessionStore.cycle_key``). Whatever names a session by its key moves it in
+#: a receiver of this signal, in the same transaction. Arguments: ``session``
+#: (under the new key) and ``former`` (the key before).
 session_key_changed = Signal()
 
-#: How long the new key of a session is noted under the former one: for the
-#: requests that had read the session by then and wait for its account, which
-#: the database lets them do for half of it (``DB_STATEMENT_TIMEOUT_MS``).
-MOVE_NOTED_SECONDS = 60
+
+def account_schema(session: SessionBase) -> str:
+    """The schema with the account that *session* signs in: staff's is in
+    ``public``, whichever store their session is in."""
+    if session[BACKEND_SESSION_KEY] == PLATFORM_STAFF_BACKEND_PATH:
+        return get_public_schema_name()
+    return db.connection.schema_name
 
 
 class SessionStore(CachedDBStore):
@@ -90,34 +104,43 @@ class SessionStore(CachedDBStore):
 
     @transaction.atomic
     def cycle_key(self):
-        """What a signed-in session was given goes on with it
-        (``session_key_changed``), and nobody finds the one without the
-        other: the new row, which holds the session's data from the start,
-        and what names it are committed together.
+        """A session that signs somebody in gets a new key when they changed
+        what signs them in, so that a copy of their cookie is left behind: a
+        staff member's own password, or their second factor. A customer's never
+        does; a new password ends it. What the session was given goes on with
+        it (``session_key_changed``), committed together with the new row.
 
-        A session whose row went while this waited for its account gets none.
-        If another request gave it a new key, it goes on under that; if it was
-        ended, it is empty from here on."""
+        Django asks for one too when it finds that the secret key was replaced.
+        The key is random and signed with nothing, so it stays, and only the new
+        hash that Django puts in the session is saved, with the answer. That is
+        an ``UPDATE`` of the row, which brings back no session that ended."""
         if SESSION_KEY not in self:
             super().cycle_key()
+            return
+        if self._hash_is_of_a_former_secret():
             return
         former = self.session_key
         session_row_changing.send(sender=type(self), session=self)
         if former is not None and not DBStore.exists(self, former):
-            self._session_key = self._cache.get(self._move_note(former))
-            self._session_cache = (
-                {} if self._session_key is None else self.load()
-            )
+            # Ended while this waited for the account.
+            super().flush()
             return
         super().cycle_key()
         session_key_changed.send(sender=type(self), session=self, former=former)
-        if former is not None:
-            self._cache.set(
-                self._move_note(former), self.session_key, MOVE_NOTED_SECONDS
-            )
 
-    def _move_note(self, former: str) -> str:
-        return f"{self.cache_key_prefix}moved:{former}"
+    def _hash_is_of_a_former_secret(self) -> bool:
+        """Whether the session was checked against ``SECRET_KEY_FALLBACKS``, and
+        is of the password the account has now."""
+        if not settings.SECRET_KEY_FALLBACKS:
+            return False
+        with tenant_utils.schema_context(account_schema(self)):
+            account = (
+                get_user_model().objects.filter(pk=self[SESSION_KEY]).first()
+            )
+        return account is not None and any(
+            constant_time_compare(self.get(HASH_SESSION_KEY, ""), former)
+            for former in account.get_session_auth_fallback_hash()
+        )
 
     @transaction.atomic
     def flush(self):
@@ -153,15 +176,3 @@ class SessionStore(CachedDBStore):
                 self._cache.delete(self.cache_key_prefix + key)
 
         transaction.on_commit(drop_entry, robust=True)
-
-
-def settle(session: SessionBase) -> bool:
-    """After Django restored *session*'s person and gave it another key
-    (``cycle_key``): save it with the hash that goes with the key. False when
-    it had been ended meanwhile: Django still names the person then, and the
-    session is a visitor's."""
-    if SESSION_KEY not in session:
-        session.flush()
-        return False
-    session.save()
-    return True

@@ -20,6 +20,7 @@ and ``ledger_sums`` holds the sums they share.
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from datetime import datetime
 from decimal import Decimal
 from typing import NamedTuple
@@ -108,6 +109,19 @@ class PaymentLedger:
             PaymentTransaction.objects.filter(
                 order=order, kind__in=RECEIPT_KINDS
             )
+        )
+
+    @staticmethod
+    def captured_by_order(orders: Collection[Order]) -> dict[int, Decimal]:
+        """:meth:`captured` of each of *orders* that received anything, in one
+        query."""
+        return dict(
+            PaymentTransaction.objects.filter(
+                order__in=orders, kind__in=RECEIPT_KINDS
+            )
+            .order_by()
+            .values_list("order")
+            .annotate(total=Sum("amount", output_field=AMOUNT))
         )
 
     @staticmethod

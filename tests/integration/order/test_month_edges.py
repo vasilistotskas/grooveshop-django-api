@@ -280,6 +280,22 @@ class TestASaleRefundedBeforeItsReceipt:
         assert _listed(FEBRUARY) == {Edge.NO_RECEIPT: [order.pk]}
         assert _listed(YEAR) == {Edge.NO_RECEIPT: [order.pk]}
 
+    @pytest.mark.parametrize(
+        ("refunded", "listed"), [("123.99", False), ("123.98", True)]
+    )
+    def test_all_that_was_paid_is_the_whole_of_a_payment_a_cent_short(
+        self, refunded, listed
+    ):
+        order = _order(LAST_OF_FEBRUARY)
+        _returned_before_a_receipt(order, refunded, LAST_OF_FEBRUARY)
+        order.payment_transactions.filter(
+            kind=PaymentTransactionKind.CHARGE
+        ).update(amount=eur("123.99"))
+
+        assert _listed(FEBRUARY) == (
+            {Edge.NO_RECEIPT: [order.pk]} if listed else {}
+        )
+
     def test_in_part_still_waits_for_its_receipt(self):
         order = _order(LAST_OF_FEBRUARY)
         _returned_before_a_receipt(order, "123.99", LAST_OF_FEBRUARY)

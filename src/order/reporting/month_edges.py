@@ -83,6 +83,7 @@ from order.models import (
 )
 from order.models.invoice import MyDataStatus
 from order.models.retail_credit import CreditReason
+from order.payments.ledger_sums import RECEIPT_KINDS
 from order.reporting.turnover import local_date, window
 
 _ZERO = Decimal(0)
@@ -312,6 +313,26 @@ def _allocated(**moved: Any) -> Coalesce:
     )
 
 
+def _whole_sale() -> Least:
+    """What has to go back for nothing to be left of an order's sale: its
+    price, or all that was paid for it when that is less
+    (``receipt_rules._is_the_whole_sale``, in SQL)."""
+    captured = Subquery(
+        PaymentTransaction.objects.filter(
+            order=OuterRef("pk"), kind__in=RECEIPT_KINDS
+        )
+        .order_by()
+        .values("order")
+        .annotate(total=Sum("amount"))
+        .values("total"),
+        output_field=_MONEY,
+    )
+    # PostgreSQL's LEAST skips a NULL: with nothing captured, the price.
+    return Least(
+        F("gross"), captured + F("gift_card_amount"), output_field=_MONEY
+    )
+
+
 def _with_their_receipts(
     sales: QuerySet[Order],
     days: _Range,
@@ -443,7 +464,9 @@ def _parcels_that_left_in(days: _Range, issuing: _Range) -> _Found:
             )
         )
         .exclude(
-            receipt_date__isnull=True, returned__gt=0, returned__gte=F("gross")
+            receipt_date__isnull=True,
+            returned__gt=0,
+            returned__gte=_whole_sale(),
         )
     )
     for order in orders:
@@ -506,7 +529,7 @@ def _sales_put_back_in(days: _Range, issuing: _Range) -> _Found:
         .exclude(
             receipt_date__isnull=True,
             returned__gt=0,
-            returned__gte=F("gross") - F("gone"),
+            returned__gte=_whole_sale() - F("gone"),
         )
     )
     for order in orders:

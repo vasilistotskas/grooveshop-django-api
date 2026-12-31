@@ -335,6 +335,30 @@ def test_a_failed_first_receipt_leaves_the_list_when_the_sale_ends(aade, end):
     assert _listed() == []
 
 
+def test_nothing_waits_for_the_receipt_of_a_payment_a_cent_short(aade):
+    """Refunded in full, the store kept nothing of it: the order is on neither
+    list, the button says why, and no task asks for the receipt again."""
+    order = _first_receipt()
+    order.payment_transactions.update(amount=eur("99.99"))
+    with (
+        _failing(),
+        pytest.raises(RuntimeError, match="^the counter is locked$"),
+    ):
+        _last_try(order)
+    assert _listed() == [order.pk]
+
+    RefundService.refund_order(order)
+
+    assert _listed() == []
+    assert not Order.objects.receipt_deferred().exists()
+    assert issue_receipt_for_staff(order) == (
+        f"Order #{order.pk} was refunded in full before its receipt was "
+        "issued, so there is no sale to document."
+    )
+    allocate_credit_sources()
+    assert Invoice.objects.of(order) is None
+
+
 def _fail_reading(order):
     with (
         patch.object(

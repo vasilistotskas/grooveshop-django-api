@@ -89,7 +89,10 @@ def wrong_with_the_money(
     documents = (
         Decimal(receipt.total.amount) - credited if receipt else -credited
     )
-    if not kept <= documents <= kept + short:
+    # Lines given back may be paid with money above the sale (a cent captured
+    # over the price, a second payment): the gift card then keeps as much more.
+    above = max(received + gift - price, ZERO)
+    if not max(kept - above, ZERO) <= documents <= kept + short:
         wrong.append(f"documents leave {documents} of a sale that kept {kept}")
     beyond = sum(
         CreditAllocation.objects.filter(order=order).values_list(

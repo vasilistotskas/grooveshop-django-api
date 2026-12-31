@@ -135,12 +135,12 @@ device, locks in one order, written down in `user.services.logins`:
 3. the session's row in `django_session`;
 4. what names the session by its key: allauth's row of it, the push devices.
 
-A path leaves out what it does not touch and never goes back, so of two at once one
-waits for the other. A key changes only under the
+For one session a path leaves out what it does not touch and never goes back, so of two
+at once one waits for the other. A key changes only under the
 account's lock (`core.session_store.session_key_changing` is sent before anything of the
 session is locked), so whoever ends a login reads its key again once it holds the account
-(`hold_accounts`). Two paths do not take the account: a sign-out, and an answer that gives
-a session a token. allauth's own clean-up of the list of sessions, which deletes rows
+(`hold_accounts`). Two paths do not take the account, and touch one session only: a
+sign-out, and an answer that gives a session a token. allauth's own clean-up of the list of sessions, which deletes rows
 whose session is gone, does not follow the order.
 
 The shopping assistant's cart token ([`docs/cart-agent-token.md`](cart-agent-token.md))

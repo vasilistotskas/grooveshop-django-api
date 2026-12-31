@@ -29,11 +29,11 @@ it a device:
 3. the session's row;
 4. what names the session by its key: allauth's row of it, the push devices.
 
-A path leaves out what it does not touch and never goes back. Two do not take
-the account: a sign-out, and an answer that gives a session a token. Every
-other one does, before it reads which key a session has: a key changes only
-under the account's lock. So of two at once one waits before it holds
-anything the other asks for.
+For one session a path leaves out what it does not touch and never goes back.
+Two do not take the account, and touch one session only: a sign-out, and an
+answer that gives a session a token. Every other one does, before it relies on
+the key a session has: a key changes only under the account's lock. So of two
+at once one waits before it holds anything the other asks for.
 """
 
 from __future__ import annotations

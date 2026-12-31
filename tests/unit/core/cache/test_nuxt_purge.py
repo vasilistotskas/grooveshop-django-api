@@ -74,26 +74,27 @@ class TestStoreWithoutAPrimaryDomain:
             nuxt_client._current_tenant_host()
         assert raised.value.schema_name == "purge_scope_tenant"
 
-    def test_no_request_is_sent_and_an_error_is_logged(
+    def test_no_request_is_sent_and_a_warning_is_logged(
         self, _configured, domainless, caplog
     ):
         with (
-            caplog.at_level("ERROR", logger="core.cache.nuxt"),
+            caplog.at_level("WARNING", logger="core.cache.nuxt"),
             mock.patch("core.cache.nuxt.requests.post") as post,
         ):
             result = nuxt_client.request_purge(["cache:nitro:routes:_:*"])
         post.assert_not_called()
         assert result.error and "purge_scope_tenant" in result.error
         assert (result.matched, result.deleted) == (0, 0)
-        errors = [r for r in caplog.records if r.levelname == "ERROR"]
-        assert len(errors) == 1
-        assert "purge_scope_tenant" in errors[0].getMessage()
+        # The caller's ERROR is the one; see the store purge tasks.
+        (record,) = caplog.records
+        assert record.levelname == "WARNING"
+        assert "purge_scope_tenant" in record.getMessage()
 
     def test_a_database_error_in_the_lookup_is_a_refusal_not_a_raise(
         self, _configured, bound_tenant, caplog
     ):
         with (
-            caplog.at_level("ERROR", logger="core.cache.nuxt"),
+            caplog.at_level("WARNING", logger="core.cache.nuxt"),
             mock.patch(
                 "core.cache.nuxt.bound_tenant",
                 side_effect=OperationalError("connection lost"),
@@ -103,7 +104,8 @@ class TestStoreWithoutAPrimaryDomain:
             result = nuxt_client.request_purge(["cache:nitro:routes:_:*"])
         post.assert_not_called()
         assert result.error
-        (record,) = [r for r in caplog.records if r.levelname == "ERROR"]
+        (record,) = caplog.records
+        assert record.levelname == "WARNING"
         assert "purge_scope_tenant" in record.getMessage()
         assert "connection lost" in record.getMessage()
         assert record.exc_info is not None

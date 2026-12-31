@@ -411,10 +411,14 @@ class MyAdminSite(
             messages.warning(
                 request,
                 _(
-                    "Nuxt purge unreachable for %(n)s surface(s)."
-                    " Check NUXT_INTERNAL_BASE_URL +"
-                    " NUXT_CACHE_PURGE_TOKEN."
+                    "The storefront did not confirm the purge of %(n)s"
+                    " surface(s): %(codes)s. Its pages may stay old until"
+                    " they expire, so purge them again. The application log"
+                    " says why."
                 )
-                % {"n": len(nuxt_failures)},
+                % {
+                    "n": len(nuxt_failures),
+                    "codes": ", ".join(s.code for s in nuxt_failures),
+                },
             )
         return redirect("admin:clear-cache")

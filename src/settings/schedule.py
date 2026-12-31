@@ -381,6 +381,14 @@ def get_celery_beat_schedule():
             "task": "tenant.tasks.redispatch_deferred_tasks",
             "schedule": SCHEDULE_PRESETS["every_minute"],
         },
+        "queue-owed-cache-purges": {
+            # Every store, suspended ones too, and public: one question to
+            # Redis each. What a cache purge could not do, or a lost task
+            # left, is purged again (``core.cache.invalidation``).
+            "task": "tenant.tasks.fanout_queue_owed_cache_purges",
+            "schedule": SCHEDULE_PRESETS["every_minute"],
+            "options": {"queue": "celery", "expires": 50},
+        },
         "run-due-builder-publishes": {
             # Fanout: a publish scheduled in the page builder goes live
             # within the minute it is due (``builder.scheduling``). Cheap

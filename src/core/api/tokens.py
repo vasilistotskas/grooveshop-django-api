@@ -71,7 +71,7 @@ def is_auth_hash_of(auth_hash: str, user: Any) -> bool:
 
 def live_sessions() -> QuerySet:
     """The session rows that have not expired. A session without one signs
-    nobody in, whatever its cache entry says."""
+    nobody in."""
     return Session.objects.filter(expire_date__gt=timezone.now())
 
 

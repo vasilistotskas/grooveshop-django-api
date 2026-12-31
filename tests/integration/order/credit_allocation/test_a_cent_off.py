@@ -408,11 +408,14 @@ def test_a_refund_in_flight_that_took_the_cent_leaves_none_for_the_dispute(
     assert _books(order) == Books("100.00", ["59.99", "40.01"])
 
 
-def test_a_dispute_leaves_the_gift_cards_part_of_the_receipt(staff):
-    """20.00 by gift card and a card payment of 70.01 for the 70.00 left. The
-    receipt has room for the cent, which is why nothing flagged it: the credit
-    of the dispute took it from the gift card."""
-    order = _order(("70.01",), points_order(gift="20.00"))
+@pytest.mark.parametrize(
+    "paid", [("70.01",), ("70.00", "70.00")], ids=["over", "twice"]
+)
+def test_a_dispute_leaves_the_gift_cards_part_of_the_receipt(paid, staff):
+    """20.00 by gift card, and more by card than the 70.00 left. The receipt
+    has room for some of it, so the credit of the dispute took it from what
+    the gift card paid."""
+    order = _order(paid, points_order(gift="20.00"))
     _receipt(order)
 
     _dispute(order, staff, returned=True)

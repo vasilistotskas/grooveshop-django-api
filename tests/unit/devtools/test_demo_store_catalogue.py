@@ -49,6 +49,7 @@ from product.pricing.constants import (
     REFERENCE_WINDOW,
 )
 from product.pricing.evaluation import announced_discount_percent
+from tests.unit.devtools.conftest import seeded_demo_store
 from vat.constants import STANDARD_VAT_RATE
 from vat.factories import VatFactory
 from vat.models import Vat
@@ -289,21 +290,20 @@ class TestRicherCatalogue(TestCase):
             assert slug in slugs
 
 
+@pytest.mark.django_db
 class TestRicherCatalogueSeed:
     """The seeder writes the new rows; a second run adds no attribute,
     dates no arrival and retires no product."""
 
-    @pytest.fixture
-    def seeded(self, demo_tenant, monkeypatch):
-        monkeypatch.setattr(catalogue, "ensure_assets", lambda keys: {})
-        monkeypatch.setattr(
-            catalogue, "ensure_asset", lambda key: f"uploads/{key}.avif"
-        )
-        monkeypatch.setattr(
-            catalogue, "storage_name", lambda key: f"uploads/{key}.avif"
-        )
-        catalogue.seed_categories()
-        return catalogue.seed_products()
+    @pytest.fixture(scope="class")
+    @classmethod
+    def seeded(cls, django_db_setup, django_db_blocker):
+        with seeded_demo_store(
+            django_db_blocker,
+            catalogue.seed_categories,
+            catalogue.seed_products,
+        ) as report:
+            yield report
 
     def test_every_product_has_five_or_six_attributes(self, seeded):
 
@@ -339,19 +339,6 @@ class TestRicherCatalogueSeed:
         assert product.is_deleted is False
         assert product.deleted_at is None
 
-    def test_a_store_without_the_standard_row_is_not_seeded(
-        self, demo_tenant, monkeypatch
-    ):
-
-        monkeypatch.setattr(catalogue, "ensure_assets", lambda keys: {})
-        Product.objects.filter(slug__startswith="demo-").hard_delete()
-        Vat.objects.filter(value=24).delete()
-
-        with pytest.raises(Vat.DoesNotExist):
-            catalogue.seed_products()
-
-        assert not Product.objects.filter(slug__startswith="demo-").exists()
-
     def test_the_power_bank_family_is_one_variant_group(self, seeded):
 
         slugs = [
@@ -380,7 +367,7 @@ class TestRicherCatalogueSeed:
         assert newest.created_at < timezone.now()
 
     def test_a_second_run_adds_no_attribute_dates_no_arrival_retires_none(
-        self, demo_tenant, seeded
+        self, seeded
     ):
 
         before = ProductAttribute.objects.count()
@@ -390,7 +377,7 @@ class TestRicherCatalogueSeed:
         assert "retired" not in report
         assert ProductAttribute.objects.count() == before
 
-    def test_a_changed_spec_replaces_the_old_value(self, demo_tenant, seeded):
+    def test_a_changed_spec_replaces_the_old_value(self, seeded):
 
         product = Product.objects.get(slug="demo-charger-gan-100w")
         stale = catalogue._attribute_value("Θύρες", "Ports", "9", "9")
@@ -413,6 +400,21 @@ class TestRicherCatalogueSeed:
             }, slug
         again = catalogue.seed_category_images()
         assert set(again) <= {"unchanged"}
+
+
+class TestAStoreWithoutTheStandardVatRow:
+    def test_a_store_without_the_standard_row_is_not_seeded(
+        self, demo_tenant, monkeypatch
+    ):
+
+        monkeypatch.setattr(catalogue, "ensure_assets", lambda keys: {})
+        Product.objects.filter(slug__startswith="demo-").hard_delete()
+        Vat.objects.filter(value=24).delete()
+
+        with pytest.raises(Vat.DoesNotExist):
+            catalogue.seed_products()
+
+        assert not Product.objects.filter(slug__startswith="demo-").exists()
 
 
 class TestCategoryTree:
@@ -617,21 +619,20 @@ class TestB2B(TestCase):
             assert row[4] is None or row[4] in groups, row
 
 
+@pytest.mark.django_db
 class TestPriceHistory:
     """The seeded markdowns are announced by the platform's own rule."""
 
-    @pytest.fixture
-    def seeded(self, demo_tenant, monkeypatch):
-        monkeypatch.setattr(catalogue, "ensure_assets", lambda keys: {})
-        monkeypatch.setattr(
-            catalogue, "ensure_asset", lambda key: f"uploads/{key}.avif"
-        )
-        monkeypatch.setattr(
-            catalogue, "storage_name", lambda key: f"uploads/{key}.avif"
-        )
-        catalogue.seed_categories()
-        catalogue.seed_products()
-        return catalogue.seed_price_history()
+    @pytest.fixture(scope="class")
+    @classmethod
+    def seeded(cls, django_db_setup, django_db_blocker):
+        with seeded_demo_store(
+            django_db_blocker,
+            catalogue.seed_categories,
+            catalogue.seed_products,
+            catalogue.seed_price_history,
+        ) as report:
+            yield report
 
     @staticmethod
     def _marked_down():

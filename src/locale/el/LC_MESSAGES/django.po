@@ -17722,6 +17722,10 @@ msgstr "Επιστράφηκαν / δεν παραδόθηκαν"
 msgid "Returned or not delivered: the sale is reversed, and the receipt is credited (or issued net of the chargeback if it does not exist yet). Kept: the sale stands and nothing is credited."
 msgstr "Επιστράφηκε ή δεν παραδόθηκε: η πώληση αντιστρέφεται και η απόδειξη πιστώνεται (ή εκδίδεται μειωμένη κατά το chargeback αν δεν έχει εκδοθεί ακόμη). Κρατήθηκε: η πώληση ισχύει και δεν πιστώνεται τίποτα."
 
+#, python-format
+msgid "Returned parcels are recorded in myDATA from %(date)s, when the law starts to ask for it."
+msgstr "Οι επιστροφές δεμάτων καταγράφονται στο myDATA από %(date)s, όταν αρχίζει να το ζητά ο νόμος."
+
 msgid "Returned parcels not recorded in myDATA"
 msgstr "Επιστροφές δεμάτων που δεν καταγράφηκαν στο myDATA"
 
@@ -27643,10 +27647,6 @@ msgstr "Μόνο το myDATA"
 msgid "myDATA subscription key"
 msgstr "Κλειδί συνδρομής myDATA"
 
-#, python-format
-msgid "myDATA takes the receipt of a returned parcel from %(date)s."
-msgstr "Το myDATA δέχεται το δελτίο παραλαβής επιστροφής από %(date)s."
-
 msgid "myDATA user ID"
 msgstr "Αναγνωριστικό χρήστη myDATA"
 
@@ -30193,6 +30193,10 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "myDATA is pointing at the AADE sandbox (dev). Switch MYDATA_ENVIRONMENT to 'prod' when ready."
 #~ msgstr "Το myDATA δείχνει στο sandbox της ΑΑΔΕ (dev). Άλλαξε το MYDATA_ENVIRONMENT σε 'prod' όταν είσαι έτοιμος."
+
+#, python-format
+#~ msgid "myDATA takes the receipt of a returned parcel from %(date)s."
+#~ msgstr "Το myDATA δέχεται το δελτίο παραλαβής επιστροφής από %(date)s."
 
 #, python-brace-format
 #~ msgid "payment intent is in an invalid state: {status}"

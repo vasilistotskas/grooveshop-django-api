@@ -1,10 +1,9 @@
 """The return receipt of a parcel that came back undelivered (#1103).
 
-From 1 January 2027 (Α.1122/2024 art. 4 par. 5, phase B1) a store whose
-receipt AADE registered with movement indication owes it a quantity receipt
-(10.2, purpose 6) for a parcel that comes back undelivered, linked to the
-receipt's MARK, and closes the movement with ``ConfirmDeliveryReturn``. It is
-issued once per parcel, whoever reports the return, and apart from the credit
+From 1 April 2027 (phase B1, Α.1310/2026) a store whose receipt AADE
+registered with movement indication owes it a quantity receipt (10.2, purpose
+6) for a parcel that comes back undelivered, linked to the receipt's MARK, and
+closes the movement with ``ConfirmDeliveryReturn``. It is issued once per parcel, whoever reports the return, and apart from the credit
 document (11.4), which stays the money side.
 """
 

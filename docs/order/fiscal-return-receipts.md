@@ -10,8 +10,11 @@ owes AADE when that receipt's parcel comes back undelivered (#1103).
 
 ## What the law asks
 
-Phase B1 of the digital movement starts on 1 January 2027 (Α.1122/2024 art. 4
-par. 5, as replaced by Α.1198/2026). Of what starts then, the store has one
+Phase B1 of the digital movement (Α.1122/2024 art. 4 par. 5) is compulsory from
+1 April 2027: Α.1310/2026 moved it from 1 January, two days before it was to start
+([AADE's press release of 30 December 2026](https://www.aade.gr/deltia-typoy-anakoinoseis/deltio-typoy-30122026-1);
+the decision itself was not yet in the Government Gazette on 31 December). Until
+then sending its data is optional. Of what starts then, the store has one
 duty; the courier declares the loading, the transfers and the failed delivery
 (Α.1123/2024 art. 4 par. 4: each event is sent by whoever performs it).
 
@@ -29,8 +32,9 @@ has the issuer complete the movement. So two calls, in this order:
    thing the call takes.
 
 Nothing is issued before `MYDATA_RETURN_RECEIPTS_FROM` (settings/env,
-2027-01-01): Annex Ι has the type switched off until then. A deployment that
-tests against the sandbox sets an earlier date.
+2027-04-01), although AADE takes one earlier: nothing is owed yet, and the courier,
+whose report the close of the movement waits for, does not have to send it either.
+A deployment that tests against the sandbox sets an earlier date.
 
 ## Who owes one
 
@@ -267,9 +271,9 @@ What follows from it:
   was lost (Α.1233/2026 annex §12.1). A 10.2 can also be late because AADE refused
   it or because its worker stopped, and none of those is a loss of connection.
 
-## To test again from 1 January 2027
+## To test again from 1 April 2027
 
-Phase B1 starts that day, and AADE may check more, or other, elements from then.
+Phase B1 becomes compulsory that day, and AADE may check more, or other, elements from then.
 Two answers above are to be asked for again: an 11.1 with movement and no
 `dispatchTime` or `vehicleNumber` (planned values, both optional in the XSD), and
 a 10.2 without `movePurpose` and addresses, which the law's table has.

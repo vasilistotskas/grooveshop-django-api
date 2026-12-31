@@ -147,7 +147,8 @@ def return_receipt_refusal(
     starts = settings.MYDATA_RETURN_RECEIPTS_FROM
     if timezone.localdate() < starts:
         return _(
-            "myDATA takes the receipt of a returned parcel from %(date)s."
+            "Returned parcels are recorded in myDATA from %(date)s, when the "
+            "law starts to ask for it."
         ) % {"date": date_format(starts)}
     if (
         invoice is not None

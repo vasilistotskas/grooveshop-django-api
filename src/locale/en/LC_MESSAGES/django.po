@@ -17712,6 +17712,10 @@ msgstr "Returned or not delivered"
 msgid "Returned or not delivered: the sale is reversed, and the receipt is credited (or issued net of the chargeback if it does not exist yet). Kept: the sale stands and nothing is credited."
 msgstr "Returned or not delivered: the sale is reversed, and the receipt is credited (or issued net of the chargeback if it does not exist yet). Kept: the sale stands and nothing is credited."
 
+#, python-format
+msgid "Returned parcels are recorded in myDATA from %(date)s, when the law starts to ask for it."
+msgstr "Returned parcels are recorded in myDATA from %(date)s, when the law starts to ask for it."
+
 msgid "Returned parcels not recorded in myDATA"
 msgstr "Returned parcels not recorded in myDATA"
 
@@ -27638,10 +27642,6 @@ msgstr "myDATA only"
 msgid "myDATA subscription key"
 msgstr "myDATA subscription key"
 
-#, python-format
-msgid "myDATA takes the receipt of a returned parcel from %(date)s."
-msgstr "myDATA takes the receipt of a returned parcel from %(date)s."
-
 msgid "myDATA user ID"
 msgstr "myDATA user ID"
 
@@ -29428,6 +29428,10 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "admin/email-templates/"
 #~ msgstr "admin/email-templates/"
+
+#, python-format
+#~ msgid "myDATA takes the receipt of a returned parcel from %(date)s."
+#~ msgstr "myDATA takes the receipt of a returned parcel from %(date)s."
 
 #, python-brace-format
 #~ msgid "payment intent is in an invalid state: {status}"

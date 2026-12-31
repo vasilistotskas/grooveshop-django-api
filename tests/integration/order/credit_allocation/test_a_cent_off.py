@@ -18,7 +18,8 @@ from order.accounting.credit_allocation import allocation as credit_allocation
 from order.accounting.credit_allocation import blockers as credit_blockers
 from order.accounting.credit_documents import create_pending_credits
 from order.enum.payment_transaction import PaymentTransactionKind
-from order.enum.status import PaymentStatus
+from order.enum.status import OrderStatus, PaymentStatus
+from order.lifecycle.service import OrderLifecycleService
 from order.models import Invoice, Order, PaymentTransaction
 from order.models.refund_attempt import RefundAttempt
 from order.payments.ledger_entries import LedgerEntries
@@ -43,6 +44,7 @@ from tests.utils.mydata_lifecycle import (
     mark_shipped,
     paid_receipt_order,
 )
+from tests.utils.orders import courier_cash_order
 from tests.utils.stripe_refunds import FakeStripeRefunds
 from user.factories import UserAccountFactory
 
@@ -332,6 +334,199 @@ class TestADisputeTakesTheSaleFirst:
         assert _books(order) == Books("100.00", ["100.00"])
 
 
+def _the_provider_refunds(order: Order, amount: str = "100.00") -> None:
+    """The provider reports a refund of the last payment that nobody claimed."""
+    charge = order.payment_transactions.filter(
+        kind=PaymentTransactionKind.CHARGE
+    ).latest("pk")
+    RefundBooking.book_refund(
+        order,
+        charge=charge,
+        amount=eur(amount),
+        reference=f"re_{order.payment_transactions.count()}",
+    )
+
+
+def _the_bank_takes_it(order: Order) -> None:
+    charge = order.payment_transactions.filter(
+        kind=PaymentTransactionKind.CHARGE
+    ).latest("pk")
+    LedgerEntries.record_chargeback(
+        order, charge=charge, amount=charge.amount, reference="dp_late"
+    )
+
+
+def _staff_say_returned(order: Order, staff) -> None:
+    decide_chargebacks(order.pk, goods_returned=True, user=staff)
+
+
+#: What becomes of a payment of 100.00 that arrives after the order closed.
+LATE: dict[str, tuple[Callable, str]] = {
+    "refunded": (lambda o, s: _refund(o), "0.00"),
+    "refunded-by-the-provider": (
+        lambda o, s: _the_provider_refunds(o),
+        "0.00",
+    ),
+    "disputed": (
+        lambda o, s: (_the_bank_takes_it(o), _staff_say_returned(o, s)),
+        "0.00",
+    ),
+    "disputed-refunded-decided": (
+        lambda o, s: (
+            _the_bank_takes_it(o),
+            _the_provider_refunds(o),
+            _staff_say_returned(o, s),
+        ),
+        "100.00",
+    ),
+    "disputed-decided-refunded": (
+        lambda o, s: (
+            _the_bank_takes_it(o),
+            _staff_say_returned(o, s),
+            _the_provider_refunds(o),
+        ),
+        "100.00",
+    ),
+}
+
+
+class TestAnOrderThatClosedUnpaid:
+    """It is for nothing from then on: its close credits the receipt, once, and
+    what is paid out beyond what came in is the store's loss, shown once."""
+
+    @pytest.fixture(params=["credited", "not-credited-yet"])
+    def closed(self, request):
+        order = paid_receipt_order(paid_online=False)
+        write_vat_lines(order)
+        _receipt(order)
+        OrderLifecycleService.update_order_status(order, OrderStatus.RETURNED)
+        if request.param == "credited":
+            assert _books(order) == Books("100.00", ["100.00"])
+        self._pay(order)
+        return order
+
+    @staticmethod
+    def _pay(order: Order, amount: str = "100.00") -> None:
+        LedgerEntries.record_charge(
+            order,
+            amount=eur(amount),
+            provider="stripe",
+            reference=f"pi_late_{order.payment_transactions.count()}",
+        )
+
+    @pytest.mark.parametrize("way", LATE)
+    def test_the_books_of_a_late_payment_that_goes_back(
+        self, closed, way, staff
+    ):
+        goes_back, lost = LATE[way]
+        goes_back(closed, staff)
+
+        assert _books(closed) == Books("100.00", ["100.00"], beyond=lost)
+
+    def test_money_after_a_loss_is_neither_owed_nor_lost_again(self, closed):
+        """150.00 went out for 100.00. Then 50.00 comes in, which makes the
+        loss good, and goes back too: 50.00 is lost, not 100.00."""
+        _the_provider_refunds(closed, "150.00")
+        assert _books(closed) == Books("100.00", ["100.00"], beyond="50.00")
+        self._pay(closed, "50.00")
+        assert _books(closed) == Books("100.00", ["100.00"], beyond="50.00")
+
+        _the_provider_refunds(closed, "50.00")
+
+        assert _books(closed) == Books("100.00", ["100.00"], beyond="50.00")
+
+
+class TestMoneyThatCameBeforeTheOrderClosed:
+    """60.00 captured for 100.00 pay nothing, so the parcel still comes back
+    unpaid. What went back of them before is of the sale, and no loss."""
+
+    @pytest.fixture
+    def order(self):
+        order = paid_receipt_order(paid_online=False)
+        write_vat_lines(order)
+        _receipt(order)
+        TestAnOrderThatClosedUnpaid._pay(order, "60.00")
+        return order
+
+    @staticmethod
+    def _comes_back(order: Order) -> None:
+        order.refresh_from_db()
+        OrderLifecycleService.update_order_status(order, OrderStatus.RETURNED)
+        order.refresh_from_db()
+        assert order.closed_unpaid_at is not None
+
+    def test_a_dispute_decided_before(self, order, staff):
+        """The later 100.00 go back, and 60.00 more than there was."""
+        _the_bank_takes_it(order)
+        _staff_say_returned(order, staff)
+        self._comes_back(order)
+        TestAnOrderThatClosedUnpaid._pay(order)
+        _the_provider_refunds(order)
+
+        _the_provider_refunds(order, "60.00")
+
+        assert _books(order) == Books(
+            "100.00", ["60.00", "40.00"], beyond="60.00"
+        )
+
+    def test_a_refund_made_before_and_confirmed_after(
+        self, order, stripe_refunds
+    ):
+        """30.00 of the 60.00, and then the provider refunds all 60.00."""
+        stripe_refunds.fail_with = stripe.APIConnectionError("x")
+        _refund(order, "30.00")
+        stripe_refunds.fail_with = None
+        self._comes_back(order)
+        claim = RefundAttempt.objects.live().get(order=order)
+        RefundBooking.book_share(
+            order, claim, claim.amount, "re_1", claim.reason
+        )
+
+        _the_provider_refunds(order, "60.00")
+
+        assert _books(order) == Books(
+            "100.00", ["30.00", "70.00"], beyond="30.00"
+        )
+
+
+def test_a_dispute_that_waited_for_a_refund_takes_none_of_the_gift_card(
+    stripe_refunds, staff
+):
+    """The bank took the 70.00 paid by card while their refund was in flight,
+    and the refund went through: 70.00 are lost, and the 20.00 of the gift card
+    are still on the receipt."""
+    order = _order(("70.00",), points_order(gift="20.00"))
+    _receipt(order)
+    stripe_refunds.fail_with = stripe.APIConnectionError("x")
+    _refund(order, "70.00")
+    stripe_refunds.fail_with = None
+    _the_bank_takes_it(order)
+    _staff_say_returned(order, staff)
+    assert credit_allocation.undecided(order)
+
+    claim = RefundAttempt.objects.live().get(order=order)
+    RefundBooking.book_share(order, claim, claim.amount, "re_1", claim.reason)
+    allocate_credit_sources()
+
+    assert _books(order) == Books(
+        "90.00", ["70.00"], beyond="70.00", turnover="-50.00"
+    )
+
+
+def test_a_loss_does_not_take_the_gift_cards_part_of_the_receipt():
+    """The 70.00 paid by card go back twice. The receipt still has room for
+    20.00, which the gift card paid and nobody gave back."""
+    order = _order(("70.00",), points_order(gift="20.00"))
+    _receipt(order)
+    _the_provider_refunds(order, "70.00")
+
+    _the_provider_refunds(order, "70.00")
+
+    assert _books(order) == Books(
+        "90.00", ["70.00"], beyond="70.00", turnover="-50.00"
+    )
+
+
 class TestADisputeWithARefundInFlight:
     """A refund by lines takes none of the cent. Until it is settled or
     declined nobody knows whether the dispute took it."""
@@ -424,7 +619,28 @@ def test_a_dispute_leaves_the_gift_cards_part_of_the_receipt(paid, staff):
 
 
 class TestWhatIsKeptOwesAReceipt:
-    """No amount is small: only what nobody paid is not kept."""
+    """Only the cent that a payment may fall short by, and still settle the
+    order, is not kept. A payment that fell shorter is a part of the price."""
+
+    def test_a_part_payment_given_back(self):
+        order = _order(("60.00",))
+        _refund(order)
+        _receipt(order)
+
+        assert _books(order) == Books("40.00", ["40.00"], turnover="40.00")
+
+    def test_a_part_payment_given_back_and_the_order_now_paid_on_delivery(self):
+        """60.00 captured of 100.00 and refunded, then staff switched it to
+        cash on delivery: the parcel leaves with its price owed."""
+        order = _order(("60.00",))
+        _refund(order)
+        Order.objects.filter(pk=order.pk).update(
+            pay_way=courier_cash_order().pay_way
+        )
+        order.refresh_from_db()
+        _receipt(order)
+
+        assert Invoice.objects.get(order=order).total.amount == Decimal("40.00")
 
     def test_a_cent_the_store_keeps(self):
         order = _order(PAID["exact"])

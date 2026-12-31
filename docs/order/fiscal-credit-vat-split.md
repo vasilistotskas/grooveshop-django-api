@@ -168,9 +168,10 @@ holds (captures less refunds less every dispute, `Overcharge.excess_held`),
 so no refund can pay back more than is left.
 
 **An order that closed unpaid** is credited in full by its settlement credit, so
-nothing given back from then on owes a credit of its own: the ledger's money is
-all excess (`Overcharge.excess_held`), and a gift card's part is taken as such
-(`allocate_order`, `RefundClaimAllocation`). A source from before the close
+nothing given back from then on owes a credit of its own: the order is for
+nothing, the ledger's money is all excess (`Overcharge.excess_held`), what is paid
+out beyond it is a loss, and a gift card's part is excess as well
+(`credit_allocation.allocation.excess_of`, `RefundClaimAllocation`). A source from before the close
 (`had_closed_unpaid` at its own cut) keeps what it owed, and the settlement
 takes the rest.
 
@@ -195,12 +196,22 @@ the price, or the second of two payments that were both disputed. The receipt
 never held it, so it owes no credit, is not `uncovered` (nothing for staff or the
 accountant to settle), is no overcharge to refund and is no return in the
 turnover; no refund can pay it back any more, and a refund that fails later does
-not count it again. What disputes and refunds took beyond everything that was
-paid is another matter: the store lost it twice, so it stays with the goods and is
-`uncovered`. Both a refund and a dispute go through one function,
+not count it again. Both a refund and a dispute go through one function,
 `credit_allocation.allocation.excess_of`. A claim still PENDING may hold money the
 dispute's figure rests on, so the dispute waits for it when releasing it would
 change the figure.
+
+**What is beyond both is the store's loss, shown once.** A source gives back money
+above the sale, then goods up to what the order is still for
+(`Overcharge.sale_left`), and what it took beyond both was paid out although it
+never came in: a payment refunded and then lost in a dispute as well. It is
+`uncovered` with the source that took it and asks the receipt for nothing, so it
+takes no credit the close of the order owes and none of a gift card's part. What the
+order is still for is its price, or nothing once it closed unpaid, less the goods
+returned (since the close, for one that closed), and it goes below zero by a loss.
+So the sources after a loss know of it, whichever came first, and money that arrives
+later makes it good: given back, it is excess, not a second loss, and staff are not
+told to refund it. The entry stays until staff acknowledge it.
 
 The operational overcharge flag is a different figure
 (`Overcharge.overcharge_held`: what the customer paid above what the order
@@ -266,8 +277,12 @@ returns) against an oracle that applies this rule independently, and checks
 that credits never exceed the receipt per rate, that credited + uncovered
 equals the goods returned, that a receipt is net of exactly the goods part of
 earlier refunds, that nothing is booked or credited twice and that nothing is
-left deferred or undecided. `CREDIT_INVARIANT_SEEDS=0-999` runs more seeds
-locally.
+left deferred or undecided. A second oracle (`money.py` beside it) knows no rule,
+only the money that came in and went out: once everything is back, the documents
+leave nothing, what is beyond the receipt is what was lost, the turnover agrees and
+nobody is told to refund. `test_money.py` draws orders for it that pay out more than
+came in and that closed unpaid, before and after their credit.
+`CREDIT_INVARIANT_SEEDS=0-999` runs more seeds of both locally.
 
 **A lost dispute is credited only through staff's decision on its goods**
 (`decide_chargebacks`), never by the settlement of a REFUNDED order: the

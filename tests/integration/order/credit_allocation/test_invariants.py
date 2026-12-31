@@ -53,7 +53,10 @@ ledger in time order and says what the books should hold. The invariants:
    is offered for refund again (points included: value back, though no
    credit);
 9. there is a receipt exactly when the store kept something of what was paid
-   for the sale.
+   for the sale;
+10. once everything paid is back, the books agree with the money that came in
+   and went out, by a second oracle that knows no rule at all (``money``; orders
+   that lost money or closed unpaid are drawn in ``test_money``).
 
 The oracle encodes the product rules of ``docs/order/index.md`` §7 from
 first principles, never through the code's formulas (see ``Oracle``). The

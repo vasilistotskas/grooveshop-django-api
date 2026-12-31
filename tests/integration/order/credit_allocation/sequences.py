@@ -59,6 +59,9 @@ from order.tasks.receipts import (
     generate_order_invoice,
 )
 from tests.integration.order.credit_allocation.events import build_order, gen
+from tests.integration.order.credit_allocation.money import (
+    wrong_with_the_money,
+)
 from tests.integration.order.credit_allocation.oracle import Oracle
 from tests.integration.order.credit_allocation.support import (
     CENT,
@@ -748,6 +751,8 @@ class State:
         }
         if got != expected:
             self.viol.append(("inv2", f"code {got} != oracle {expected}"))
+        for wrong in wrong_with_the_money(order, self.receipt_sale):
+            self.viol.append(("inv10", wrong))
 
     def undecided_chargebacks(self):
         return PaymentTransaction.objects.filter(

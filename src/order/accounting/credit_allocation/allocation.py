@@ -38,8 +38,9 @@ def allocate_source(
     amount: Decimal,
     *,
     moved_at: datetime | None,
-    excess: Decimal = ZERO,
-    excess_if_claims_fail: Decimal | None = None,
+    excess: Decimal,
+    excess_if_claims_fail: Decimal,
+    sale_left: Decimal,
     reversed_: Decimal = ZERO,
     **source,
 ) -> bool:
@@ -54,7 +55,9 @@ def allocate_source(
     reversal comes off the duplicate part first, exactly as
     :func:`records.scale` does for a source decided before it was reversed, so the
     source owes the same whenever it is decided: its goods part, at most
-    what stands.
+    what stands. *sale_left* (:func:`sale_left_of`) is how much of the sale
+    there was to give back: the receipt is asked for no more than that, and
+    the rest is ``uncovered``, the store's loss.
 
     What a source owes depends on two things a claim still PENDING holds
     back: the room on the receipt and the duplicate-payment excess. Both
@@ -71,19 +74,22 @@ def allocate_source(
     not take anyway never makes it wait. Returns whether the source was
     decided.
     """
-    if excess_if_claims_fail is not None and min(
-        excess_if_claims_fail, amount
-    ) != min(excess, amount):
+    if min(excess_if_claims_fail, amount) != min(excess, amount):
         return False
     goods = amount - min(excess, amount)
     owed = min(goods, amount - reversed_)
     taxable = room.has_rates(order)
     pieces: list[Piece] = []
-    if owed > 0 and taxable:
-        fit = room.allocate_pro_rata(order, owed)
+    creditable = min(owed, sale_left)
+    if creditable > 0 and taxable:
+        fit = room.allocate_pro_rata(order, creditable)
         held = sum(fit.values(), ZERO)
-        if held < owed and (
-            sum(room.allocate_pro_rata(order, owed, settled_only=True).values())
+        if held < creditable and (
+            sum(
+                room.allocate_pro_rata(
+                    order, creditable, settled_only=True
+                ).values()
+            )
             > held
         ):
             return False
@@ -154,6 +160,21 @@ def excess_of(
         before=owing.before,
         exclude=(*owing.exclude, *released),
         claims_hold=claims_hold,
+    )
+
+
+def sale_left_of(order: Order, owing: Owing) -> Decimal:
+    """How much of the sale of *order* there was for *owing* to give back
+    (``Overcharge.sale_left``). A gift card's value is payment of its own,
+    beside the provider's money: the receipt's room is its only limit."""
+    attempt = owing.source.get("refund_attempt")
+    if attempt is not None and attempt.kind == RefundAttemptKind.STORED_VALUE:
+        return owing.amount
+    return Overcharge.sale_left(
+        order,
+        before=owing.before,
+        decision=owing.source.get("decision"),
+        exclude=owing.exclude,
     )
 
 
@@ -335,6 +356,7 @@ def allocate_order(order: Order) -> int:
             moved_at=owing.moment,
             excess=excess_of(order, owing),
             excess_if_claims_fail=excess_of(order, owing, claims_hold=False),
+            sale_left=sale_left_of(order, owing),
             reversed_=owing.reversed_,
             **owing.source,
         ):

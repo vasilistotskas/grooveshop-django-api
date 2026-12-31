@@ -106,6 +106,7 @@ def _blocks(order: Order, owing: Owing, claim: RefundAttempt) -> bool:
     owed = min(
         owing.amount - excess,
         owing.amount - owing.reversed_,
+        allocation.sale_left_of(order, owing),
     )
     if owed <= 0 or not room.has_rates(order):
         return False

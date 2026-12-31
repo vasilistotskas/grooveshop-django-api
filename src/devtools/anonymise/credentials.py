@@ -26,7 +26,7 @@ from __future__ import annotations
 import json
 import re
 
-from django.db import models
+from django.db import models, transaction
 from django_tenants.utils import (
     get_tenant_domain_model,
     get_tenant_model,
@@ -34,6 +34,7 @@ from django_tenants.utils import (
 
 from core.db.encrypted_fields import EncryptedCharField
 from devtools.anonymise.guard import require_staging
+from tenant.models.tenant import VAPID_PAIR
 
 #: Name prefixes of a third-party integration's account fields.
 INTEGRATION_PREFIXES: tuple[str, ...] = (
@@ -110,9 +111,10 @@ def arm_credentials(raw: str) -> dict[str, list[str]]:
     ``{schema: {field: value}}``, from staging's sealed secret; empty means
     "none supplied". Returns ``{schema: [field names written]}`` and never
     the values. Raises ``ValueError`` for a malformed document, a field that
-    is not a credential column of ``Tenant`` (a typo, or a live-mode switch)
-    and a tenant whose primary domain is not a staging host or that still has
-    a live-mode switch on, which would mean the refresh did not anonymise it.
+    is not a credential column of ``Tenant`` (a typo, or a live-mode switch),
+    half a web push key pair, and a tenant whose primary domain is not a
+    staging host or that still has a live-mode switch on, which would mean the
+    refresh did not anonymise it.
     """
     require_staging()
 
@@ -157,8 +159,19 @@ def arm_credentials(raw: str) -> dict[str, list[str]]:
                 f"{schema}: {live} is on; the staging refresh did not "
                 "anonymise this database"
             )
-        for name, value in values.items():
-            setattr(tenant, name, str(value))
-        tenant.save(update_fields=sorted(values))
+        others = {
+            name: str(value)
+            for name, value in values.items()
+            if name not in VAPID_PAIR
+        }
+        with transaction.atomic():
+            if len(others) < len(values):
+                tenant.replace_vapid_pair(
+                    str(values.get("vapid_private_key", "")),
+                    str(values.get("vapid_public_key", "")),
+                )
+            for name, value in others.items():
+                setattr(tenant, name, value)
+            tenant.save(update_fields=sorted(others))
         written[schema] = sorted(values)
     return written

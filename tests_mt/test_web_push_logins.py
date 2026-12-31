@@ -439,25 +439,19 @@ def test_a_session_given_another_token_keeps_its_device(
     assert _run(queued) == [LEAVING, STAYING]
 
 
-def test_a_device_follows_its_session_under_a_new_key(
+def test_a_replaced_secret_key_ends_no_device(
     store, account, two_devices, settings
 ):
     leaving, _ = two_devices
     settings.SECRET_KEY_FALLBACKS = [settings.SECRET_KEY]
     settings.SECRET_KEY = "a-new-secret-key-for-this-test-alone"
+    queued = _queue_notice(store, account)
 
-    # Django gives the session a new key when it is next read.
     read = _call(store, "get", "/auth/session", session=leaving.session)
 
-    moved = read.json()["meta"]["session_token"]
-    assert moved != leaving.session
-    with tenant_context(store):
-        keys = set(
-            PushSubscription.objects.values_list("session_key", flat=True)
-        )
-    assert moved in keys
-    assert leaving.session not in keys
-    assert _run(_queue_notice(store, account)) == [LEAVING, STAYING]
+    assert read.status_code == 200
+    assert "session_token" not in read.json()["meta"]
+    assert _run(queued) == [LEAVING, STAYING]
 
 
 def test_a_session_login_switches_notices_on_too(store, account):

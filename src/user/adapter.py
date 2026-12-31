@@ -9,7 +9,6 @@ from allauth.core.internal.httpkit import clean_client_ip
 from allauth.socialaccount.adapter import DefaultSocialAccountAdapter
 from allauth.usersessions.adapter import DefaultUserSessionsAdapter
 from django.conf import settings
-from django.contrib.sessions.models import Session
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.http import HttpRequest, HttpResponseRedirect
@@ -18,7 +17,6 @@ lazy from allauth.socialaccount.internal.flows.login import (
     _login as login_with_provider,
 )
 lazy from allauth.socialaccount.models import SocialAccount
-lazy from allauth.usersessions.models import UserSession
 
 from core.client_ip import client_ip_or_peer
 from core.utils.i18n import get_user_language, resolve_request_language
@@ -49,36 +47,12 @@ _CODE_PURPOSES = {
 class UserSessionsAdapter(DefaultUserSessionsAdapter):
     @transaction.atomic
     def end_sessions(self, sessions) -> None:
-        """End *sessions*, with what they were given. The account's row first,
-        as a change of its address or password takes it: of two endings at
-        once, one waits before it holds anything of the other's. Then the
-        tokens and the sessions, in the order a sign-out takes them.
-
-        A session that is getting a new key meanwhile (``session_key_changed``)
-        is waited for at its row, and ended under the key it has then. Its push
-        devices go once the rows are held, under either key."""
-        list(
-            UserAccount.objects.select_for_update(no_key=True)
-            .filter(pk__in={session.user_id for session in sessions})
-            .order_by("pk")
-            .values_list("pk")
-        )
+        """End *sessions*, with what they were given, in the order of
+        ``user.services.logins``."""
+        sessions = logins.hold_accounts(sessions)
         keys = [session.session_key for session in sessions]
         logins.clear_up(keys)
-        list(
-            Session.objects.select_for_update()
-            .filter(session_key__in=keys)
-            .order_by("session_key")
-            .values_list("session_key")
-        )
-        sessions = list(
-            UserSession.objects.filter(
-                pk__in=[session.pk for session in sessions]
-            )
-        )
-        new_keys = {session.session_key for session in sessions} - set(keys)
-        logins.clear_up(new_keys)
-        logins.forget_session_devices(new_keys.union(keys))
+        logins.forget_session_devices(keys)
         super().end_sessions(sessions)
 
 
@@ -90,6 +64,12 @@ class UserAccountAdapter(DefaultAccountAdapter):
         if commit:
             user.save()
         return user
+
+    def login(self, request, user):
+        """A sign-in over a session that signs somebody else in ends that one:
+        both accounts are held before either is needed."""
+        logins.hold_both_accounts(request.session, user)
+        super().login(request, user)
 
     def send_mail(self, template_prefix, email, context):
         """Send allauth's mail as the email type its prefix names.

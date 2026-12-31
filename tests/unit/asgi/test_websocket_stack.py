@@ -29,7 +29,6 @@ from knox.models import AuthToken
 
 from asgi import application
 from core import tickets
-from core.session_store import SessionStore
 from notification.groups import send_to_user_group
 from tenant.models import TenantDomain
 from tests.utils.login import signed_in_token
@@ -209,19 +208,14 @@ class WebsocketStackHeartbeatTestCase(TransactionTestCase):
                     AuthToken.objects.update(
                         expiry=timezone.now() - timedelta(minutes=1)
                     )
-                case "its session has a new key":
-                    former = LoginToken.objects.get().session_key
-                    SessionStore(former).cycle_key()
-                    assert LoginToken.objects.get().session_key != former
                 case _:
                     raise ValueError(what)
 
     async def test_a_login_that_goes_on_keeps_its_socket(self):
-        """The socket belongs to the session, not to its token or its key."""
+        """The socket belongs to the session, not to its token."""
         socket = await self._open(await self._signed_in_ticket())
 
         for what in (
-            "its session has a new key",
             "its token ran out",
             "its token was taken",
         ):

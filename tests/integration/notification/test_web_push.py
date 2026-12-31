@@ -554,6 +554,26 @@ def test_one_query_without_devices_and_one_task_per_device(store):
         ]
 
 
+def test_a_store_without_a_key_pair_says_so_once_for_a_notice(store, caplog):
+    user = UserAccountFactory()
+    for suffix in ("1", "2"):
+        Browser().register(user, endpoint=ENDPOINT + suffix)
+    type(store).objects.filter(pk=store.pk).update(
+        vapid_private_key="", vapid_public_key=""
+    )
+    store.refresh_from_db()
+
+    with patch.object(send_web_push, "apply_async") as publish:
+        notify(user)
+
+    publish.assert_not_called()
+    assert [
+        (r.levelname, r.message)
+        for r in caplog.records
+        if r.name.startswith("notification")
+    ] == [("ERROR", "Push without a key pair store=webpush")]
+
+
 @pytest.mark.django_db(transaction=True)
 def test_rollback_cancels_the_push(store):
     user = UserAccountFactory()

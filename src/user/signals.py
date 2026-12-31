@@ -17,21 +17,22 @@ from allauth.socialaccount.models import SocialLogin
 from allauth.usersessions.models import UserSession
 from django import db
 from django.conf import settings
-from django.contrib.auth import get_user_model
+from django.contrib.auth import SESSION_KEY, get_user_model
 from django.contrib.auth.signals import (
     user_logged_in,
     user_logged_out,
     user_login_failed,
 )
+from django.db import transaction
 from django.db.models.signals import post_save, pre_delete
 from django.dispatch import receiver
 from django.utils import timezone
 from django_tenants.utils import get_public_schema_name
 
-from core.session_store import session_key_changed
+from core.api.tokens import date_token
+from core.session_store import session_row_changing
 from tenant.celery import dispatch_on_commit
 from user import tasks
-from user.models.login_token import LoginToken
 from user.models.photo_removal import PhotoRemoval
 from user.models.subscription import SubscriptionTopic, UserSubscription
 from user.services import logins, mailbox_proof, photo_removal
@@ -59,12 +60,15 @@ logger = logging.getLogger(__name__)
 
 
 @receiver(user_logged_in, dispatch_uid="user.date_the_login")
+@transaction.atomic
 def date_the_login(sender, request, user, **kwargs):
     """A sign-in over a session that is signed in already (a passkey) keeps the
-    session and allauth's row of it: the login starts anew."""
-    UserSession.objects.filter(session_key=request.session.session_key).update(
-        created_at=timezone.now()
-    )
+    session, its token and allauth's row of it: the login starts anew, and the
+    token with it. The account comes first here too (``user.services.logins``):
+    its ``last_login`` is saved by the receiver before this one."""
+    session_key, now = request.session.session_key, timezone.now()
+    date_token(session_key, now)
+    UserSession.objects.filter(session_key=session_key).update(created_at=now)
 
 
 @receiver(user_logged_in, dispatch_uid="user.log_auth_login")
@@ -108,20 +112,18 @@ def log_auth_login_failed(sender, credentials, request=None, **kwargs):
     )
 
 
-@receiver(session_key_changed, dispatch_uid="user.follow_session_key")
-def follow_session_key(sender, session, former, **kwargs):
-    """A customer's session under a new key keeps its API token, and its row
-    in the list of the customer's sessions."""
-    for model in (LoginToken, UserSession):
-        model.objects.filter(session_key=former).update(
-            session_key=session.session_key
-        )
+@receiver(session_row_changing, dispatch_uid="user.hold_account_of_session")
+def hold_account_of_session(sender, session, **kwargs):
+    """The account comes before the session's row (``user.services.logins``)."""
+    logins.hold_account_of(session)
 
 
 @receiver(user_logged_out, dispatch_uid="user.clear_up_on_logout")
 def clear_up_on_logout(sender, request, **kwargs):
     """Django sends the signal while the session is still there. Its user may
     be none: a deactivated customer signs out too."""
+    if SESSION_KEY in request.session:
+        logins.hold_account_of(request.session)
     keys = [request.session.session_key]
     logins.clear_up(keys)
     logins.forget_session_devices(keys)

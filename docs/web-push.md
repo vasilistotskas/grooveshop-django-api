@@ -5,11 +5,11 @@
 A store needs customer accounts and `WEB_PUSH_ENABLED` (off by default).
 The store configuration from `tenant/resolve` gives the storefront
 `features.webPush` and `vapidPublicKey`. The latter is empty while the
-feature is off, and after a staging refresh, which clears the pair
-([staging refresh](staging-anonymise.md)): an empty key means push is not
-offered. The switch also controls which recipients the generated
-privacy policy lists. Switching it off stops delivery, including jobs
-already waiting in the queue.
+feature is off, and between a staging refresh, which clears the pair
+([staging refresh](staging-anonymise.md)), and the store's next save, which
+makes one: an empty key means push is not offered. The switch also
+controls which recipients the generated privacy policy lists. Switching it
+off stops delivery, including jobs already waiting in the queue.
 
 Each store has a separate VAPID pair. Creation and migration use
 `tenant.validators.generate_vapid_keys`. The public key is the uncompressed
@@ -18,6 +18,15 @@ by the [store encryption keys](secret-encryption.md). Restore the pair
 with the database. A new VAPID pair costs the store every subscription
 because each browser subscribed with the old public key. Rotating field
 encryption preserves the underlying VAPID pair.
+
+A store that lacks a pair, or half of one, gets one with its next `Tenant.save`,
+whichever fields that writes. A save never changes a pair that is there: an instance
+that holds another one takes the row's, and a save that names the two fields is refused.
+`Tenant.replace_vapid_pair` is what replaces a pair. It takes both keys, and writes them
+and deletes the store's devices in one transaction, because a push service refuses each
+of them from then on. Only staging uses it today
+(`devtools.anonymise.credentials.arm_credentials`). A write that goes past both
+(`QuerySet.update`) does nothing of this.
 
 ## Device requests
 
@@ -45,9 +54,11 @@ same account under a new login keeps the row and moves it to that login. An
 advisory lock on the endpoint makes accounts that register it at once take it
 over one at a time.
 
-Registration locks the account, reads it again and checks that the request's
-login still signs it in: a request whose login ended while it ran answers 401.
-The lock also serves `PUSH_DEVICES_PER_ACCOUNT` (10). One more device takes
+Registration locks the account first, as every path that ends a login does
+([the order of the locks](allauth-schema.md#a-token-works-only-while-its-login-exists)).
+Then it reads the account again and checks that the login still signs the customer in: a
+request whose login ended while it ran answers 401.
+The account's lock also serves `PUSH_DEVICES_PER_ACCOUNT` (10). One more device takes
 the place of the one delivered to longest ago; a device nothing was sent to yet
 counts from when it last subscribed. A device that another transaction holds at
 that moment is left until the next registration, so two accounts that take over
@@ -57,8 +68,7 @@ each other's devices never wait on one another.
 
 Its row keeps the key of the session that switched notices on: for a request
 with an API token, the session the token was given to. The key is serialised and
-shown nowhere, and it follows the session to a new key
-(`core.session_store.session_key_changed`).
+shown nowhere. A customer's session keeps its key to its end.
 
 A notice goes to the device only while that session signs the customer in, by
 the rule a request is let in by (`core.api.tokens.session_data_signs_in`): the
@@ -76,9 +86,9 @@ The rows go at once where an ending is known:
 | The account's deletion | All of them (`end_other_logins`, keeping none) |
 | A deactivation | All of them |
 
-The customer's other devices go on. The daily sweep removes the rows of
-sessions that expired, and any a sign-out left behind because its registration
-had not committed yet: they are sent nothing meanwhile.
+The customer's other devices go on. A sign-out waits for a registration of its own
+session that has not committed yet, and removes that device too. The daily sweep
+removes the rows of sessions that expired: they are sent nothing meanwhile.
 
 An API token that ran out, or that the customer's limit took, is replaced on the
 session's next answer (`SessionTokenStrategy.token_it_lacks`). The device names
@@ -98,7 +108,8 @@ in `src/notification/enum.py`. Order, payment, shipment, parcel and
 favourite restock notices qualify. Price drops, loyalty, comments and
 untyped notices do not. One query finds the device ids. For a customer
 with devices and the feature on, [dispatch after commit](deferred-dispatch.md)
-queues one task per device with the recipient UUID and device id.
+queues one task per device with the recipient UUID and device id. For a store
+without a key pair it queues none and logs one ERROR for the notice.
 
 The task checks the store, feature, account, event, device and the device's
 login again; the login is read with the device, in the same query. Its

@@ -11,7 +11,7 @@ import re
 #   - Image processing cache
 #   - Circuit breaker state
 #   - dj-stripe customer sync
-#   - Sessions
+#   - The new key of a staff member's session, for a ticket (``core.tickets``)
 #   - Anything that, if dropped, would log users out, drop in-flight jobs,
 #     or fingerprint as suspicious activity to security middleware.
 PROTECTED_FRAGMENTS: tuple[str, ...] = (
@@ -19,7 +19,6 @@ PROTECTED_FRAGMENTS: tuple[str, ...] = (
     "allauth.",
     "knox_",
     "session:",
-    "sessions.cached_db",  # Django session backend, locks users out if cleared
     "bull:",
     "image:",
     "circuit_breaker:",

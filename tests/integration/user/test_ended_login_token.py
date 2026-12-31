@@ -416,14 +416,6 @@ def test_a_session_whose_data_cannot_be_read_has_no_token(account):
     assert _token_status(account, other) == status.HTTP_200_OK
 
 
-def test_the_row_decides_and_not_the_sessions_cache_entry(account):
-    own = _sign_in(account)
-    Session.objects.filter(session_key=own.session).delete()
-    assert SessionStore(own.session).get(SESSION_KEY) == str(account.pk)
-
-    assert _token_status(account, own) == status.HTTP_401_UNAUTHORIZED
-
-
 def test_a_token_that_no_login_has_is_refused(account):
     """As one made by a pod of the release before."""
     own = _sign_in(account)
@@ -448,20 +440,6 @@ def test_a_session_of_another_account_or_of_staff_is_no_login(account):
             session_key=stored_session(user, backend).session_key
         )
         assert _token_status(account, own) == status.HTTP_401_UNAUTHORIZED
-
-
-def test_a_replaced_secret_key_ends_no_login(account, settings):
-    own = _sign_in(account)
-    settings.SECRET_KEY_FALLBACKS = [settings.SECRET_KEY]
-    settings.SECRET_KEY = "a-new-secret-key-for-this-test-alone"
-    assert _token_status(account, own) == status.HTTP_200_OK
-
-    # Django gives the session a new key when it is next read.
-    read = _call("get", "/auth/session", session=own.session)
-
-    session = read.json()["meta"]["session_token"]
-    assert session != own.session
-    assert _works(account, Login(session, own.api)) == LIVE
 
 
 def test_a_staff_members_sign_out_ends_no_customers_login(account):
@@ -501,14 +479,18 @@ def test_the_login_costs_a_request_one_query(account):
     ] == ["knox_authtoken", "knox_authtoken", "django_session"]
 
 
+@pytest.mark.parametrize("token", ["there", "gone"])
 @pytest.mark.parametrize("way", ["ended", "signed out"])
 def test_the_customers_sockets_are_told_to_look(
-    account, way, django_capture_on_commit_callbacks
+    account, way, token, django_capture_on_commit_callbacks
 ):
     own, other = _sign_in(account), _sign_in(account)
     its_login, other_login = login_of(own.digest), login_of(other.digest)
     assert its_login is not None
     assert other_login is not None
+    if token == "gone":
+        # The customer's limit took it; the socket opened with it is there.
+        AuthToken.objects.filter(digest=other.digest).delete()
 
     with (
         patch(PUSH) as push,
@@ -520,6 +502,20 @@ def test_the_customers_sockets_are_told_to_look(
     assert_published_once(push, [account.pk, 0])
     assert is_login_live(its_login) is True
     assert is_login_live(other_login) is False
+
+
+def test_a_socket_ends_with_the_age_of_its_login(account, monkeypatch):
+    """The session's row outlasts its thirty days by a little."""
+    own = _sign_in(account)
+    its_login = login_of(own.digest)
+    assert its_login is not None
+    Session.objects.update(expire_date=timezone.now() + timedelta(days=60))
+    now = timezone.now
+
+    monkeypatch.setattr(timezone, "now", lambda: now() + timedelta(days=29.9))
+    assert is_login_live(its_login) is True
+    monkeypatch.setattr(timezone, "now", lambda: now() + timedelta(days=30.1))
+    assert is_login_live(its_login) is False
 
 
 def test_an_ending_that_fails_half_way_ended_nothing(account):
@@ -564,8 +560,6 @@ def test_a_customer_who_comes_every_day_signs_in_again_on_the_thirtieth(
 
     for day in range(29):
         monkeypatch.setattr(timezone, "now", lambda d=day: now() + timedelta(d))
-        # Its entry would have run out in Redis, whose clock does not move.
-        cache.clear()
         clear_expired_sessions_task()
         assert _works(account, own) == LIVE, f"day {day}"
         with CaptureQueriesContext(connection) as again:
@@ -578,7 +572,6 @@ def test_a_customer_who_comes_every_day_signs_in_again_on_the_thirtieth(
     assert timedelta(days=29) < session.expire_date - started
     assert session.expire_date - started < timedelta(days=30, minutes=1)
     monkeypatch.setattr(timezone, "now", lambda: now() + timedelta(days=30))
-    cache.clear()
     assert _token_status(account, own) == status.HTTP_401_UNAUTHORIZED
 
 

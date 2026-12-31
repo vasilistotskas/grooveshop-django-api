@@ -23,8 +23,9 @@ pytestmark = pytest.mark.django_db
 
 #: The surfaces a content page is cached in (``invalidated_by``), and the
 #: products, whose pages name a store that is their manufacturer
-#: (``product.signals.purge_products_on_seller_setting``).
-PAGES = ["page_config", "products", "sitemap_seo"]
+#: (``product.signals.purge_products_on_seller_setting``), with what is
+#: purged beside them (``related``).
+PAGES = ["categories", "page_config", "products", "sitemap_seo", "tags"]
 
 
 @pytest.fixture(autouse=True)

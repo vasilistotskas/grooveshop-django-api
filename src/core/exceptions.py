@@ -55,6 +55,15 @@ class StorePagesPurgeFailed(CoreTaskError):
         super().__init__(f"Store page purge failed for {surfaces}")
 
 
+class CacheSurfacesPurgeFailed(CoreTaskError):
+    """Cache surfaces made stale by an edit were not purged, and a retry
+    can fix it (``core.cache.invalidation.run_queued_purge``)."""
+
+    def __init__(self, surfaces: list[str]):
+        self.surfaces = surfaces
+        super().__init__(f"Cache purge failed for {surfaces}")
+
+
 class ManagementCommandFailed(CoreTaskError):
     """A management command invoked from a task exited non-zero."""
 

@@ -1,5 +1,6 @@
 import logging
 import os
+from collections.abc import Sequence
 from contextlib import suppress
 from dataclasses import asdict
 from datetime import datetime, timedelta
@@ -23,6 +24,7 @@ from core.cache.models import CachePurgeLog
 from core.cache.service import CacheService
 from core.cache.surfaces import SITEMAP_SEO_SURFACE, STORE_PAGES_SURFACE
 from core.exceptions import (
+    CacheSurfacesPurgeFailed,
     StorePagesPurgeFailed,
 )
 from core.monitored_task import MonitoredTask
@@ -86,17 +88,27 @@ def clear_expired_sessions_task():
         raise
 
 
-@celery_app.task(base=MonitoredTask)
-def invalidate_cache_surfaces_task():
+@celery_app.task(bind=True, base=MonitoredTask, max_retries=5)
+def invalidate_cache_surfaces_task(self, retrying: Sequence[str] = ()):
     """Purge the cache surfaces the current schema's recent commits made stale.
 
     Queued by ``core.cache.invalidation`` after a write to a model a surface
     declares in ``invalidated_by``; runs in that schema (``TenantTask``).
-    No retry: ``CacheService.purge`` isolates each surface's failures and
-    logs them, and a retry would purge surfaces a later commit already
-    re-queued.
+    Retried, with backoff, for the surfaces the storefront, the gateway or
+    Redis could not purge and may purge later: ``retrying`` names them on a
+    retry. ``run_queued_purge`` says which those are.
     """
-    surfaces = cache_invalidation.run_queued_purge()
+    try:
+        surfaces = cache_invalidation.run_queued_purge(
+            retrying, last_try=self.request.retries >= self.max_retries
+        )
+    except CacheSurfacesPurgeFailed as exc:
+        raise self.retry(
+            exc=exc,
+            kwargs={"retrying": exc.surfaces},
+            countdown=cache_invalidation.PURGE_RETRY_BACKOFF_SECONDS
+            * 2**self.request.retries,
+        ) from exc
     return {"status": "success", "surfaces": surfaces}
 
 

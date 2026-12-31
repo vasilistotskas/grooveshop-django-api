@@ -439,7 +439,7 @@ def test_handover_purges_blog_when_deleted_row_showed_badge(
             verify_email(request, address)
         assert not ReadingStreak.objects.filter(user=customer).exists()
         assert invalidation.run_queued_purge() == ["blog"]
-        purge.assert_called_once_with(["blog"])
+        purge.assert_called_once_with(["blog"], include_related=False)
 
 
 @pytest.mark.django_db(transaction=True)
@@ -495,7 +495,7 @@ def test_badge_change_purges_blog(rewards, client_for_reader, settings):
         purge.return_value.failed_surfaces = []
         assert _badge(client_for_reader, True).status_code == 200
         assert invalidation.run_queued_purge() == ["blog"]
-        purge.assert_called_once_with(["blog"])
+        purge.assert_called_once_with(["blog"], include_related=False)
 
 
 @pytest.mark.parametrize(

@@ -152,6 +152,19 @@ next claim (the redelivery, or the next run) takes over what an earlier one
 left. An edit arriving during the work lands in the pending set and is claimed
 by the next run.
 
+A batched cache purge that runs to its end can still fail in part: the
+storefront, the gateway or Django's own Redis did not purge a surface. Such a
+surface moves to the store's failed set and stays there until a purge of it
+succeeds; every purge takes the set along, so a surface queued again meanwhile
+is purged once. `invalidate_cache_surfaces_task` retries, with backoff, only
+the surfaces whose failure a retry can fix (no answer, a 408, 429 or 5xx, a
+lost connection), and a surface that already waits starts no second series of
+retries, however many writes queue it. When the series ends, or at once for
+what no retry can fix (another 4xx, a store with no primary domain), the
+surface is logged once at ERROR; after that each later purge attempts it once,
+without retries, until one succeeds. A storefront or gateway that is not
+configured keeps nothing waiting.
+
 The set is also what carries the work through a broker outage: the messages
 name none, and one task serves every write made while it is queued. So the sets
 live for `DEFERRED_WORK_SET_TTL_SECONDS` after their last write, the

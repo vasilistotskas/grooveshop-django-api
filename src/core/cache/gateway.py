@@ -31,6 +31,8 @@ import requests
 from django.conf import settings
 from django.db import connection
 
+from core.retry import is_permanent_http_failure
+
 logger = logging.getLogger(__name__)
 
 
@@ -38,6 +40,10 @@ logger = logging.getLogger(__name__)
 class GatewayPurgeResult:
     removed: int
     error: str | None = None
+    #: Whether asking again can succeed where ``error`` did not.
+    is_transient: bool = False
+    #: ``error`` says no gateway is configured: there is none to purge.
+    is_unconfigured: bool = False
 
 
 def _resolve_endpoint() -> str | None:
@@ -70,7 +76,7 @@ def invalidate_feeds(
     if not endpoint or not token:
         msg = "Agent gateway internal endpoint is not configured"
         logger.info(msg)
-        return GatewayPurgeResult(removed=0, error=msg)
+        return GatewayPurgeResult(removed=0, error=msg, is_unconfigured=True)
 
     try:
         response = requests.post(
@@ -88,7 +94,11 @@ def invalidate_feeds(
         )
     except requests.RequestException as exc:
         logger.warning("Gateway feed invalidation failed: %s", exc)
-        return GatewayPurgeResult(removed=0, error=str(exc))
+        return GatewayPurgeResult(
+            removed=0,
+            error=str(exc),
+            is_transient=not is_permanent_http_failure(exc),
+        )
     except (ValueError, TypeError) as exc:
         # 2xx with a body we cannot read: the keys are almost certainly
         # gone, but report it rather than claim a count we do not have.

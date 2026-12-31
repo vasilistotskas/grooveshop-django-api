@@ -22,6 +22,7 @@ from core.cache.registry import (
     iter_surfaces,
 )
 from core.cache.surfaces import NUXT_ROUTE_PREFIX, nuxt_routes
+from core.retry import TRANSIENT_NETWORK_ERRORS
 lazy from core.cache.models import CachePurgeLog
 lazy from core.cache.nuxt import NuxtPurgeResult
 lazy from core.cache.queue import PurgeQueue
@@ -42,6 +43,16 @@ class SurfaceResult:
     django_error: str | None = None
     gateway_removed: int = 0
     gateway_error: str | None = None
+    #: Whether a later purge can still do something that failed above
+    #: (not so where no backend is configured), and whether a retry can.
+    is_owed: bool = False
+    is_transient: bool = False
+
+    def note_failure(
+        self, *, is_transient: bool, is_unconfigured: bool = False
+    ) -> None:
+        self.is_owed |= not is_unconfigured
+        self.is_transient |= is_transient
 
     @property
     def total_deleted(self) -> int:
@@ -217,6 +228,9 @@ class CacheService:
                     exc,
                 )
                 result.django_error = str(exc)
+                result.note_failure(
+                    is_transient=isinstance(exc, TRANSIENT_NETWORK_ERRORS)
+                )
 
         if surface.nuxt_patterns:
             nuxt_result = nuxt_client.request_purge(
@@ -229,6 +243,10 @@ class CacheService:
             result.nuxt_blocked += nuxt_result.blocked
             if nuxt_result.error:
                 result.nuxt_error = nuxt_result.error
+                result.note_failure(
+                    is_transient=nuxt_result.is_transient,
+                    is_unconfigured=nuxt_result.is_unconfigured,
+                )
 
         if not dry_run:
             CacheService._purge_queued(
@@ -254,6 +272,10 @@ class CacheService:
             result.gateway_removed += gateway_result.removed
             if gateway_result.error:
                 result.gateway_error = gateway_result.error
+                result.note_failure(
+                    is_transient=gateway_result.is_transient,
+                    is_unconfigured=gateway_result.is_unconfigured,
+                )
 
         return result
 
@@ -271,6 +293,10 @@ class CacheService:
             answer = request(batch)
             if answer.error:
                 result.nuxt_error = answer.error
+                result.note_failure(
+                    is_transient=answer.is_transient,
+                    is_unconfigured=answer.is_unconfigured,
+                )
             else:
                 queue.settle(batch)
             result.nuxt_matched += answer.matched

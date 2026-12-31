@@ -77,7 +77,7 @@ def purge():
 
 #: A pay way's own surface, and the content pages, whose legal texts name
 #: the store's payment providers (``page_config.legal_disclosures``).
-PAY_WAY_PURGES = ["page_config", "pay_way"]
+PAY_WAY_PURGES = ["page_config", "pay_way", "shipping"]
 
 
 def _codes(purge_mock) -> list[str]:
@@ -122,7 +122,7 @@ class TestWritesInvalidate:
             translation.description = "Νέα περιγραφή"
             translation.save(update_fields=["description"])
 
-        assert _codes(purge) == ["pay_way"]
+        assert _codes(purge) == ["pay_way", "shipping"]
 
     def test_a_queryset_update_on_translations_is_a_known_blind_spot(self):
         """``QuerySet.update()`` emits no ``post_save`` — Django does not
@@ -594,7 +594,7 @@ class TestClaimedSurfacesSurviveCancellation:
 
         edits = iter([True])
 
-        def edit_meanwhile(codes):
+        def edit_meanwhile(codes, *, include_related):
             if next(edits, False):
                 self._edit()
             return mock.Mock(

@@ -8,6 +8,7 @@ from django.conf import settings
 from django.db import DatabaseError, connection
 from django_tenants.utils import get_public_schema_name
 
+from core.retry import TRANSIENT_DB_ERRORS, is_permanent_http_failure
 from tenant.membership import bound_tenant
 
 logger = logging.getLogger(__name__)
@@ -19,6 +20,10 @@ class NuxtPurgeResult:
     deleted: int
     blocked: int
     error: str | None = None
+    #: Whether asking again can succeed where ``error`` did not.
+    is_transient: bool = False
+    #: ``error`` says no storefront is configured: there is none to purge.
+    is_unconfigured: bool = False
 
 
 def _resolve_endpoint() -> str | None:
@@ -115,7 +120,13 @@ def request_purge(
     if not endpoint or not token:
         msg = "Nuxt purge endpoint is not configured"
         logger.warning(msg)
-        return NuxtPurgeResult(matched=0, deleted=0, blocked=0, error=msg)
+        return NuxtPurgeResult(
+            matched=0,
+            deleted=0,
+            blocked=0,
+            error=msg,
+            is_unconfigured=True,
+        )
 
     payload: dict[str, list[str] | bool | str] = {
         "patterns": patterns,
@@ -141,6 +152,8 @@ def request_purge(
             deleted=0,
             blocked=0,
             error=f"store host unresolved for {exc.schema_name}",
+            # A lookup the database refused, not a store without a domain.
+            is_transient=isinstance(exc.__cause__, TRANSIENT_DB_ERRORS),
         )
     if host:
         payload["host"] = host
@@ -161,4 +174,10 @@ def request_purge(
         )
     except requests.RequestException as exc:
         logger.warning("Nuxt cache purge failed: %s", exc)
-        return NuxtPurgeResult(matched=0, deleted=0, blocked=0, error=str(exc))
+        return NuxtPurgeResult(
+            matched=0,
+            deleted=0,
+            blocked=0,
+            error=str(exc),
+            is_transient=not is_permanent_http_failure(exc),
+        )

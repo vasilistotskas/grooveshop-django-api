@@ -55,6 +55,12 @@ Design notes
   failures and logs them; this module additionally swallows anything
   that escapes, because it runs in an ``on_commit`` callback where an
   exception has no caller to handle it.
+
+* **A failed surface is not forgotten.** A purge that Django's cache,
+  the storefront or the gateway did not do may be repeated without harm, so
+  the surface is purged again, without those that succeeded: it waits in a
+  second set until a purge of it succeeds, and the task retries what a
+  retry can fix (``run_queued_purge``).
 """
 
 from __future__ import annotations
@@ -71,7 +77,8 @@ from django.db import connection, transaction
 from django.db.models.signals import post_delete, post_save
 from django_tenants.utils import get_public_schema_name, schema_context
 
-from core.cache.registry import iter_surfaces
+from core.cache.registry import expand_with_related, iter_surfaces
+from core.exceptions import CacheSurfacesPurgeFailed
 from tenant.celery import dispatch_on_commit
 
 # Lazy: ``CacheService`` reaches the cache backend and the Nuxt client at
@@ -112,9 +119,14 @@ def _pending_everywhere() -> set[str]:
 #: How long commits are gathered before one purge runs.
 PURGE_DELAY_SECONDS = 10
 
-# Both keys go through the cache's ``make_key``, so they are per schema.
+#: The first wait before failed surfaces are purged again; each later one
+#: is twice as long.
+PURGE_RETRY_BACKOFF_SECONDS = 15
+
+# The keys go through the cache's ``make_key``, so they are per schema.
 _PENDING_KEY = "cache-invalidate:pending"
 _SCHEDULED_KEY = "cache-invalidate:scheduled"
+_FAILED_KEY = "cache-invalidate:failed"
 
 
 def _flush(schema_name: str) -> None:
@@ -183,30 +195,62 @@ def _queue(ordered: list[str], schema_name: str) -> None:
         )
 
 
-def run_queued_purge() -> list[str]:
-    """Purge every surface queued for the current schema; the task body.
+def run_queued_purge(
+    retrying: Iterable[str] = (), *, last_try: bool = False
+) -> list[str]:
+    """Purge every surface queued for the current schema, and every one an
+    earlier purge could not; the task body. Returns the surface codes it
+    handed to the purge.
 
     The flag is cleared BEFORE the set is claimed, so a commit landing in
     between queues another task rather than being missed — at worst that
     task finds an empty set. The claimed surfaces stay in an in-flight set
     until the purge returns: a task cancelled or killed in between (a lost
     broker connection, the pod's grace period ending) leaves them for its
-    redelivery, or the next run, to purge. Returns the purged surface codes.
+    redelivery, or the next run, to purge.
+
+    A surface some backend could not purge moves to the failed set and
+    stays there until a purge of it succeeds; every run takes that set
+    along, so a surface queued again meanwhile is purged once. A backend
+    that is not configured is none to purge, and keeps nothing waiting.
+
+    Raises ``CacheSurfacesPurgeFailed`` with what the caller should retry:
+    the failures a retry can fix among the surfaces this run answers for,
+    which are those failing for the first time and ``retrying``, the ones
+    it was queued for. So a surface that already waits starts no second
+    series of retries. ``last_try`` ends a series: what still fails then,
+    like what no retry can fix, is logged once at ERROR and after that only
+    attempted along with later purges.
     """
     cache.delete(_SCHEDULED_KEY)
-    ordered = sorted(
-        cache.claim_set(
-            _PENDING_KEY, timeout=settings.DEFERRED_WORK_SET_TTL_SECONDS
-        )
+    queued = cache.claim_set(
+        _PENDING_KEY, timeout=settings.DEFERRED_WORK_SET_TTL_SECONDS
     )
+    waiting = cache.set_members(_FAILED_KEY)
+    # Expanded here and not by the purge: a failed surface's related ones
+    # were purged with it, or wait in the failed set on their own.
+    ordered = sorted(waiting.union(expand_with_related(queued)))
     if not ordered:
         return []
     schema_name = connection.schema_name
-    report = CacheService.purge(ordered)
-    cache.settle_claim(_PENDING_KEY, ordered)
+    report = CacheService.purge(ordered, include_related=False)
+    failures = {s.code: s for s in report.failed_surfaces}
+    failed = {code for code, result in failures.items() if result.is_owed}
 
-    failed = report.failed_surfaces
-    log = logger.warning if failed else logger.info
+    # Kept before the claim is settled, so a run cut short here loses
+    # nothing.
+    if failed:
+        cache.add_to_set(
+            _FAILED_KEY,
+            sorted(failed),
+            timeout=settings.DEFERRED_WORK_SET_TTL_SECONDS,
+        )
+    # Only what waited before this purge began: it covers those failures,
+    # not one another run added since.
+    cache.remove_from_set(_FAILED_KEY, sorted(waiting - failed))
+    cache.settle_claim(_PENDING_KEY, queued)
+
+    log = logger.warning if failures else logger.info
     log(
         "Cache auto-invalidated surfaces=%s schema=%s django=%s nuxt=%s "
         "failed=%s",
@@ -214,8 +258,20 @@ def run_queued_purge() -> list[str]:
         schema_name,
         report.django_headline,
         report.nuxt_headline,
-        [s.code for s in failed],
+        sorted(failures),
     )
+
+    ours = (failed - waiting) | failed.intersection(retrying)
+    retry = set() if last_try else {c for c in ours if failures[c].is_transient}
+    if given_up := ours - retry:
+        logger.error(
+            "Cache surfaces=%s schema=%s could not be purged and are not "
+            "retried; they stay stale until a later purge or their TTL",
+            sorted(given_up),
+            schema_name,
+        )
+    if retry:
+        raise CacheSurfacesPurgeFailed(sorted(retry))
     return ordered
 
 

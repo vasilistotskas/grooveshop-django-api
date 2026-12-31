@@ -22,6 +22,7 @@ from blog.models.quiz import BlogQuizQuestion
 from blog.models.series import BlogSeries
 from blog.views.post import BlogPostViewSet
 from core.cache import invalidation
+from core.cache.nuxt import NuxtPurgeResult
 from core.cache.registry import get_surface
 from core.cache.surfaces import nuxt_routes
 from core.utils.i18n import store_language
@@ -48,8 +49,8 @@ def storefront(settings):
         mock.patch("core.cache.service.edge_cache"),
         mock.patch("core.cache.service.cache_instance") as django_cache,
     ):
-        nuxt.request_purge.return_value = mock.Mock(
-            matched=0, deleted=0, blocked=0, error=None
+        nuxt.request_purge.return_value = NuxtPurgeResult(
+            matched=0, deleted=0, blocked=0
         )
         gateway.invalidate_feeds.return_value = mock.Mock(removed=0, error=None)
         django_cache.keys.return_value = []

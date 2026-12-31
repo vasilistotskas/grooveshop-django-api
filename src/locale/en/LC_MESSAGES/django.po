@@ -22067,8 +22067,8 @@ msgid "The parcel is still here"
 msgstr "The parcel is still here"
 
 #, python-format
-msgid "The parcel of order #%(order_id)s came back before %(date)s, when myDATA started to take its receipt."
-msgstr "The parcel of order #%(order_id)s came back before %(date)s, when myDATA started to take its receipt."
+msgid "The parcel of order #%(order_id)s came back before %(date)s, when the law started to ask for its receipt."
+msgstr "The parcel of order #%(order_id)s came back before %(date)s, when the law started to ask for its receipt."
 
 #, python-format
 msgid "The parcel of order #%(order_id)s has not come back. Mark the order as returned once the parcel is in the store."

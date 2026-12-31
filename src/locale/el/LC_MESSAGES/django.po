@@ -22072,8 +22072,8 @@ msgid "The parcel is still here"
 msgstr "Το δέμα είναι ακόμη εδώ"
 
 #, python-format
-msgid "The parcel of order #%(order_id)s came back before %(date)s, when myDATA started to take its receipt."
-msgstr "Το δέμα της παραγγελίας #%(order_id)s επέστρεψε πριν από τις %(date)s, οπότε το myDATA άρχισε να δέχεται το δελτίο του."
+msgid "The parcel of order #%(order_id)s came back before %(date)s, when the law started to ask for its receipt."
+msgstr "Το δέμα της παραγγελίας #%(order_id)s επέστρεψε πριν από την ημερομηνία από την οποία ο νόμος ζητά το δελτίο του (%(date)s)."
 
 #, python-format
 msgid "The parcel of order #%(order_id)s has not come back. Mark the order as returned once the parcel is in the store."

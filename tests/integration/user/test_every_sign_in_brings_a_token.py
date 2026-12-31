@@ -14,7 +14,7 @@ import secrets
 import threading
 from collections.abc import Callable
 from datetime import timedelta
-from typing import Any
+from typing import Any, NamedTuple
 from unittest.mock import patch
 
 import pytest
@@ -280,25 +280,51 @@ def _confirm_passkey(visitor: Visitor, account: UserAccount):
 
 Flow = Callable[[Visitor, UserAccount], Any]
 
-#: Who is signed in after each: the account the flow is of (``account``), the
-#: one who was (``before``), the one it made (``new``) or nobody (``None``).
-#: By a visitor, by the same customer, by another one. allauth refuses some to
-#: whoever is signed in already.
-SIGN_INS: dict[str, tuple[Flow, str | None, str | None, str | None]] = {
-    "password": (_password, "account", "before", "before"),
-    "code": (_code, "account", "before", "before"),
-    "passkey": (_passkey, "account", "account", "account"),
-    "provider": (_provider, "account", "account", "account"),
-    "provider sign-up": (_provider_sign_up, "new", "new", "new"),
-    "sign-up": (_sign_up, "new", "before", "before"),
-    "passkey sign-up": (_passkey_sign_up, "new", "before", "before"),
-    "two-step": (_two_step, "account", "before", "before"),
-    "password reset": (_reset, None, None, "before"),
+
+class Outcome(NamedTuple):
+    """Who is signed in after a sign-in, and what it answers: the account the
+    flow is of (``account``), the one who was (``before``), the one it made
+    (``new``) or nobody (``None``)."""
+
+    who: str | None
+    status: int
+
+
+SIGNED_IN = Outcome("account", status.HTTP_200_OK)
+SIGNED_UP = Outcome("new", status.HTTP_200_OK)
+#: allauth refuses it to whoever is signed in already.
+REFUSED = Outcome("before", status.HTTP_409_CONFLICT)
+#: The first step is refused, so there is no sign-in to complete.
+NOTHING_TO_COMPLETE = Outcome("before", status.HTTP_401_UNAUTHORIZED)
+
+#: By a visitor, by the same customer, by another one.
+SIGN_INS: dict[str, tuple[Flow, Outcome, Outcome, Outcome]] = {
+    "password": (_password, SIGNED_IN, REFUSED, REFUSED),
+    "code": (_code, SIGNED_IN, REFUSED, REFUSED),
+    "passkey": (_passkey, SIGNED_IN, SIGNED_IN, SIGNED_IN),
+    "provider": (_provider, SIGNED_IN, SIGNED_IN, SIGNED_IN),
+    "provider sign-up": (_provider_sign_up, SIGNED_UP, SIGNED_UP, SIGNED_UP),
+    "sign-up": (_sign_up, SIGNED_UP, REFUSED, REFUSED),
+    "passkey sign-up": (_passkey_sign_up, SIGNED_UP, REFUSED, REFUSED),
+    "two-step": (
+        _two_step,
+        SIGNED_IN,
+        NOTHING_TO_COMPLETE,
+        NOTHING_TO_COMPLETE,
+    ),
+    # It signs nobody in. A signed-in session answers 200 also when it is the
+    # one that the reset has just ended.
+    "password reset": (
+        _reset,
+        Outcome(None, status.HTTP_401_UNAUTHORIZED),
+        Outcome(None, status.HTTP_200_OK),
+        Outcome("before", status.HTTP_200_OK),
+    ),
     "first proof by a reset": (
         _reset_that_proves_the_address,
-        None,
-        None,
-        "before",
+        Outcome(None, status.HTTP_401_UNAUTHORIZED),
+        Outcome(None, status.HTTP_200_OK),
+        Outcome("before", status.HTTP_200_OK),
     ),
 }
 CONFIRMATIONS: dict[str, Flow] = {
@@ -323,15 +349,15 @@ def test_a_sign_in(way, by):
 
     answer = flow(visitor, account)
 
-    assert answer.status_code < status.HTTP_500_INTERNAL_SERVER_ERROR
     expected = outcomes[["a visitor", "the same", "another"].index(by)]
+    assert answer.status_code == expected.status, answer.json()
     new = UserAccount.objects.filter(email=NEW_ADDRESS).first()
     signed_in = {
         "account": account,
         "before": before,
         "new": new,
         None: None,
-    }[expected]
+    }[expected.who]
     if signed_in is None:
         assert visitor.token == token, "a token of nobody"
     else:
@@ -495,7 +521,9 @@ def test_of_two_answers_at_once_one_brings_the_token(had, monkeypatch):
         worker.finish(30)
 
     assert failures == []
-    assert [answer.status_code for answer in answers] == [200, 200]
+    assert [answer.status_code for answer in answers] == [
+        status.HTTP_200_OK
+    ] * 2
     [visitor.token] = [token for token in brought if token is not None]
     assert visitor.token_works_for(account.pk)
     assert _token_rows() == 1
@@ -570,6 +598,26 @@ def test_a_passkey_over_a_session_past_its_age_starts_the_login_anew(
     assert visitor.session == session
     assert visitor.token_works_for(account.pk)
     _days_later(monkeypatch, 6)
+    assert visitor.token_works_for(account.pk)
+
+
+def test_a_passkey_over_a_session_starts_its_token_anew_too(monkeypatch):
+    account, visitor = _account(), Visitor()
+    visitor.sign_in(account)
+    session, token = visitor.session, visitor.token
+    _days_later(monkeypatch, 6)
+    Session.objects.update(expire_date=timezone.now() + timedelta(days=90))
+    get_token_model().objects.update(expiry=timezone.now() + timedelta(days=24))
+    _days_later(monkeypatch, 23)
+
+    assert _passkey(visitor, account).status_code == status.HTTP_200_OK
+
+    assert (visitor.session, visitor.token) == (session, token)
+    row = get_token_model().objects.get()
+    # Thirty days and seven, from this sign-in.
+    assert timezone.now() - row.created < timedelta(minutes=1)
+    assert row.expiry - row.created == knox_settings.TOKEN_TTL
+    _days_later(monkeypatch, 2)
     assert visitor.token_works_for(account.pk)
 
 

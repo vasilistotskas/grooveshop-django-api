@@ -20,11 +20,25 @@ That session gets a new API token in place of its old one, on the answer to the
 same request (``meta.access_token``, as on a sign-in), and its open sockets stay
 open. A password set, changed or reset ends every login, its own included
 (``ACCOUNT_LOGOUT_ON_PASSWORD_CHANGE``, ``user.signals``).
+
+**The order of the locks**, for whatever ends, moves or dates a login or gives
+it a device:
+
+1. the account (``lock_account``, ``hold_accounts``, ``hold_account_of``);
+2. the session's API token, then its link to the session (``LoginToken``);
+3. the session's row;
+4. what names the session by its key: allauth's row of it, the push devices.
+
+A path leaves out what it does not touch and never goes back. Two do not take
+the account: a sign-out, and an answer that gives a session a token. Every
+other one does, before it reads which key a session has: a key changes only
+under the account's lock. So of two at once one waits before it holds
+anything the other asks for.
 """
 
 from __future__ import annotations
 
-from collections.abc import Collection
+from collections.abc import Collection, Iterable
 
 from allauth.core.internal.sessionkit import get_session_user
 from allauth.headless import app_settings as headless_settings
@@ -33,14 +47,19 @@ from allauth.idp.oidc.models import Token as AgentToken
 from allauth.usersessions.adapter import get_adapter as get_sessions_adapter
 from allauth.usersessions.models import UserSession
 from django import db
+from django.contrib.auth import BACKEND_SESSION_KEY, SESSION_KEY
+from django.contrib.sessions.backends.base import SessionBase
+from django.contrib.sessions.models import Session
 from django.db import transaction
 from django.db.models import QuerySet
 from django.http import HttpRequest
+from django_tenants import utils as tenant_utils
 from django_tenants.utils import get_public_schema_name
 from knox.models import get_token_model
 
 from notification.models import PushSubscription
 from tenant import celery as tenant_celery
+from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from user import tasks
 from user.models.account import UserAccount
 from user.models.login_token import LoginToken
@@ -49,6 +68,44 @@ from user.services.purchase_selection import lock_account
 #: Set on the request by ``keep_only_this_login``: the API token its session
 #: was just given, for the answer (``renewed_token``).
 _RENEWED_TOKEN = "_grooveshop_renewed_token"
+
+
+def hold_accounts(sessions: Iterable[UserSession]) -> list[UserSession]:
+    """Lock the accounts of *sessions* until the caller's transaction ends.
+    Returns those of *sessions* that are still there, read again: under the
+    key each has now."""
+    sessions = list(sessions)
+    list(
+        UserAccount.objects.select_for_update(no_key=True)
+        .filter(pk__in={session.user_id for session in sessions})
+        .order_by("pk")
+        .values_list("pk")
+    )
+    return list(
+        UserSession.objects.filter(pk__in=[session.pk for session in sessions])
+    )
+
+
+@transaction.atomic
+def hold_account_of(session: SessionBase) -> None:
+    """Lock the account that *session* signs in until the caller's transaction
+    ends. Staff's is in ``public``, whichever store their session is in."""
+    staff = session[BACKEND_SESSION_KEY] == PLATFORM_STAFF_BACKEND_PATH
+    with tenant_utils.schema_context(
+        get_public_schema_name() if staff else db.connection.schema_name
+    ):
+        lock_account(int(session[SESSION_KEY]))
+
+
+def hold_sessions(session_keys: Collection[str | None]) -> None:
+    """Lock the rows of the sessions under *session_keys* until the caller's
+    transaction ends."""
+    list(
+        Session.objects.select_for_update()
+        .filter(session_key__in=session_keys)
+        .order_by("session_key")
+        .values_list("session_key")
+    )
 
 
 def end_agent_access(user: UserAccount) -> int:
@@ -81,11 +138,12 @@ def end_app_access(user: UserAccount) -> dict[str, int]:
     }
 
 
+@transaction.atomic
 def forget_session_devices(session_keys: Collection[str | None]) -> None:
     """Delete the push devices the sessions under *session_keys*, which are
-    ending, added. A caller whose transaction holds the sessions' rows calls
-    it once it does: a key change takes a session's row and then its devices
-    (``session_key_changed``), and the two would never end."""
+    ending, added. Their rows are locked first: a registration that has not
+    committed yet holds its session's, so its device is deleted too."""
+    hold_sessions(session_keys)
     # ``public``, where staff sign in, has no table of them.
     if db.connection.schema_name != get_public_schema_name():
         PushSubscription.objects.filter(session_key__in=session_keys).delete()
@@ -93,11 +151,8 @@ def forget_session_devices(session_keys: Collection[str | None]) -> None:
 
 def clear_up(session_keys: Collection[str | None]) -> None:
     """Delete the API tokens given to the sessions under *session_keys*, which
-    are ending, and have the customer's sockets look whether they go on.
-
-    The tokens before the sessions, in the caller's transaction: every ending
-    takes the two in this order, so of two at once one waits.
-    """
+    are ending, and have the customer's sockets look whether they go on. In
+    the caller's transaction, before it takes the sessions' rows."""
     # Staff sessions end through here too, and ``public`` has no customer
     # tokens: only a token's digest leads to the tokens' table.
     digests = list(
@@ -107,10 +162,13 @@ def clear_up(session_keys: Collection[str | None]) -> None:
     )
     if not digests:
         return
-    tokens = get_token_model().objects.filter(digest__in=digests)
-    user_ids = set(tokens.values_list("user_id", flat=True))
-    tokens.delete()
-    for user_id in user_ids:
+    get_token_model().objects.filter(digest__in=digests).delete()
+    # Not from the tokens, which may be gone already (the customer's limit
+    # took one) while a socket opened with them is still there.
+    user_ids = UserSession.objects.filter(
+        session_key__in=session_keys
+    ).values_list("user_id", flat=True)
+    for user_id in set(user_ids):
         tenant_celery.dispatch_on_commit(tasks.push_force_logout, [user_id, 0])
 
 
@@ -121,14 +179,13 @@ def end_logins(tokens: QuerySet) -> None:
     answer. One that no session has is only deleted. Like a sign-out, it
     leaves the AI apps, which belong to the account."""
     digests = list(tokens.values_list("pk", flat=True))
-    keys = list(
-        LoginToken.objects.filter(digest__in=digests).values_list(
-            "session_key", flat=True
+    # One statement: a session may be moving to a new key.
+    sessions = UserSession.objects.filter(
+        session_key__in=LoginToken.objects.filter(digest__in=digests).values(
+            "session_key"
         )
     )
-    get_sessions_adapter().end_sessions(
-        list(UserSession.objects.filter(session_key__in=keys))
-    )
+    get_sessions_adapter().end_sessions(sessions)
     get_token_model().objects.filter(pk__in=digests).delete()
 
 
@@ -139,7 +196,6 @@ def end_other_logins(
     """End every session of *user* but *request*'s, the push devices of every
     other login, every API token and agent token. Returns what was ended, by
     kind, for the log."""
-    # Before the sessions' rows, the order of every holder of both.
     lock_account(user.pk)
     kept = None if request is None else request.session.session_key
     sessions = UserSession.objects.filter(user_id=user.pk)

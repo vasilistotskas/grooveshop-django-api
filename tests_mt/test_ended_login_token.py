@@ -14,12 +14,16 @@ import pytest
 from allauth.account.models import EmailAddress
 from allauth.usersessions.models import UserSession
 from django.conf import settings
+from django.contrib.admin import AdminSite
 from django.contrib.sessions.models import Session
 from django.db import connection
+from django.test import RequestFactory
 from django.urls import reverse
 from django_tenants.test.client import TenantClient
 from django_tenants.utils import get_public_schema_name, schema_context
 
+from admin.system import EndsTheSession
+from core.session_store import SessionStore
 from settings.security import SESSION_ENGINE
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tenant.enum import StaffTokenScope
@@ -268,6 +272,49 @@ def test_a_staff_session_deleted_on_the_platform_ends_in_its_store(
     assert store_admin.get(page).status_code == 302
     with schema_context(mt_tenant.schema_name):
         assert not Session.objects.filter(session_key=row.session_key).exists()
+
+
+def test_a_staff_session_that_gets_a_new_key_as_it_is_deleted_ends_too(
+    mt_tenant,
+):
+    """Right after the deletion on the platform has read its rows."""
+    with schema_context(get_public_schema_name()):
+        colleague = UserAccount.objects.create_user(
+            email="mt-colleague@example.com",
+            password=PASSWORD,
+            is_staff=True,
+            is_superuser=True,
+        )
+    with schema_context(mt_tenant.schema_name):
+        former = stored_session(
+            colleague, PLATFORM_STAFF_BACKEND_PATH
+        ).session_key
+    assert former is not None
+    looks: list[str] = []
+
+    def then_the_key_changes(execute, sql, params, many, context):
+        result = execute(sql, params, many, context)
+        if f'FROM "{UserSession._meta.db_table}"' in sql and not looks:
+            looks.append(sql)
+            with schema_context(mt_tenant.schema_name):
+                SessionStore(former).cycle_key()
+        return result
+
+    with schema_context(get_public_schema_name()):
+        UserSession.objects.create(
+            user=colleague, session_key=former, ip="203.0.113.7", user_agent=""
+        )
+        page = EndsTheSession(UserSession, AdminSite())
+        with connection.execute_wrapper(then_the_key_changes):
+            page.delete_queryset(
+                RequestFactory().post("/"),
+                UserSession.objects.filter(user=colleague),
+            )
+        assert not UserSession.objects.exists()
+
+    assert len(looks) == 1
+    with schema_context(mt_tenant.schema_name):
+        assert not Session.objects.exists()
 
 
 def test_a_staff_sign_out_on_the_platform_needs_no_customer_tables(

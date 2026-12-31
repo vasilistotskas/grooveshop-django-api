@@ -23,12 +23,14 @@ from django.contrib.auth.signals import (
     user_logged_out,
     user_login_failed,
 )
+from django.db import transaction
 from django.db.models.signals import post_save, pre_delete
 from django.dispatch import receiver
 from django.utils import timezone
 from django_tenants.utils import get_public_schema_name
 
-from core.session_store import session_key_changed
+from core.api.tokens import date_token
+from core.session_store import session_key_changed, session_key_changing
 from tenant.celery import dispatch_on_commit
 from user import tasks
 from user.models.login_token import LoginToken
@@ -59,12 +61,15 @@ logger = logging.getLogger(__name__)
 
 
 @receiver(user_logged_in, dispatch_uid="user.date_the_login")
+@transaction.atomic
 def date_the_login(sender, request, user, **kwargs):
     """A sign-in over a session that is signed in already (a passkey) keeps the
-    session and allauth's row of it: the login starts anew."""
-    UserSession.objects.filter(session_key=request.session.session_key).update(
-        created_at=timezone.now()
-    )
+    session, its token and allauth's row of it: the login starts anew, and the
+    token with it. The account comes first here too (``user.services.logins``):
+    its ``last_login`` is saved by the receiver before this one."""
+    session_key, now = request.session.session_key, timezone.now()
+    date_token(session_key, now)
+    UserSession.objects.filter(session_key=session_key).update(created_at=now)
 
 
 @receiver(user_logged_in, dispatch_uid="user.log_auth_login")
@@ -105,6 +110,17 @@ def log_auth_login_failed(sender, credentials, request=None, **kwargs):
             "identifier": identifier,
             "path": getattr(request, "path", None),
         },
+    )
+
+
+@receiver(session_key_changing, dispatch_uid="user.hold_login")
+def hold_login(sender, session, **kwargs):
+    """What comes before the session's row (``user.services.logins``)."""
+    logins.hold_account_of(session)
+    list(
+        LoginToken.objects.select_for_update()
+        .filter(session_key=session.session_key)
+        .values_list("pk")
     )
 
 

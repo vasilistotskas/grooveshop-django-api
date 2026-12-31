@@ -1,4 +1,5 @@
 import base64
+from functools import partial
 
 from cryptography.hazmat.primitives.asymmetric import ec
 from django.shortcuts import get_object_or_404
@@ -134,7 +135,7 @@ class SubscribeView(PushView):
         data.is_valid(raise_exception=True)
         if not subscribe(
             request.user,
-            _session_key(request),
+            partial(_session_key, request),
             family=browser_family(request.headers.get("User-Agent", "")),
             **data.validated_data,
         ):

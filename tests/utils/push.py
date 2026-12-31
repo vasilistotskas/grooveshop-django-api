@@ -38,7 +38,7 @@ class Browser:
         token, _ = signed_in_token(user)
         assert subscribe(
             user,
-            session_key_of(token),
+            lambda: session_key_of(token),
             endpoint=endpoint,
             keys=self.keys,
             language=language,

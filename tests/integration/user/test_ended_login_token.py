@@ -501,14 +501,18 @@ def test_the_login_costs_a_request_one_query(account):
     ] == ["knox_authtoken", "knox_authtoken", "django_session"]
 
 
+@pytest.mark.parametrize("token", ["there", "gone"])
 @pytest.mark.parametrize("way", ["ended", "signed out"])
 def test_the_customers_sockets_are_told_to_look(
-    account, way, django_capture_on_commit_callbacks
+    account, way, token, django_capture_on_commit_callbacks
 ):
     own, other = _sign_in(account), _sign_in(account)
     its_login, other_login = login_of(own.digest), login_of(other.digest)
     assert its_login is not None
     assert other_login is not None
+    if token == "gone":
+        # The customer's limit took it; the socket opened with it is there.
+        AuthToken.objects.filter(digest=other.digest).delete()
 
     with (
         patch(PUSH) as push,
@@ -520,6 +524,20 @@ def test_the_customers_sockets_are_told_to_look(
     assert_published_once(push, [account.pk, 0])
     assert is_login_live(its_login) is True
     assert is_login_live(other_login) is False
+
+
+def test_a_socket_ends_with_the_age_of_its_login(account, monkeypatch):
+    """The session's row outlasts its thirty days by a little."""
+    own = _sign_in(account)
+    its_login = login_of(own.digest)
+    assert its_login is not None
+    Session.objects.update(expire_date=timezone.now() + timedelta(days=60))
+    now = timezone.now
+
+    monkeypatch.setattr(timezone, "now", lambda: now() + timedelta(days=29.9))
+    assert is_login_live(its_login) is True
+    monkeypatch.setattr(timezone, "now", lambda: now() + timedelta(days=30.1))
+    assert is_login_live(its_login) is False
 
 
 def test_an_ending_that_fails_half_way_ended_nothing(account):

@@ -11,16 +11,19 @@ import threading
 from collections.abc import Callable
 from contextlib import contextmanager
 from datetime import timedelta
+from functools import partial
 from unittest.mock import patch
 
 import pytest
 from allauth.usersessions.adapter import get_adapter
 from allauth.usersessions.models import UserSession
-from django.contrib.auth import SESSION_KEY
+from django.contrib.auth import BACKEND_SESSION_KEY, SESSION_KEY
+from django.contrib.auth import login as sign_in
 from django.contrib.sessions.models import Session
 from django.core import mail
 from django.core.cache import cache
-from django.db import transaction
+from django.db import connection, transaction
+from django.test import RequestFactory
 from django.utils import timezone
 from knox.auth import TokenAuthentication
 from knox.models import get_token_model
@@ -46,6 +49,7 @@ from tests.integration.user.test_ended_login_token import (
 from tests.utils.concurrency import in_thread
 from user.adapter import UserSessionsAdapter
 from user.models.account import UserAccount
+from user.models.login_token import LoginToken
 from user.services import logins
 
 pytestmark = pytest.mark.django_db
@@ -65,17 +69,21 @@ def account() -> UserAccount:
 
 
 def _at_once(*calls: Callable[[], int]) -> list[int]:
-    """The answers of *calls*, started together."""
+    """The answers of *calls*, started together, in the order of *calls*."""
     failures: list[BaseException] = []
-    answers: list[int] = []
+    answers: dict[int, int] = {}
+
+    def answer(at: int, call: Callable[[], int]) -> None:
+        answers[at] = call()
+
     workers = [
-        in_thread(lambda call=call: answers.append(call()), failures)
-        for call in calls
+        in_thread(partial(answer, at, call), failures)
+        for at, call in enumerate(calls)
     ]
     for worker in workers:
         worker.finish(WAIT)
     assert failures == []
-    return answers
+    return [answers[at] for at in range(len(calls))]
 
 
 @contextmanager
@@ -106,7 +114,7 @@ def test_two_sessions_that_end_each_other():
             lambda: _end(second, first).status_code,
         )
 
-    assert len(answers) == 2
+    assert answers == [status.HTTP_200_OK] * 2
     assert _works(account, first) == ENDED
     assert _works(account, second) == ENDED
     assert _works(account, third) == LIVE
@@ -224,10 +232,7 @@ def test_a_session_ended_from_another_while_it_signs_out():
             ),
         )
 
-    assert sorted(answers) == [
-        status.HTTP_200_OK,
-        status.HTTP_401_UNAUTHORIZED,
-    ]
+    assert answers == [status.HTTP_200_OK, status.HTTP_401_UNAUTHORIZED]
     assert _works(account, own) == LIVE
     assert _works(account, leaving) == ENDED
 
@@ -263,8 +268,12 @@ def test_an_email_change_while_a_session_signs_out(who):
             ),
         )
 
-    assert len(answers) == 2
-    assert all(answer < 500 for answer in answers), answers
+    changed_first = [status.HTTP_200_OK, status.HTTP_401_UNAUTHORIZED]
+    signed_out_first = [status.HTTP_410_GONE, status.HTTP_401_UNAUTHORIZED]
+    if who == "another session":
+        assert answers == changed_first
+    else:
+        assert answers in (changed_first, signed_out_first)
     assert _works(account, leaving) == ENDED
 
 
@@ -284,7 +293,8 @@ def test_an_email_change_while_another_session_ends_all():
             lambda: _end(other, own, other).status_code,
         )
 
-    assert all(answer < 500 for answer in answers), answers
+    # The change holds the account by then, so it is always the first.
+    assert answers == [status.HTTP_200_OK, status.HTTP_401_UNAUTHORIZED]
     assert _works(account, other) == ENDED
 
 
@@ -306,3 +316,87 @@ def test_a_token_renewed_while_its_login_ends_is_refused():
         answer = _token_status(account, own)
 
     assert answer == status.HTTP_401_UNAUTHORIZED
+
+
+def _change_the_key(login: Login) -> None:
+    session = SessionStore(login.session)
+    assert session.get(SESSION_KEY) is not None
+    session.cycle_key()
+
+
+def _use_a_passkey_again(login: Login) -> None:
+    """Django's ``login`` in the login's own session, as a passkey ends."""
+    session = SessionStore(login.session)
+    account = UserAccount.objects.get(pk=session[SESSION_KEY])
+    request = RequestFactory().post("/")
+    request.session, request.user = session, account
+    with transaction.atomic():
+        sign_in(request, account, backend=session[BACKEND_SESSION_KEY])
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("step", [_change_the_key, _use_a_passkey_again])
+def test_a_login_that_goes_on_takes_the_account_first_too(step):
+    """An ending holds the account and goes on to all of these. A sign-in
+    takes it with ``last_login``, whose receiver has to be the first."""
+    account = _account()
+    own = _sign_in(account)
+    failures: list[BaseException] = []
+
+    with transaction.atomic():
+        UserAccount.objects.select_for_update(no_key=True).get(pk=account.pk)
+        going_on = in_thread(partial(step, own), failures)
+        assert going_on.blocked_within(WAIT), failures
+        for rows in (
+            AuthToken.objects.filter(digest=own.digest),
+            LoginToken.objects.filter(digest=own.digest),
+            Session.objects.filter(session_key=own.session),
+            UserSession.objects.filter(session_key=own.session),
+        ):
+            assert len(rows.select_for_update(nowait=True)) == 1
+    going_on.finish(WAIT)
+
+    assert failures == []
+    assert _token_status(account, own) == status.HTTP_200_OK
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_key_change_takes_the_tokens_link_before_the_session():
+    """As an answer that gives a session a token does, and then saves the
+    session. It does not take the account."""
+    account = _account()
+    own = _sign_in(account)
+    failures: list[BaseException] = []
+
+    with transaction.atomic():
+        list(LoginToken.objects.select_for_update().filter(digest=own.digest))
+        changing = in_thread(partial(_change_the_key, own), failures)
+        assert changing.blocked_within(WAIT), failures
+        session = Session.objects.filter(session_key=own.session)
+        assert len(session.select_for_update(nowait=True)) == 1
+    changing.finish(WAIT)
+
+    assert failures == []
+    assert _token_status(account, own) == status.HTTP_200_OK
+
+
+def test_a_token_deleted_while_its_session_gets_a_new_key_ends_the_login(
+    account,
+):
+    """Right after the first look at which session it was given to."""
+    own, other = _sign_in(account), _sign_in(account)
+    looks: list[str] = []
+
+    def then_the_key_changes(execute, sql, params, many, context):
+        result = execute(sql, params, many, context)
+        if LoginToken._meta.db_table in sql and not looks:
+            looks.append(sql)
+            _change_the_key(other)
+        return result
+
+    with connection.execute_wrapper(then_the_key_changes):
+        logins.end_logins(AuthToken.objects.filter(digest=other.digest))
+
+    assert len(looks) == 1
+    assert _digests(account) == {own.digest}
+    assert [row.session_key for row in Session.objects.all()] == [own.session]

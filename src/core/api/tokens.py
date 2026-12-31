@@ -1,5 +1,5 @@
 from collections.abc import Iterable
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 from allauth.core.internal.sessionkit import get_session_user
@@ -51,6 +51,11 @@ AuthToken = get_token_model()
 KNOX_ABSOLUTE_MAX_AGE: timedelta = getattr(
     settings, "KNOX_ABSOLUTE_MAX_AGE", timedelta(days=30)
 )
+
+
+def _past_its_age(since: datetime) -> bool:
+    """Whether a login, or a token, that counts from *since* has ended."""
+    return timezone.now() - since > KNOX_ABSOLUTE_MAX_AGE
 
 
 def is_auth_hash_of(auth_hash: str, user: Any) -> bool:
@@ -220,8 +225,7 @@ class BoundedTokenAuthentication(KnoxTokenAuthentication):
         implementation hardwires ``get_token_model()`` — applies the
         SAME cap to staff tokens instead of quietly diverging.
         """
-        age = timezone.now() - auth_token.created
-        if age > KNOX_ABSOLUTE_MAX_AGE:
+        if _past_its_age(auth_token.created):
             auth_token.delete()
             raise exceptions.AuthenticationFailed(
                 _(
@@ -280,10 +284,9 @@ def is_auth_token_live(user_id: int, digest: str) -> bool:
     )
     if auth_token is None:
         return False
-    now = timezone.now()
-    if auth_token.expiry is not None and auth_token.expiry <= now:
+    if auth_token.expiry is not None and auth_token.expiry <= timezone.now():
         return False
-    if now - auth_token.created > KNOX_ABSOLUTE_MAX_AGE:
+    if _past_its_age(auth_token.created):
         return False
     return _login_exists(auth_token)
 
@@ -305,16 +308,43 @@ def login_of(digest: str) -> int | None:
 
 def is_login_live(login: int) -> bool:
     """Whether the session of this login (``login_of``) still signs its
-    customer in, whatever token it has by now: what an open socket asks."""
+    customer in, whatever token it has by now, and the login is not past its
+    age: what an open socket asks."""
     if not customer_accounts_on():
         return False
     rows = UserSession.objects.filter(pk=login)
     row = rows.select_related("user").first()
+    if row is None or _past_its_age(row.created_at):
+        return False
     # The key is read again with the session, in one statement: it may be
     # moving to a new one.
-    return row is not None and session_signs_in(
-        rows.values("session_key"), row.user
+    return session_signs_in(rows.values("session_key"), row.user)
+
+
+def _tokens_that_work() -> QuerySet:
+    """The API tokens that neither ran out nor are past their age."""
+    now = timezone.now()
+    return AuthToken.objects.filter(
+        Q(expiry=None) | Q(expiry__gt=now),
+        created__gt=now - KNOX_ABSOLUTE_MAX_AGE,
     )
+
+
+def date_token(session_key: str, signed_in: datetime) -> None:
+    """The token *session_key* has goes on as one given at *signed_in*: the
+    customer signed in once more in that session. One that is refused already
+    stays so, and the answer brings another."""
+    # ``public``, where staff sign in, has no customer tokens: only a link
+    # leads to their table.
+    digests = list(
+        _login_tokens()
+        .filter(session_key=session_key)
+        .values_list("digest", flat=True)
+    )
+    if digests:
+        _tokens_that_work().filter(digest__in=digests).update(
+            created=signed_in, expiry=signed_in + knox_settings.TOKEN_TTL
+        )
 
 
 def _token_as_old_as_the_login(
@@ -323,13 +353,12 @@ def _token_as_old_as_the_login(
     """A token whose age counts from the last sign-in of the session, so that a
     login ends at ``KNOX_ABSOLUTE_MAX_AGE`` whatever tokens it had. None for
     one past that age."""
-    now = timezone.now()
     signed_in = (
         UserSession.objects.filter(session_key=session_key)
         .values_list("created_at", flat=True)
         .first()
-    ) or now
-    if now - signed_in > KNOX_ABSOLUTE_MAX_AGE:
+    ) or timezone.now()
+    if _past_its_age(signed_in):
         return None
     instance, token = AuthToken.objects.create(account)
     AuthToken.objects.filter(pk=instance.pk).update(created=signed_in)
@@ -387,13 +416,10 @@ class SessionTokenStrategy(BaseSessionTokenStrategy):
             .values_list("digest", flat=True)
             .first()
         )
-        now = timezone.now()
-        there = AuthToken.objects.filter(
-            Q(expiry=None) | Q(expiry__gt=now),
-            digest=former,
-            created__gt=now - KNOX_ABSOLUTE_MAX_AGE,
-        )
-        if former is not None and there.exists():
+        if (
+            former is not None
+            and _tokens_that_work().filter(digest=former).exists()
+        ):
             return None
         account = get_user_model().objects.filter(pk=request.user.pk).first()
         if account is None or not is_auth_hash_of(

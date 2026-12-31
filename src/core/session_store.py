@@ -25,6 +25,11 @@ from django.dispatch import Signal
 from django.utils import timezone
 from django_tenants import utils as tenant_utils
 
+#: A signed-in session is about to get a new key, and nothing of it is locked
+#: yet: a receiver locks here what comes before a session's row in the order
+#: every path keeps (``user.services.logins``). Argument: ``session``.
+session_key_changing = Signal()
+
 #: A signed-in session goes on under a new key. Whatever names a session by
 #: its key moves it in a receiver of this signal, in the same transaction.
 #: Arguments: ``session`` (under the new key) and ``former`` (the key before).
@@ -84,8 +89,11 @@ class SessionStore(CachedDBStore):
         other: the new row, which holds the session's data from the start,
         and what names it are committed together."""
         former = self.session_key
+        signed_in = SESSION_KEY in self
+        if signed_in:
+            session_key_changing.send(sender=type(self), session=self)
         super().cycle_key()
-        if SESSION_KEY in self:
+        if signed_in:
             session_key_changed.send(
                 sender=type(self), session=self, former=former
             )

@@ -115,7 +115,7 @@ thirtieth day. One who stays away goes on with a new token as long as the sessio
 row lasts, fourteen days from the last time it was saved, and never past thirty days
 from the sign-in. Every token of a session counts its age from the last sign-in
 (`created_at` of allauth's row of the session): a passkey used over a session that is
-signed in starts it anew; a changed email address does not, since its code proves the new
+signed in starts it anew, for the token the session has too; a changed email address does not, since its code proves the new
 mailbox and allauth asks for no fresh confirmation of the person
 (`ACCOUNT_REAUTHENTICATION_REQUIRED` is off).
 
@@ -125,13 +125,29 @@ the same transaction, in a receiver of `core.session_store.session_key_changed`;
 new field that holds such a key fails `tests/unit/core/test_session_key_fields.py`
 until that is decided. A session ended from another one while it is getting its new key
 ends under that key; when the ending is the first of the two, by milliseconds, it does
-not reach the new key, and that session goes on until it is ended again. The two can
-also wait for each other: PostgreSQL then stops one of them, and nothing of it is kept.
+not reach the new key, and that session goes on until it is ended again.
+
+**The order of the locks.** Whatever ends, moves or dates a login, or gives it a push
+device, locks in one order, written down in `user.services.logins`:
+
+1. the account's row;
+2. the session's API token, then its link (`user.LoginToken`);
+3. the session's row in `django_session`;
+4. what names the session by its key: allauth's row of it, the push devices.
+
+A path leaves out what it does not touch and never goes back, so of two at once one
+waits for the other. A key changes only under the
+account's lock (`core.session_store.session_key_changing` is sent before anything of the
+session is locked), so whoever ends a login reads its key again once it holds the account
+(`hold_accounts`). Two paths do not take the account: a sign-out, and an answer that gives
+a session a token. allauth's own clean-up of the list of sessions, which deletes rows
+whose session is gone, does not follow the order.
 
 The shopping assistant's cart token ([`docs/cart-agent-token.md`](cart-agent-token.md))
 asks the same. An open socket belongs to the session: it asks whether that signs the
 customer in, whatever token or key the session has by now, so it goes on when the token
-was replaced, taken by the limit or ran out. It asks when it has joined its group and
+was replaced, taken by the limit or ran out, and ends thirty days after the sign-in as the
+token does. It asks when it has joined its group and
 when a sign-out or another ending tells the customer's sockets to look (`push_force_logout`), and closes
 with 4003. After an ending that tells nobody (a session that ran out, a deactivated
 customer) it asks at the next ping or before the next message, at most once in
@@ -147,7 +163,7 @@ goes on, and the next look due asks again.
 
 `UserSessionsAdapter` and the `user_logged_out` receiver delete the token of a
 session that ends (`user.services.logins.clear_up`), so that ended ones do not use
-up the customer's limit; the nightly clean-up deletes what is left. No refusal waits
+up the customer's limit; the weekly clean-up deletes what is left. No refusal waits
 for either. Two endings at once wait for each other. A request whose own session is
 ended while it runs answers the 410 that its next one gets, and changes nothing where
 the view runs in a transaction (all but those that wait on a provider, `urls._atomic`).

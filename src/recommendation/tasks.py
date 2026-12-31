@@ -20,7 +20,7 @@ from datetime import timedelta
 from django.conf import settings
 from django.utils import timezone
 
-from core.cache.invalidation import mark_surface_stale
+from core.cache import invalidation
 from core.celery import celery_app
 from core.monitored_task import MonitoredTask
 from core.retention import delete_in_batches
@@ -102,7 +102,7 @@ def recompute_all_candidates() -> dict[str, int]:
     # NOT list RecommendationCandidate in ``invalidated_by`` — see
     # src/recommendation/cache_surfaces.py — because per-row signals from the
     # delete + bulk_create above would purge once per product.
-    mark_surface_stale("recommendations")
+    invalidation.mark_surface_stale("recommendations")
     return {"products": len(ids), "rows": rows, "failed": failed}
 
 

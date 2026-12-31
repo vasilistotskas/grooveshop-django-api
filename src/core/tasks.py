@@ -6,12 +6,13 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import TypedDict
 
+from django import db as django_db
 from django.conf import settings
 from django.contrib.admin.models import LogEntry
 from django.core import management
 from django.core.cache import cache
 from django.core.exceptions import ImproperlyConfigured
-from django.db import connection, transaction
+from django.db import transaction
 from django.utils import timezone
 
 from core import celery_app
@@ -121,7 +122,7 @@ def add_purge_names_task(names: dict[str, list[str]]):
         surfaces = [name for members in names.values() for name in members]
         raise PurgeNotQueued(
             f"Cache auto-invalidation could not be queued for "
-            f"surfaces={surfaces} schema={connection.schema_name}; the write "
+            f"surfaces={surfaces} schema={django_db.connection.schema_name}; the write "
             "succeeded and these surfaces stay stale until their TTL expires "
             "or an operator purges them"
         ) from exc

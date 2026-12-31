@@ -124,7 +124,7 @@ L1 to L9 describe canceled receipts. L5 and L10 also apply before the first rece
 | L2 | shipped | yes | the receipt is due from the start of the shipment, not from the delivery |
 | L3 | returned | yes, until all of its money went back | the parcel came back, and the store still holds the money. The sale is undone by giving it back. What is left after a refund in part (the shipping, for one) is a sale that owes its receipt |
 | L4 | refunded in part, the credit canceled as well | yes | the new receipt is for the rest (I3) |
-| L5 | refunded in full (all that was paid, also when the provider captured a cent less than the price), closed unpaid, canceled, or refunded by its status | no | no sale is left to document (I4 to I6) |
+| L5 | refunded in full (also when the provider captured a cent less than the price and settled the order; a smaller part payment given back is not the whole), closed unpaid, canceled, or refunded by its status | no | no sale is left to document (I4 to I6) |
 | L6 | a credit or a return receipt of the canceled one is in force | no, until that one is canceled | the button refuses and names it (I7). Since #1507 a receipt cannot be canceled before them, so only one canceled earlier can be so |
 | L7 | waits for a refund that is not decided (I11) | no, once staff pressed | the press moves it to "Receipt waiting for a refund", and the receipt is issued by itself |
 | L8 | before pickup (I12) | yes, while the voucher is live and the button can issue a receipt with movement | the order still ships, nothing is owed online and the store has a dispatch point. A canceled ACS voucher or BOX NOW parcel keeps its number but no longer qualifies |

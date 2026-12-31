@@ -31,7 +31,10 @@ from order.models import CreditAllocation
 from order.models.invoice import Invoice, MyDataStatus
 from order.models.order import Order
 from order.models.retail_credit import RetailCredit
-from order.payments.payment_ledger import PaymentLedger
+from order.payments.payment_ledger import (
+    PAYMENT_AMOUNT_TOLERANCE,
+    PaymentLedger,
+)
 from shipping.services import ShippingService
 
 #: Statuses from which a retail receipt may be issued: the goods are on
@@ -393,18 +396,19 @@ def fully_refunded_before_receipt(
 def _is_the_whole_sale(
     order: Order, refunded: Decimal, captured: Decimal
 ) -> bool:
-    """Whether *refunded* gave the whole sale back: all of its price, or all
-    that was paid for it (*captured*, and the gift card). A provider may
-    capture a cent less than the price: once that is back the store keeps
+    """Whether *refunded* gave the whole sale back: its price, or what paid it
+    (*captured*, and the gift card) when that fell short by no more than a
+    provider may and still settle the order (``PAYMENT_AMOUNT_TOLERANCE``, the
+    rule of ``PaymentService.settle_paid``). Once that is back the store keeps
     nothing, and a receipt for the cent nobody paid would document no
-    consideration. With nothing captured the price is still owed (a parcel
-    paid on delivery whose gift card went back), so only the price counts."""
+    consideration. A payment that fell shorter is a part of the price, and the
+    price is still what has to go back."""
     if refunded <= 0:
         return False
-    sale = _gross(breakdown_by_rate(order_vat_lines(order)))
-    if captured > 0:
-        sale = min(sale, captured + Decimal(order.gift_card_amount.amount))
-    return refunded >= sale
+    price = _gross(breakdown_by_rate(order_vat_lines(order)))
+    paid = captured + Decimal(order.gift_card_amount.amount)
+    settled = paid >= price - PAYMENT_AMOUNT_TOLERANCE
+    return refunded >= (min(paid, price) if settled else price)
 
 
 def _not_issuable_reason(order: Order) -> str:

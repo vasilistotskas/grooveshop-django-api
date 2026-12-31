@@ -183,13 +183,13 @@ longer add up to the receipt) agree. A refund AFTER the receipt row existed
 gets its credit: `create_pending_credits` only reads REFUND rows
 created at or after `invoice.created_at`, which is the other half of this rule.
 If everything was returned before issuance there is no consideration left and
-no receipt. Everything is the price, or all that was paid when that is less
-(`receipt_rules._is_the_whole_sale`: what the ledger captured, and the gift card):
-a provider may capture a cent less than the price, and once the 99.99 is back the
-store keeps nothing of the 100.00. No amount counts as small: a receipt is owed
-for a single cent the store does keep. While nothing is captured the price is
-still owed (a parcel paid on delivery whose gift card went back), so only the
-price counts. Then `generate_invoice` refuses with `ReceiptNotIssuable` ("refunded in
+no receipt. Everything is the price, or what paid it when that settled the order
+although it fell short (`receipt_rules._is_the_whole_sale`: what the ledger captured,
+and the gift card). It may fall short by `PAYMENT_AMOUNT_TOLERANCE`, one cent, the
+rule `settle_paid` goes by ([payments](payments.md)): once the 99.99 is back the store
+keeps nothing of the 100.00. A payment that fell shorter never settled the order: it is
+a part of the price, and the price is what has to go back. A cent the store keeps of a
+full payment owes its receipt. Then `generate_invoice` refuses with `ReceiptNotIssuable` ("refunded in
 full before its receipt was issued"; the shipment task logs it and issues
 nothing; an existing receipt is never affected).
 

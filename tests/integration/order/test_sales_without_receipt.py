@@ -8,6 +8,7 @@ line, the order list's filter and "Issue receipt" ask one rule
 from __future__ import annotations
 
 from collections.abc import Callable
+from decimal import Decimal
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -357,6 +358,25 @@ def test_nothing_waits_for_the_receipt_of_a_payment_a_cent_short(aade):
     )
     allocate_credit_sources()
     assert Invoice.objects.of(order) is None
+
+
+def test_a_part_payment_given_back_leaves_the_sale_waiting(aade):
+    """60.00 of 100.00 never settled the order: its price is what has to go
+    back, so staff still find it and the button issues the receipt."""
+    order = _first_receipt()
+    order.payment_transactions.update(amount=eur("60.00"))
+    with (
+        _failing(),
+        pytest.raises(RuntimeError, match="^the counter is locked$"),
+    ):
+        _last_try(order)
+
+    RefundService.refund_order(order)
+
+    assert _listed() == [order.pk]
+    assert issue_receipt_for_staff(order) is None
+    assert Invoice.objects.get(order=order).total.amount == Decimal("40.00")
+    assert _listed() == []
 
 
 def _fail_reading(order):

@@ -54,6 +54,7 @@ from django.db.models import (
     DateField,
     DateTimeField,
     DecimalField,
+    ExpressionWrapper,
     F,
     Max,
     Min,
@@ -67,6 +68,7 @@ from django.db.models import (
     When,
 )
 from django.db.models.functions import Coalesce, Greatest, Least, TruncMonth
+from django.db.models.lookups import GreaterThanOrEqual
 from django.utils.translation import gettext_lazy as _
 
 from giftcard.enum import GiftCardTransactionKind
@@ -84,6 +86,7 @@ from order.models import (
 from order.models.invoice import MyDataStatus
 from order.models.retail_credit import CreditReason
 from order.payments.ledger_sums import RECEIPT_KINDS
+from order.payments.payment_ledger import PAYMENT_AMOUNT_TOLERANCE
 from order.reporting.turnover import local_date, window
 
 _ZERO = Decimal(0)
@@ -313,23 +316,34 @@ def _allocated(**moved: Any) -> Coalesce:
     )
 
 
-def _whole_sale() -> Least:
+def _whole_sale() -> Case:
     """What has to go back for nothing to be left of an order's sale: its
-    price, or all that was paid for it when that is less
+    price, or what paid it when that settled the order a cent short
     (``receipt_rules._is_the_whole_sale``, in SQL)."""
-    captured = Subquery(
-        PaymentTransaction.objects.filter(
-            order=OuterRef("pk"), kind__in=RECEIPT_KINDS
-        )
-        .order_by()
-        .values("order")
-        .annotate(total=Sum("amount"))
-        .values("total"),
+    captured = Coalesce(
+        Subquery(
+            PaymentTransaction.objects.filter(
+                order=OuterRef("pk"), kind__in=RECEIPT_KINDS
+            )
+            .order_by()
+            .values("order")
+            .annotate(total=Sum("amount"))
+            .values("total"),
+            output_field=_MONEY,
+        ),
+        _ZERO,
         output_field=_MONEY,
     )
-    # PostgreSQL's LEAST skips a NULL: with nothing captured, the price.
-    return Least(
-        F("gross"), captured + F("gift_card_amount"), output_field=_MONEY
+    paid = ExpressionWrapper(
+        captured + F("gift_card_amount"), output_field=_MONEY
+    )
+    return Case(
+        When(
+            GreaterThanOrEqual(paid, F("gross") - PAYMENT_AMOUNT_TOLERANCE),
+            then=Least(F("gross"), paid, output_field=_MONEY),
+        ),
+        default=F("gross"),
+        output_field=_MONEY,
     )
 
 

@@ -28,24 +28,27 @@ This module restores the seed where it is lost instead, once, committed:
   On a reused database that already holds a snapshot, ``pre_migrate``
   first restores it, so rows an interrupted run committed are not
   copied into the new one;
-* when ``flush`` has emptied one, the snapshot is copied back;
-* when ``migrate`` had nothing to apply — ``--reuse-db`` found the
-  database already built — every table is emptied and the snapshot
-  copied back, so a session starts from the migrated state even if the
-  previous one was interrupted mid-test.
+* at the end of a transactional test, in place of Django's ``flush``
+  (``TransactionTestCase._fixture_teardown``): every table that holds
+  rows is emptied and the snapshot copied back;
+* after a ``flush`` a test calls itself, and when ``migrate`` had nothing
+  to apply (``--reuse-db`` found the database already built, maybe after
+  an interrupted run), the same restore runs from ``post_migrate``.
 
-``flush`` announces itself through ``post_migrate`` with no ``plan``
-(``django.core.management.sql.emit_post_migrate_signal``), after the
-other receivers have re-created content types, permissions, the default
-``Site`` and the ``extra_settings`` defaults with new primary keys; the
-restore replaces those rows with the migrated ones, so every primary key
-a migration created is the same in every test.
+``flush`` itself is not run between tests because nearly all it does is
+thrown away by the restore. It truncates every table, about 300 of which a
+test leaves empty, and then sends ``post_migrate``, whose receivers
+re-create permissions, content types and ``extra_settings``' defaults and
+metadata under new primary keys, for the restore to replace with the
+migrated rows: 2.8 s a test, against the 0.1 s the restore takes alone
+(measured 2026-12-31). Because of the restore every primary key a
+migration created is the same in every test.
 
-Three ``TransactionTestCase`` options bypass this, and the suite refuses
-them at collection (``tests/conftest.py``): ``available_apps`` and
-``serialized_rollback`` make ``flush`` skip ``post_migrate``, so nothing
-is restored, and ``reset_sequences`` restarts the sequences under the
-primary keys the restore puts back.
+Three ``TransactionTestCase`` options ask ``flush`` for what this does not
+do, and the suite refuses them at collection (``tests/conftest.py``):
+``available_apps`` and ``serialized_rollback`` choose the tables to reset
+and the rows to put back, and ``reset_sequences`` restarts the sequences
+under the primary keys the restore puts back.
 """
 
 from __future__ import annotations
@@ -54,6 +57,7 @@ from django.apps import apps
 from django.contrib.contenttypes.models import ContentType
 from django.db import connections, transaction
 from django.db.models.signals import post_migrate, pre_migrate
+from django.test import TransactionTestCase
 from django_tenants.utils import get_public_schema_name
 
 SNAPSHOT_SCHEMA = "test_migration_seed"
@@ -96,14 +100,8 @@ def take_snapshot(connection) -> None:
                     )
 
 
-def restore_snapshot(connection, *, empty_every_table: bool) -> None:
-    """Replace the seeded tables' contents with the snapshot.
-
-    ``empty_every_table`` also empties the tables the snapshot does not
-    hold — needed at session start, where a reused database may still
-    carry rows an interrupted run committed; after ``flush`` they are
-    already empty.
-    """
+def restore_snapshot(connection) -> None:
+    """Leave the database holding the snapshot's rows and no others."""
     seeded = _snapshot_tables(connection)
     if not seeded:
         raise RuntimeError(
@@ -111,25 +109,48 @@ def restore_snapshot(connection, *, empty_every_table: bool) -> None:
             "built before tests/migration_seed.py existed. Rebuild it "
             "once with `pytest --create-db`."
         )
-    to_empty = _django_tables(connection) if empty_every_table else seeded
+    tables = _django_tables(connection)
     schema = _quote(connection, SNAPSHOT_SCHEMA)
     with transaction.atomic(using=connection.alias):
         with connection.cursor() as cursor:
+            # Waits, as ``TRUNCATE`` would, for a writer on another
+            # connection that has not committed: its rows are invisible to
+            # the look below and would land in the next test.
             cursor.execute(
-                "TRUNCATE "
-                + ", ".join(_quote(connection, t) for t in to_empty)
-                + " CASCADE"
+                "LOCK TABLE "
+                + ", ".join(_quote(connection, t) for t in tables)
+                + " IN SHARE ROW EXCLUSIVE MODE"
             )
-            # Foreign keys are DEFERRABLE INITIALLY DEFERRED, so the
-            # insertion order does not matter inside one transaction.
+            # Only the tables that hold rows: a ``TRUNCATE`` of the empty
+            # ones gives each of them new files all the same. ``DELETE``
+            # because ``TRUNCATE`` refuses a table without every table
+            # that references it.
+            cursor.execute(
+                " UNION ALL ".join(
+                    f"SELECT %s WHERE EXISTS (SELECT 1 FROM "
+                    f"{_quote(connection, t)})"
+                    for t in tables
+                ),
+                tables,
+            )
+            used = [row[0] for row in cursor.fetchall()]
+            # Foreign keys are DEFERRABLE INITIALLY DEFERRED and none
+            # cascades in the database, so neither the order of the
+            # deletes nor of the inserts matters inside one transaction.
+            for table in used:
+                cursor.execute(f"DELETE FROM {_quote(connection, table)}")
             for table in seeded:
                 quoted = _quote(connection, table)
                 cursor.execute(
                     f"INSERT INTO {quoted} SELECT * FROM {schema}.{quoted}"
                 )
-    # The receivers that ran before this one cached the content types
-    # they re-created, under primary keys the restore just replaced.
+    # ``ContentType``'s cache may hold rows a test made and this removed.
     ContentType.objects.clear_cache()
+
+
+def _restore_instead_of_flush(test_case: TransactionTestCase) -> None:
+    for alias in test_case._databases_names(include_mirrors=False):
+        restore_snapshot(connections[alias])
 
 
 def _on_post_migrate(sender, using, plan=None, **kwargs) -> None:
@@ -143,7 +164,7 @@ def _on_post_migrate(sender, using, plan=None, **kwargs) -> None:
     if plan:
         take_snapshot(connection)
     else:
-        restore_snapshot(connection, empty_every_table=plan is not None)
+        restore_snapshot(connection)
 
 
 def _on_pre_migrate(sender, using, plan=None, **kwargs) -> None:
@@ -155,11 +176,12 @@ def _on_pre_migrate(sender, using, plan=None, **kwargs) -> None:
     # capture whatever an interrupted run left committed. A database
     # built from nothing has no snapshot yet and nothing to clean.
     if _snapshot_tables(connection):
-        restore_snapshot(connection, empty_every_table=True)
+        restore_snapshot(connection)
 
 
 def connect() -> None:
-    """Run after every other ``post_migrate`` receiver.
+    """Restore the seed when a transactional test ends, and after every
+    other ``post_migrate`` receiver.
 
     ``post_migrate`` is sent once per app, in ``INSTALLED_APPS`` order;
     receiving it for the last app only, and connecting after every
@@ -179,3 +201,4 @@ def connect() -> None:
     post_migrate.connect(
         _on_post_migrate, sender=with_models[-1], dispatch_uid=__name__
     )
+    TransactionTestCase._fixture_teardown = _restore_instead_of_flush

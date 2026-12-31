@@ -1,22 +1,29 @@
 """``tests/migration_seed.py``: every test starts from the migrated seed.
 
-The whole suite leans on it implicitly; these pin the three moments it
-acts — a ``flush``, a reused database, new migrations on a reused one —
-and the options it cannot serve, which ``tests/conftest.py`` refuses.
+The whole suite leans on it implicitly; these pin the moments it acts (the
+end of a transactional test, a ``flush``, a reused database, new migrations
+on a reused one) and the options it cannot serve, which ``tests/conftest.py``
+refuses.
 """
 
 from __future__ import annotations
 
+import threading
 from types import SimpleNamespace
 
 import pytest
-from django.db import connection
+from django.core.management import call_command
+from django.db import connection, transaction
 from django.test import TransactionTestCase
 
 from shipping.models import ShippingRate
 from tag.models import Tag
 from tests import migration_seed
 from tests.conftest import _seed_bypassing_options
+from tests.utils.concurrency import in_thread
+
+#: As long as one connection may wait for the other.
+WAIT = 15
 
 
 def _snapshot_count(table: str) -> int:
@@ -36,7 +43,7 @@ class TestRestore:
         ShippingRate.objects.all().delete()
         Tag.objects.create(active=True)
 
-        migration_seed.restore_snapshot(connection, empty_every_table=True)
+        migration_seed.restore_snapshot(connection)
 
         assert ShippingRate.objects.count() == seeded
         assert not Tag.objects.exists()
@@ -65,19 +72,50 @@ class TestRestore:
         assert Tag.objects.count() == 1
 
 
-class TestAFlushRestoresTheSeed(TransactionTestCase):
-    """Runs in definition order: the first test commits the loss, its
-    teardown ``flush`` triggers the restore, the second sees the seed."""
-
-    def test_1_losing_the_seed_commits(self):
+class TestTheNextTestStartsFromTheSeed(TransactionTestCase):
+    def test_what_a_test_committed_is_gone_when_it_ends(self):
+        seeded = _snapshot_count(ShippingRate._meta.db_table)
         ShippingRate.objects.all().delete()
+        Tag.objects.create(active=True)
 
-        assert not ShippingRate.objects.exists()
+        self._fixture_teardown()
 
-    def test_2_the_next_test_has_it_back(self):
-        assert ShippingRate.objects.count() == _snapshot_count(
-            ShippingRate._meta.db_table
+        assert ShippingRate.objects.count() == seeded
+        assert not Tag.objects.exists()
+
+    def test_it_waits_for_a_writer_that_has_not_committed(self):
+        written, restoring = threading.Event(), threading.Event()
+        failures: list[BaseException] = []
+
+        def write_late() -> None:
+            with transaction.atomic():
+                Tag.objects.create(active=True)
+                written.set()
+                restoring.wait(WAIT)
+
+        writer = in_thread(write_late, failures)
+        assert written.wait(WAIT), "the other connection did not write"
+        restorer = in_thread(
+            lambda: migration_seed.restore_snapshot(connection), failures
         )
+        assert restorer.blocked_within(WAIT), "the restore did not wait"
+        restoring.set()
+        writer.finish(WAIT)
+        restorer.finish(WAIT)
+
+        assert failures == []
+        assert not Tag.objects.exists()
+
+    def test_a_flush_a_test_calls_itself_restores_the_seed(self):
+        seeded = _snapshot_count(ShippingRate._meta.db_table)
+
+        # ``flush`` restarts the sequences unless told not to, which would
+        # leave them under the seeded ids for every later test.
+        call_command(
+            "flush", verbosity=0, interactive=False, reset_sequences=False
+        )
+
+        assert ShippingRate.objects.count() == seeded
 
 
 def _item(*, marker=None, cls=None, fixturenames=()):

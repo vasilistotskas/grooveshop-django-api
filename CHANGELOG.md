@@ -3,6 +3,81 @@
 
 
 
+## v3.392.4 (2026-12-31)
+
+### Bug fixes
+
+* fix(cache): what a cache purge could not do is done once it can be (#1556)
+
+Closes #1554
+
+## Why
+
+The batched cache purge settled its whole claim even when the storefront or the gateway purged nothing, and ended as a success. An edit made while one of them was away stayed invisible until the cache's TTL ran out.
+
+## What
+
+**The set is the state.** What a purge could not do and a later one can goes back into the pending set in one Redis transaction, for the backend that failed alone (`products:gateway`). A surface whose Django cache failed goes back whole, because the other two fill theirs from it.
+
+**A sweep repeats it.** `tenant.tasks.fanout_queue_owed_cache_purges` runs every minute. It asks Redis one question for each store (suspended ones too, and `public`): does its set hold anything, pending or in flight? If so, and no task waits, it queues the store's purge. The same sweep picks up what a dead worker, a lost message or a Redis lost in the middle of a purge left behind. No task retries itself. The scheduled flag, its key and the ten seconds are unchanged, and the sweep goes through the flag, so it never adds a second waiting task.
+
+**An edit made while Redis is away** has no set to go into. `core.tasks.add_purge_names_task` carries its names in the message (RabbitMQ is separate), for the surfaces and for the pages and documents a purge queue names, and adds them in the store's schema once Redis answers. It tries after 5, 10, 20 and 40 s and then every minute, a little over ten minutes in all; its failure is the one ERROR.
+
+- **One purge of a store at a time**, by a PostgreSQL advisory lock (`held_if_free`). It goes with the worker's session, so it needs no lifetime and a killed worker does not leave it behind. A run that finds another at work leaves the set to the sweep.
+- **A backend is left out of the rest of a run only when no connection was made** (refused, connect time-out). A read time-out is that surface's own failure and the others are asked. This holds for every `CacheService.purge`.
+- **One ERROR for an outage**, for each backend and store, when the oldest work that goes back has waited over two minutes; again only after a run left nothing for that backend.
+- **What cannot pass** (another 4xx, a store with no primary domain, an answer that cannot be read, an invalid URL, a bug in Django's own purge) is one ERROR and is dropped. A backend that is not configured owes nothing.
+- **The audit row** names the gateway's error. A repeat that did nothing writes no row, and does not purge the edge cache again.
+- **The admin's message** names the surfaces the storefront did not confirm, and says to purge them again.
+
+**The nightly recommendations** queue their purge (`mark_surface_stale`), so one that fails is repeated; its report was ignored.
+
+**The store page purges.** `purge_store_pages_task` and `purge_store_locales_task` retried a 401 and a store with no primary domain too. They now retry what may pass; the rest raises `StorePagesPurgeRefused` and fails at once with one ERROR. The storefront client logs a missing host at WARNING, since the purge's owner reports it.
+
+## Measured
+
+The real code and Redis on a virtual clock: 4 workers, a write every 2 s to one of four surfaces, 30 minutes. Never more than one task waiting.
+
+| | main: tasks / requests | this: tasks / requests | ERRORs here |
+|---|---|---|---|
+| healthy | 150 / 500 | 150 / 500 | 0 |
+| 60 s of 503 | 150 / 500 | 150 / 504 | 0 |
+| 60 s of refused connections | 150 / 500 | 150 / 489 | 0 |
+| 10 min of 503 | 150 / 500 | 150 / 531 | 1 |
+| 503 throughout | 150 / 500 | 153 / 612 | 1 |
+| refused throughout | 150 / 500 | 153 / 153 | 1 |
+| read time-outs throughout | 150 / 518 | 153 / 312 | 1 |
+
+With the last write inside a 60 s outage, main never purges 20 of the edits; here each was purged within 70 s.
+
+## Costs and limits
+
+- While writes go on, each purge also asks again for what the outage left: up to 22% more requests than main in a 503 without end.
+- What failed waits up to about 70 s after the backend is back, if no edit comes first.
+- A surface the storefront always answers too slowly is asked again every minute, for good, with one ERROR.
+- One refused connection leaves the storefront out of the rest of that purge, one that a second try would have made included. The batched purge comes back to it; "Purge all", `clear_cache` and the monthly task report what they left and do not repeat it.
+- A storefront that takes connections and never answers costs 5 s for each request: about 85 s a run for a store with every surface waiting, which holds one worker slot for that store while it lasts.
+- While Redis is away each commit that changes a surface queues one small task.
+- During the rollout, and after a rollback, a worker on the old code does not know names like `products:gateway` and drops them.
+- A task that starts while the database is away still fails (#1557); its work now waits for the sweep.
+
+## Checks
+
+- `ruff check`, `ruff format --check`, `ty check`, `lint-imports`, `makemigrations --check`: exit 0
+- all of `tests/unit/core`: 2800 passed, 8 skipped
+- `tests/unit/test_*.py`, the cache and purge tests of `tests/integration/core`, and the recommendation, blog, builder, texts and fan-out tests that touch purges: passed
+- the multi-tenant purge tests: 8 passed
+- each guarded line broken in turn: every one failed a test
+
+What's new: none
+
+A fix of a purge that staff never see: an edit now shows up where it could stay old.
+
+<!-- pr-lens:description -->
+<br>
+<p align="center"><a href="https://prlens.dev/s/vasilistotskas/grooveshop-django-api/1556?utm_source=github&amp;utm_medium=pr_description#architecture&amp;s=1"><picture><source media="(prefers-color-scheme: dark)" srcset="https://prlens.dev/comment/cta/read-pr-faster-outline-dark.svg"><img alt="Read this PR faster" src="https://prlens.dev/comment/cta/read-pr-faster-outline-light.svg"></picture></a>&nbsp;&nbsp;&nbsp;&nbsp;<a href="https://prlens.dev/s/vasilistotskas/grooveshop-django-api/1556?utm_source=github&amp;utm_medium=pr_description#data-flow"><picture><source media="(prefers-color-scheme: dark)" srcset="https://prlens.dev/comment/cta/data-flow-outline-dark.svg"><img alt="Follow each request" src="https://prlens.dev/comment/cta/data-flow-outline-light.svg"></picture></a></p>
+<!-- /pr-lens:description --> ([`dff0a18`](https://github.com/vasilistotskas/grooveshop-django-api/commit/dff0a18f854af337121f7d076799e118fdfba630))
+
 ## v3.392.3 (2026-12-31)
 
 ### Bug fixes

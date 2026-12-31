@@ -3,6 +3,105 @@
 
 
 
+## v3.392.3 (2026-12-31)
+
+### Bug fixes
+
+* fix(order): no document and no alert over one cent, and a loss is shown once (#1553)
+
+Closes #1546
+
+## Why
+Two leftovers around one cent. A payment captured a cent **over** the price and lost in a dispute with the goods returned gave staff an entry "beyond the receipt" of 0.01 that means nothing. A payment captured a cent **short** and refunded in full before the receipt gave a receipt of 0.01 and a credit of 0.01.
+
+The first one is larger than a cent. The same line of code read a dispute as all goods, so an order **paid twice, with both payments lost in disputes**, showed 100.00 "beyond the receipt", was flagged "paid too much, refund the excess" with no money left, and took its sale off the turnover twice (-100.00 for an order of 100.00).
+
+## The table
+An order of 100.00. Measured on `main` first; **bold** is what was wrong, with what it is now. Every cell is a case of `test_a_cent_off.py` (`test_the_books_of_a_payment_that_goes_back`) or `test_losses.py`.
+
+| Payment | What happens | Receipt | Credits | Beyond the receipt | Turnover left |
+|---|---|---|---|---|---|
+| exact | refund in full, or in two parts, then receipt | none | none | 0 | 0 |
+| exact | receipt, then refund (whole / 40 and the rest) | 100.00 | 100.00 / 40.00 + 60.00 | 0 | 0 |
+| exact | refund 40, receipt, the rest | 60.00 | 60.00 | 0 | 0 |
+| exact | dispute returned: before / after the receipt / after a refund of 40 | none / 100.00 / 100.00 | none / 100.00 / 40.00 + 60.00 | 0 | 0 |
+| any | dispute lost, goods kept, before or after the receipt | 100.00 | none | 0 | 100.00 |
+| over | refund in full, or in two parts, then receipt | none | none | 0 | 0 |
+| over | receipt, then refund (whole / 40 and the rest) | 100.00 | 100.00 / 39.99 + 60.01 | 0 | 0 |
+| over | refund 40, receipt, the rest | 60.01 | 60.01 | 0 | 0 |
+| over | dispute returned, then receipt | none | none | **0.01, now 0** | **-0.01, now 0** |
+| over | receipt, then dispute returned | 100.00 | 100.00 | **0.01, now 0** | **-0.01, now 0** |
+| over | receipt, refund 40, dispute of the rest returned | 100.00 | 39.99 + 60.01 | 0 | 0 |
+| short | refund in full, then receipt | **0.01, now none** | **0.01, now none** | 0 | 0.01 (1) |
+| short | refund 40, the rest, then receipt | **0.01, now none** | **0.01, now none** | 0 | 0.01 (1) |
+| short | dispute returned, then receipt | **0.01, now none** | none | 0 | 0.01 (1) |
+| short | receipt, then refund (whole / 40 and the rest) | 100.00 | 99.99 + 0.01 / 40.00 + 59.99 + 0.01 | 0 | 0.01 (1) |
+| short | refund 40, receipt, the rest | 60.00 | 59.99 + 0.01 | 0 | 0.01 (1) |
+| short | receipt, dispute returned (whole / after a refund of 40) | 100.00 | 99.99 / 40.00 + 59.99 (2) | 0 | 0.01 (1) |
+| twice | refund in full, or in two parts, then receipt | none | none | 0 | 0 |
+| twice | receipt, then refund (whole / 40 and the rest); refund 40, receipt, the rest | 100.00 | 100.00 | 0 | 0 |
+| twice | both disputed, returned, then receipt | none | none | **100.00, now 0** | **-100.00, now 0** |
+| twice | receipt, both disputed, returned | 100.00 | 100.00 | **100.00, now 0** | **-100.00, now 0** |
+| twice | receipt, refund 40, dispute of the rest returned | 100.00 | 60.00 + 40.00 | **60.00, now 0** | **-60.00, now 0** |
+| closed unpaid, credited or not yet; then 100.00 arrive | refunded, or disputed and returned | 100.00 | 100.00 | 0 | 0 |
+| the same | disputed **and** refunded by the provider, in either order | 100.00 | 100.00 | 100.00, the real loss, once (3) | 0 |
+| the same, or a paid order | the first payment disputed **and** refunded, 100.00 more arrive, staff ask to refund those | 100.00 | 100.00 | refused, 0 (4) | 0 |
+| 50.00 gift card, 40.00 card | a refund of 40.00 without an answer, the bank or the provider takes 40.00 (39.00), then the refund settles | 90.00 | 40.00 | **0, now 40.00 (39.00)** (5) | 10.00 (11.00) |
+
+The three wrong "twice" cells also had the flag "paid too much" with nothing left to refund; it is clear now.
+
+(3) Main showed it when the close was credited already, and nothing when it was not yet.
+
+(4) By amount and by lines, as on `main` once the receipt had no room left. Now also while the close is not credited yet, or a gift card's part leaves room: there the refund went through, took a credit it should not, and nothing showed the loss.
+
+(5) Before, the credits were 80.00 (79.00). If the refund is declined instead, the dispute is the one credit of 40.00. Before a receipt, the receipt is now 50.00.
+
+(1) and (2) are as before and not changed here. The turnover counts the price sold and the money that went back, so it keeps the cent nobody paid. A dispute never moves an order to "refunded", so nothing credits that cent on its receipt.
+
+## What
+- **One rule for all of them.** `Overcharge.share` divides whatever gives the provider's money back, a refund staff make, one the provider reports or a lost dispute: money above the sale, then goods up to what the order is still for, and what it took beyond both is the store's loss, shown once. The credit, the entry for staff, the overcharge flag and the turnover all read what it stored.
+- **Not** the refund's figure as it is (`refundable_excess` at the dispute's row): tried and measured, it drops the 100.00 credit of a returned dispute whenever the order was paid twice, and issues a receipt of 100.00 for a sale that was undone. A refund takes the duplicate payment first; a dispute takes it last.
+- **A loss asks the receipt for nothing.** It takes no credit the close of an unpaid order owes, nor a gift card's part of the receipt, also where the receipt has room. An order that closed unpaid is for nothing from then on, so it needs no rule of its own. Money that comes after a loss is neither a second loss nor "paid too much".
+- **Staff cannot refund more than came in.** A loss is recorded only of money that has gone: a refund the provider reports, or a dispute. A refund staff make that would be one, by amount or by lines, is refused before the provider is asked, although the provider may still hold that payment, and the message says how much can still go back. So is one beyond what the order's payments still hold together: received, less refunds and every lost dispute, also a dispute whose goods the customer kept (`Overcharge.money_left`). While a refund without an answer decides it, it waits. No ordinary refund meets this: it takes a payment that went back twice.
+- **Waiting.** A source waits while a refund without an answer decides how it divides, and the refusal and the dashboard name that refund. The wait ends when it is settled or declined: by the provider's webhook, the reconciliation, or staff ("Record refund outcome").
+- **The whole sale** is its price, or what paid it when that settled the order a cent short: `PAYMENT_AMOUNT_TOLERANCE`, the rule `settle_paid` goes by, in Python and in SQL. A smaller capture (60.00 of 100.00) is a part payment: once it is given back the price is still what has to go back, and the list, the button, the receipt and the report by months are as on main. The report by months cuts what was captured where it cuts what went back, so money that comes later changes no month that is over.
+
+One more figure changes, for the better: with a gift card, the receipt had room for the cent, so the dispute's credit took it from the gift card's part (70.01 instead of 70.00, the gift card then credited a cent short). The same holds for two disputed payments on an order partly paid by gift card.
+
+No migration. Orders decided before this keep their stored figures, so a past month does not move, and an entry staff see today stays until they acknowledge it.
+
+## Checked
+- 2,974 tests passed with the last change to the code: the whole `credit_allocation` folder, the refund, credit, dispute, settlement, receipt, turnover, month, cancel and withdrawal tests and the repository's guards. 2 failed, both about the new tests themselves (a wrong expectation, a test file over 1,000 lines, since split); they pass now. The multi-tenant tests of the reports passed on an earlier commit and were not repeated. `tests/integration/admin/test_both_themes.py` needs `npm ci` and was not run here; nothing it reads is touched.
+- The first 40 cells of the table: 8 fail on `main`, exactly the wrong ones, and the other 32 pass on both.
+- Random orders judged by two oracles. The first replays the rule. The second (`money.py`) knows only the money that came in and went out: once everything is back, the documents leave what the gift card kept, what is beyond the receipt is what was lost, the turnover agrees and nobody is told to refund. Its orders pay out more than came in, close unpaid, are paid partly by gift card, and are refunded by staff, by lines and by the provider, answered or not. 450 of them are right with the last rules. A refund staff are granted never adds to a loss there, whatever staff decided of the disputes, and none is refused as a loss while no payment went back twice.
+- Each line of the rule was broken once, and a test failed each time.
+- `ruff check`, `ruff format --check`, `ty check`, `lint-imports`, `makemigrations --check`, `whats_new_check.py`: clean.
+
+What's new: whats-new/disputes-beyond-the-sale.yaml
+
+
+<!-- pr-lens:description -->
+<br>
+<p align="center"><a href="https://prlens.dev/s/vasilistotskas/grooveshop-django-api/1553?utm_source=github&amp;utm_medium=pr_description#architecture&amp;s=1"><picture><source media="(prefers-color-scheme: dark)" srcset="https://prlens.dev/comment/cta/read-pr-faster-outline-dark.svg"><img alt="Read this PR faster" src="https://prlens.dev/comment/cta/read-pr-faster-outline-light.svg"></picture></a>&nbsp;&nbsp;&nbsp;&nbsp;<a href="https://prlens.dev/s/vasilistotskas/grooveshop-django-api/1553?utm_source=github&amp;utm_medium=pr_description#data-flow"><picture><source media="(prefers-color-scheme: dark)" srcset="https://prlens.dev/comment/cta/data-flow-outline-dark.svg"><img alt="Follow each request" src="https://prlens.dev/comment/cta/data-flow-outline-light.svg"></picture></a></p>
+<!-- /pr-lens:description -->
+
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai -->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+* **Bug Fixes**
+  * Improved handling of refunds, disputes, and overpayments, including cases where payment differs from the sale price by a cent.
+  * Updated receipt eligibility and sales reporting to account for captured payments, gift-card contributions, and refunded amounts.
+  * Refund messages now explain when a request exceeds the remaining refundable amount.
+
+* **Documentation**
+  * Clarified how refunds, chargebacks, and returned goods affect receipts and turnover reports.
+
+<!-- end of auto-generated comment: release notes by coderabbit.ai --> ([`23751bb`](https://github.com/vasilistotskas/grooveshop-django-api/commit/23751bb20bed6c95adb906f40bfa40e334c411fa))
+
 ## v3.392.2 (2026-12-31)
 
 ### Bug fixes

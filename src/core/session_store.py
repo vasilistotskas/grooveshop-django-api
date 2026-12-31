@@ -1,11 +1,12 @@
 """The session engine (``SESSION_ENGINE``): Django's ``cached_db``, whose
-cache entry never outlives its row.
+cache entry is a copy of its row and never outlives it.
 
-Every sign-in is a row and a cache entry beside it. The requests here run in
-transactions, so a row deleted in one (a sign-out, a session ended from
-another) is still read by others until the commit, and a read fills the
-cache. So the entry goes at the commit too, and a store that has filled the
-cache looks at the row again: whichever of the two comes last removes it.
+A read fills the cache, and a write of the row, a save or a deletion, only
+drops the entry. The requests here run in transactions, so a row written in one
+(a sign-out, a session ended from another) is still read by others as it was
+until the commit. So the entry goes at the commit too, and a store that has
+filled the cache looks at the row again: whichever of the two comes last
+removes it.
 
 Sync only: nothing here loads a session through its async methods.
 """
@@ -58,6 +59,9 @@ def account_schema(session: SessionBase) -> str:
 
 class SessionStore(CachedDBStore):
     _row_read = False
+    #: Django checked the session against a former secret key, and puts the
+    #: hash that goes with the new one in it.
+    _hash_renewed = False
 
     def _get_session_from_db(self):
         self._row_read = True
@@ -82,14 +86,11 @@ class SessionStore(CachedDBStore):
     def hold_row(self) -> bool:
         """Lock the session's row until the caller's transaction ends and
         read it again: what another request with the same cookie saved in the
-        meantime counts, not what this one loaded. False when the row is gone
+        meantime counts, not what this one loaded. Of this one's only the hash
+        that goes with a new secret key is kept. False when the row is gone
         (signed out, or under a new key); the loaded data then stays, because
         an emptied session makes the answer delete the browser's cookie,
-        which may be the new key by now."""
-        if self.modified:
-            # What this very request changed (a replaced secret key gives a
-            # signed-in session a new hash) is not in the row yet.
-            self.save()
+        which may be the new key by now, and there is nothing to save."""
         row = (
             self.model.objects.select_for_update()
             .filter(
@@ -98,8 +99,12 @@ class SessionStore(CachedDBStore):
             .first()
         )
         if row is None:
+            self.modified = False
             return False
+        renewed = self[HASH_SESSION_KEY] if self._hash_renewed else None
         self._session_cache = self.decode(row.session_data)
+        if renewed is not None:
+            self[HASH_SESSION_KEY] = renewed
         return True
 
     @transaction.atomic
@@ -118,6 +123,7 @@ class SessionStore(CachedDBStore):
             super().cycle_key()
             return
         if self._hash_is_of_a_former_secret():
+            self._hash_renewed = True
             return
         former = self.session_key
         session_row_changing.send(sender=type(self), session=self)
@@ -153,26 +159,33 @@ class SessionStore(CachedDBStore):
         it says one thing, that the session's row is gone: another fault is
         raised as it is, since it ended nothing."""
         try:
-            super().save(must_create)
+            DBStore.save(self, must_create)
         except UpdateError as error:
             fault = error.__context__
             if fault is None or isinstance(fault, ObjectNotUpdated):
                 raise
             raise fault from fault.__cause__
-        if not must_create:
-            self._drop_entry_without_row()
+        self._drop_entry(self.session_key)
 
     def delete(self, session_key=None):
-        super().delete(session_key)
-        key = session_key or self.session_key
+        DBStore.delete(self, session_key)
+        self._drop_entry(session_key or self.session_key)
+
+    def _drop_entry(self, key: str | None) -> None:
+        """After a write of the row: at once, for the request that wrote it,
+        and at the commit, for what others read until then. A write that is
+        rolled back leaves no trace either way: the next read fills the cache
+        from the row."""
         if key is None:
             return
+        entry = self.cache_key_prefix + key
+        self._cache.delete(entry)
         # The cache keys carry the schema (``tenant.cache``), and the commit
         # can come after the caller has left it.
         schema_name = db.connection.schema_name
 
-        def drop_entry() -> None:
+        def drop_again() -> None:
             with tenant_utils.schema_context(schema_name):
-                self._cache.delete(self.cache_key_prefix + key)
+                self._cache.delete(entry)
 
-        transaction.on_commit(drop_entry, robust=True)
+        transaction.on_commit(drop_again, robust=True)

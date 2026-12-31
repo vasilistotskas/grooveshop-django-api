@@ -112,9 +112,9 @@ def arm_credentials(raw: str) -> dict[str, list[str]]:
     "none supplied". Returns ``{schema: [field names written]}`` and never
     the values. Raises ``ValueError`` for a malformed document, a field that
     is not a credential column of ``Tenant`` (a typo, or a live-mode switch),
-    half a web push key pair
-    and a tenant whose primary domain is not a staging host or that still has
-    a live-mode switch on, which would mean the refresh did not anonymise it.
+    half a web push key pair, and a tenant whose primary domain is not a
+    staging host or that still has a live-mode switch on, which would mean the
+    refresh did not anonymise it.
     """
     require_staging()
 

@@ -125,8 +125,15 @@ accepted (`SECRET_KEY_FALLBACKS`), Django checks the session against the former 
 more and asks for a new name. The name is random and signed with nothing, so
 `core.session_store` keeps it, and the first request saves the session with the hash that
 goes with the new secret key: the answer brings no new token, and of two such requests at
-once both save the same. A session that made no request of its own (with its token or its
-cookie) while the former key was accepted ends with that key, and its API token with it.
+once both save the same. If that request fails, the next one saves it.
+
+Only a request that comes with the session itself saves the new hash: allauth's API with
+`X-Session-Token`, and a page with the session's cookie. A request with the API token
+(`Authorization: Bearer`) does not, although it keeps the session alive, and neither does
+the list of sessions for the others in it. A login that made none of the first kind while
+the former key was accepted ends when that key goes, its API token included. So
+`SECRET_KEY_FALLBACK` stays for 30 days after the replacement: no login gets older than
+that without a new sign-in (`KNOX_ABSOLUTE_MAX_AGE`), which makes its hash with the new key.
 
 A staff member's session gets a new key in the admin when they change their password or
 their second factor, so that a copy of their cookie is left behind. What names it by the

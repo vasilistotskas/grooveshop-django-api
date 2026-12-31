@@ -11,6 +11,7 @@ from unittest.mock import patch
 
 import pytest
 from allauth.account.models import EmailAddress
+from allauth.core.internal.sessionkit import get_session_user
 from django.contrib.sessions.backends.db import SessionStore as DBStore
 from django.core import mail
 from django.core.cache import cache
@@ -21,7 +22,9 @@ from rest_framework import status
 
 from core.session_store import SessionStore
 from settings.security import SESSION_ENGINE
+from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tests.utils.concurrency import in_thread
+from tests.utils.login import stored_session
 from user.factories.account import UserAccountFactory
 from user.services import logins
 
@@ -55,13 +58,12 @@ def _ended(key: str) -> bool:
 
 def test_a_stored_session_is_read_from_the_cache_and_back_from_its_row():
     key = _stored()
-    with connection.execute_wrapper(_no_query):
-        assert SessionStore(key)["who"] == "customer"
-
-    cache.delete(_entry(key))
 
     assert SessionStore(key)["who"] == "customer"
+
     assert cache.get(_entry(key)) == {"who": "customer"}
+    with connection.execute_wrapper(_no_query):
+        assert SessionStore(key)["who"] == "customer"
 
 
 def _no_query(execute, sql, params, many, context):
@@ -93,6 +95,26 @@ def test_a_delete_that_is_rolled_back_ends_nothing():
         transaction.set_rollback(True)
 
     assert SessionStore(key)["who"] == "customer"
+
+
+@pytest.mark.parametrize("ends", ["committed", "rolled back"])
+def test_the_cache_holds_what_the_row_does_after_a_save(ends):
+    key = _stored()
+    session = SessionStore(key)
+    session["who"] = "changed"
+    failures: list[BaseException] = []
+
+    with transaction.atomic():
+        session.save()
+        # Another request reads it before the end, and fills the cache.
+        in_thread(lambda: SessionStore(key).load(), failures).finish(WAIT)
+        assert cache.get(_entry(key)) == {"who": "customer"}
+        transaction.set_rollback(ends == "rolled back")
+
+    assert failures == []
+    assert SessionStore(key)["who"] == (
+        "changed" if ends == "committed" else "customer"
+    )
 
 
 def test_a_read_that_began_before_the_end_leaves_no_entry():
@@ -217,14 +239,57 @@ def test_a_held_row_that_is_gone_leaves_the_loaded_data():
     assert session.modified is False
 
 
-def test_a_key_made_by_this_request_is_held_with_its_data():
-    """What the request put in it since is not in the row yet."""
-    session = SessionStore(_stored())
-    assert session["who"] == "customer"
-    session.cycle_key()
-    session["who"] = "same person"
+def _read_after_a_new_secret_key(settings) -> tuple[SessionStore, SessionStore]:
+    """One staff session as two requests at once have read it, each with the
+    new hash that Django gave it."""
+    person = UserAccountFactory(num_addresses=0, is_staff=True)
+    stored = stored_session(person, PLATFORM_STAFF_BACKEND_PATH)
+    stored["pending"] = "a step"
+    stored.save()
+    settings.SECRET_KEY_FALLBACKS = [settings.SECRET_KEY]
+    settings.SECRET_KEY = "a-new-secret-key-for-this-test-alone"
+    first, second = (SessionStore(stored.session_key) for _ in range(2))
+    for session in (first, second):
+        assert get_session_user(session) == person
+        assert session.modified is True
+        assert session["pending"] == "a step"
+    return first, second
+
+
+def test_a_held_row_keeps_what_another_first_request_saved(settings):
+    """Of its own this one keeps the new hash, and nothing else it had read."""
+    first, second = _read_after_a_new_secret_key(settings)
+    del first["pending"]
+    first["later"] = True
+    first.save()
 
     with transaction.atomic():
-        assert session.hold_row() is True
+        assert second.hold_row() is True
+        second.save()
 
-    assert session["who"] == "same person"
+    held = SessionStore(second.session_key)
+    assert dict(held.items()) == dict(first.items())
+
+
+def test_a_held_row_takes_the_new_hash_when_no_other_request_saved_it(settings):
+    first, second = _read_after_a_new_secret_key(settings)
+
+    with transaction.atomic():
+        assert second.hold_row() is True
+        second.save()
+
+    settings.SECRET_KEY_FALLBACKS = []
+    held = SessionStore(first.session_key)
+    assert held["pending"] == "a step"
+    assert get_session_user(held) is not None
+
+
+def test_a_first_request_finds_the_row_it_would_hold_gone(settings):
+    first, second = _read_after_a_new_secret_key(settings)
+    SessionStore().delete(first.session_key)
+
+    with transaction.atomic():
+        assert second.hold_row() is False
+
+    assert second["pending"] == "a step"
+    assert second.modified is False, "nothing left to save"

@@ -17,6 +17,7 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
+from allauth.headless.account.views import SessionView
 from allauth.usersessions.models import UserSession
 from django.conf import settings as django_settings
 from django.contrib.sessions.models import Session
@@ -195,6 +196,30 @@ def test_a_first_request_brings_no_session_back_that_ended_meanwhile(
     assert answer.status_code == answers
     assert not Session.objects.exists()
     assert _works(account, login) == ENDED
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_first_request_that_fails_leaves_the_new_hash_to_the_next(settings):
+    """It saves the session as its view ends, and nothing of it is kept."""
+    account = _account()
+    login = _sign_in(account)
+    _replace_the_secret_key(settings)
+    browser = Client(
+        raise_request_exception=False,
+        headers={"x-session-token": login.session},
+    )
+    path = "/_allauth/app/v1/auth/session"
+
+    with patch.object(SessionView, "get", side_effect=RuntimeError):
+        failed = browser.get(path)
+    following = [browser.get(path).status_code for _ in range(3)]
+
+    assert failed.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
+    assert following == [status.HTTP_200_OK] * 3
+    settings.SECRET_KEY_FALLBACKS = []
+    assert _works(account, login) == LIVE
+    cache.clear()
+    assert _works(account, login) == LIVE
 
 
 def test_the_list_of_sessions_touches_no_other_one(settings):

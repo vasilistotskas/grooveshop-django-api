@@ -94,20 +94,22 @@ def invalidate_cache_surfaces_task():
     Queued by ``core.cache.invalidation`` after a write to a model a surface
     declares in ``invalidated_by``; runs in that schema (``TenantTask``).
     No retry: what a purge leaves undone, and what a task that failed or died
-    had claimed, stays in the set for ``queue_owed_purges_task``.
+    had claimed, stays in the set for ``fanout_queue_owed_cache_purges``.
     """
     surfaces = cache_invalidation.run_queued_purge()
     return {"status": "success", "surfaces": surfaces}
 
 
-@celery_app.task(base=MonitoredTask)
-def queue_owed_purges_task():
+@celery_app.task(
+    base=MonitoredTask, name="tenant.tasks.fanout_queue_owed_cache_purges"
+)
+def fanout_queue_owed_cache_purges():
     """Queue the cache purge of each store that has something left to purge
     and no task waiting (``core.cache.invalidation.queue_owed_purges``).
 
-    One task for every schema, the public one included: beat fires it each
-    minute and it asks Redis one question a schema. With Redis away there is
-    nobody to ask, and the next minute's asks again.
+    One task that asks Redis one question for each schema, the public one
+    included, where ``run_for_all_tenants`` would queue a task for each. With
+    Redis away there is nobody to ask, and the next minute's asks again.
     """
     try:
         return {"queued": cache_invalidation.queue_owed_purges()}

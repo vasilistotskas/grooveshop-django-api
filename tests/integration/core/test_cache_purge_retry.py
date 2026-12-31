@@ -113,7 +113,7 @@ class Worker:
 
     def sweep(self) -> int:
         """The minute's sweep; how many purges it queued."""
-        result = core_tasks.queue_owed_purges_task.apply()
+        result = core_tasks.fanout_queue_owed_cache_purges.apply()
         assert result.successful(), result.traceback
         return result.result["queued"]
 
@@ -385,7 +385,7 @@ def test_a_sweep_without_redis_is_skipped_with_a_warning(worker, caplog):
 
 def test_the_sweep_runs_every_minute():
     entry = django_settings.CELERY_BEAT_SCHEDULE["queue-owed-cache-purges"]
-    assert entry["task"] == core_tasks.queue_owed_purges_task.name
+    assert entry["task"] == core_tasks.fanout_queue_owed_cache_purges.name
     assert entry["schedule"] == django_settings.SCHEDULE_PRESETS["every_minute"]
 
 

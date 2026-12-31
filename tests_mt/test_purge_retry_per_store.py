@@ -12,6 +12,7 @@ from django_tenants.utils import schema_context
 
 from core import tasks as core_tasks
 from core.cache import invalidation
+from core.cache.backends import Backend
 
 pytestmark = pytest.mark.django_db
 
@@ -31,7 +32,7 @@ def _nothing_left_waiting(mt_tenant, mt_tenant_b):
             for key in (
                 invalidation._PENDING_KEY,
                 invalidation._SCHEDULED_KEY,
-                invalidation._WAITING_KEY,
+                *(f"{invalidation._WAITING_KEY}:{b}" for b in Backend),
             ):
                 invalidation.cache.delete(key)
 

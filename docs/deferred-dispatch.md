@@ -155,7 +155,7 @@ by the next run.
 What a batched cache purge could not do goes back into its set, for the backend
 that failed alone (`products:gateway`), if a later purge can do it: the backend
 could not be reached, gave no answer in time, or answered 408, 429 or 5xx. No
-task repeats itself. `core.tasks.queue_owed_purges_task` (beat, every minute)
+task repeats itself. `tenant.tasks.fanout_queue_owed_cache_purges` (beat, every minute)
 asks Redis whether each store's set holds anything, pending or in flight, and
 queues the purge of a store that has no task waiting; the same sweep picks up
 what a dead worker, a lost message or a Redis that was away left. A store runs
@@ -395,7 +395,7 @@ state, which is the guarantee for it:
 |---|---|
 | `contact.tasks.scan_contact_attachment` | `rescan_pending_attachments` queues every attachment still `PENDING` after `CONTACT_SCAN_PENDING_AFTER_MINUTES` (a fan-out beat entry every 30 minutes) |
 | `agent.tasks.deliver_agent_order_event` | `deliver_due_agent_order_events` attempts every `AgentOrderEvent` still `pending` whose next attempt is due (a fan-out beat entry every minute, `docs/agent-order-events.md`) |
-| `core.tasks.invalidate_cache_surfaces_task` | `queue_owed_purges_task` queues the purge of every store whose set still holds something (every minute, "Work a task takes from Redis" above) |
+| `core.tasks.invalidate_cache_surfaces_task` | `fanout_queue_owed_cache_purges` queues the purge of every store whose set still holds something (every minute, "Work a task takes from Redis" above) |
 
 A task that has no such state (a transactional e-mail, a live notification) is
 covered by the table for a publish that fails; a process killed in that

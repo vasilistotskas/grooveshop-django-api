@@ -382,10 +382,10 @@ def get_celery_beat_schedule():
             "schedule": SCHEDULE_PRESETS["every_minute"],
         },
         "queue-owed-cache-purges": {
-            # Public scope, no fanout: one question to Redis for each store.
-            # What a cache purge could not do, or a lost task left, is
-            # purged again (``core.cache.invalidation.queue_owed_purges``).
-            "task": "core.tasks.queue_owed_purges_task",
+            # Every store, suspended ones too, and public: one question to
+            # Redis each. What a cache purge could not do, or a lost task
+            # left, is purged again (``core.cache.invalidation``).
+            "task": "tenant.tasks.fanout_queue_owed_cache_purges",
             "schedule": SCHEDULE_PRESETS["every_minute"],
             "options": {"queue": "celery", "expires": 50},
         },

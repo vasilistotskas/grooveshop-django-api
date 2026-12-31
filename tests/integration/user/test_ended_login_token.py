@@ -418,6 +418,8 @@ def test_a_session_whose_data_cannot_be_read_has_no_token(account):
 
 def test_the_row_decides_and_not_the_sessions_cache_entry(account):
     own = _sign_in(account)
+    # A read fills the cache.
+    SessionStore(own.session).load()
     Session.objects.filter(session_key=own.session).delete()
     assert SessionStore(own.session).get(SESSION_KEY) == str(account.pk)
 

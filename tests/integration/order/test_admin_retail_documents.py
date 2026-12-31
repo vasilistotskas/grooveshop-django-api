@@ -297,7 +297,10 @@ class TestRecordReturnedParcel:
 
         delay.assert_not_called()
         assert messages == [
-            "myDATA takes the receipt of a returned parcel from Jan. 1, 2999."
+            (
+                "Returned parcels are recorded in myDATA from Jan. 1, 2999, "
+                "when the law starts to ask for it."
+            )
         ]
 
     @pytest.mark.parametrize("closed", [True, False])

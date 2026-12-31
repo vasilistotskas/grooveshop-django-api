@@ -30,7 +30,7 @@ tenant's own credentials (`tenant.credentials.mydata_credentials()`):
 
 A third document carries no value: the **10.2 return receipt**
 (`ReturnReceipt`) of a courier or locker parcel that came back undelivered,
-from 1 January 2027. It has its own file,
+from 1 April 2027. It has its own file,
 [`fiscal-return-receipts.md`](fiscal-return-receipts.md); the rest of this one is
 about the two above.
 

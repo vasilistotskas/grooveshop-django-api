@@ -1,0 +1,11 @@
+kind: improved
+area: sales
+audience: staff
+feature: null
+guide: /admin/sales/movement-receipts
+el:
+  title: Το δελτίο για δέματα που επιστρέφουν ξεκινά την 1/4/2027
+  body: 'Η ΑΑΔΕ μετέθεσε την υποχρέωση από την 1/1 στην 1/4/2027. Ως τότε η πλατφόρμα δεν στέλνει στο myDATA δελτίο παραλαβής επιστροφής (10.2) για δέμα που γυρίζει χωρίς να παραδοθεί, ούτε σας το ζητά. Δεν χρειάζεται να κάνετε κάτι.'
+en:
+  title: Receipts for parcels that come back start on 1 April 2027
+  body: 'The tax office moved the duty from 1 January to 1 April 2027. Until then the platform sends myDATA no return receipt (10.2) for a parcel that comes back undelivered, and does not ask you for one. You do not have to do anything.'

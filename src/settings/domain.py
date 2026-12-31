@@ -221,11 +221,12 @@ MYDATA_CANCEL_ASK_HOURS = int(getenv("MYDATA_CANCEL_ASK_HOURS", "24"))
 # after this long.
 MYDATA_SETTLE_CLAIM_SECONDS = int(getenv("MYDATA_SETTLE_CLAIM_SECONDS", "300"))
 # The first day a parcel that comes back undelivered owes AADE a quantity
-# receipt (10.2): phase B1 of the digital movement (Α.1122/2024 art. 4 par.
-# 5, as replaced by Α.1198/2026). Α.1123/2024 Annex Ι has the type off before
-# it. An earlier date is for a deployment that tests against the sandbox.
+# receipt (10.2): phase B1 of the digital movement, compulsory from
+# 1 April 2027 (Α.1310/2026). Sending one is optional before it, so nothing
+# is owed and the platform sends none. An earlier date is for a deployment
+# that tests against the sandbox.
 MYDATA_RETURN_RECEIPTS_FROM = date.fromisoformat(
-    getenv("MYDATA_RETURN_RECEIPTS_FROM", "2027-01-01")
+    getenv("MYDATA_RETURN_RECEIPTS_FROM", "2027-04-01")
 )
 # AADE closes the movement of a returned parcel only once its courier
 # declared the failed delivery. Until then it is asked again this often, and

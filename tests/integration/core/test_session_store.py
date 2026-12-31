@@ -218,8 +218,7 @@ def test_a_held_row_that_is_gone_leaves_the_loaded_data():
 
 
 def test_a_key_made_by_this_request_is_held_with_its_data():
-    """As when a rotated secret gives the session a new key: its row is
-    empty until the session is saved."""
+    """What the request put in it since is not in the row yet."""
     session = SessionStore(_stored())
     assert session["who"] == "customer"
     session.cycle_key()

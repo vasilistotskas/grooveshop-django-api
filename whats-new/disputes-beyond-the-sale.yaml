@@ -1,0 +1,11 @@
+kind: fixed
+area: sales
+audience: staff
+feature: null
+guide: /admin/sales/orders
+el:
+  title: "Χαμένες αμφισβητήσεις: λιγότερες περιττές ειδοποιήσεις"
+  body: "Όταν η τράπεζα του πελάτη πάρει πίσω και μια δεύτερη πληρωμή, ή ένα λεπτό πάνω από την τιμή, το ποσό δεν εμφανίζεται πλέον ως επιστροφή πέρα από την απόδειξη και δεν μειώνει τον τζίρο. Αν επιστραφεί πριν από την απόδειξη ό,τι πληρώθηκε, δεν εκδίδεται απόδειξη."
+en:
+  title: "Lost disputes: fewer needless alerts"
+  body: "When the customer's bank also takes back a second payment, or a cent above the price, that amount no longer shows as money refunded beyond the receipt and no longer lowers the turnover. If all that was paid goes back before the receipt, none is issued."

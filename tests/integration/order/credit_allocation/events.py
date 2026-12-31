@@ -31,8 +31,8 @@ from user.factories import UserAccountFactory
 CI_SEEDS = "0-29"
 
 
-def invariant_seeds() -> list[int]:
-    spec = os.environ.get("CREDIT_INVARIANT_SEEDS", CI_SEEDS)
+def invariant_seeds(in_ci: str = CI_SEEDS) -> list[int]:
+    spec = os.environ.get("CREDIT_INVARIANT_SEEDS", in_ci)
     seeds: list[int] = []
     for part in spec.split(","):
         first, _, last = part.partition("-")

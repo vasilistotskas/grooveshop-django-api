@@ -21,7 +21,7 @@ from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
 from order.exceptions import PaymentError
 from order.lifecycle.service import OrderLifecycleService
-from order.models import Invoice, Order, PaymentTransaction
+from order.models import Invoice, Order, OrderItem, PaymentTransaction
 from order.models.refund_attempt import RefundAttempt
 from order.payments.ledger_entries import LedgerEntries
 from order.payments.payment_ledger import PaymentLedger
@@ -635,15 +635,26 @@ def test_lines_paid_with_a_second_payment_hide_no_loss():
     )
 
 
+def _ask(order: Order, amount: str, line: OrderItem | None) -> None:
+    """Staff refund *amount*: of the *line* that is worth it, or as it is."""
+    order.refresh_from_db()
+    if line is None:
+        RefundService.refund_order(order, amount=eur(amount))
+    else:
+        RefundService.refund_order(
+            order, lines=[(line, 1)], include_shipping=False
+        )
+
+
 def _staff_refund_is_refused(
-    order: Order, amount: str, *, left: str, **refund
+    order: Order, amount: str, *, left: str, line: OrderItem | None = None
 ) -> None:
     """Before the provider is asked, and with nothing claimed."""
     order.refresh_from_db()
     claims = RefundAttempt.objects.filter(order=order).count()
     refunded = PaymentLedger.refunded(order)
     with pytest.raises(PaymentError) as refused:
-        RefundService.refund_order(order, **(refund or {"amount": eur(amount)}))
+        _ask(order, amount, line)
     assert str(refused.value) == (
         "The rest of what was paid for this order has gone back already, so a "
         f"refund of €{amount} would pay out more than came in, and nothing was "
@@ -651,6 +662,23 @@ def _staff_refund_is_refused(
     )
     assert RefundAttempt.objects.filter(order=order).count() == claims
     assert PaymentLedger.refunded(order) == refunded
+
+
+def test_lines_do_not_wait_for_a_claim_of_the_second_payment(stripe_refunds):
+    """Lines are goods whichever way that claim ends, and no loss."""
+    order = _order(
+        PAID["twice"],
+        paid_receipt_order(lines=(("24", "60.00"), ("13", "40.00"))),
+    )
+    _receipt(order)
+    stripe_refunds.fail_with = stripe.APIConnectionError("x")
+    _refund(order, "100.00")
+    stripe_refunds.fail_with = None
+
+    _ask(order, "40.00", order.items.get(price=eur("40.00")))
+
+    assert PaymentLedger.refunded(order) == Decimal("40.00")
+    assert _books(order).credits == ["40.00"]
 
 
 class TestARefundOfStaffThatWouldBeALoss:
@@ -701,13 +729,7 @@ class TestARefundOfStaffThatWouldBeALoss:
         self._the_provider_refunds_the_first(order, "100.00")
         line = order.items.get(price=eur("40.00"))
 
-        _staff_refund_is_refused(
-            order,
-            "40.00",
-            left="0.00",
-            lines=[(line, 1)],
-            include_shipping=False,
-        )
+        _staff_refund_is_refused(order, "40.00", left="0.00", line=line)
 
         books = _books(order)
         assert (books.beyond, books.paid_too_much) == ("0.00", False)
@@ -735,24 +757,16 @@ class TestARefundOfStaffThatWouldBeALoss:
         _refund(order, "40.00")
         stripe_refunds.fail_with = None
         amount = "40.00" if by_line else "35.00"
-        asked = (
-            {
-                "lines": [(order.items.get(price=eur(amount)), 1)],
-                "include_shipping": False,
-            }
-            if by_line
-            else {"amount": eur(amount)}
-        )
+        line = order.items.get(price=eur(amount)) if by_line else None
 
-        order.refresh_from_db()
         with pytest.raises(PaymentError, match="is waiting for the payment"):
-            RefundService.refund_order(order, **asked)
+            _ask(order, amount, line)
 
         claim = RefundAttempt.objects.live().get(order=order)
         RefundBooking.book_share(
             order, claim, claim.amount, "re_claim", claim.reason
         )
-        _staff_refund_is_refused(order, amount, left="30.00", **asked)
+        _staff_refund_is_refused(order, amount, left="30.00", line=line)
 
 
 def test_a_loss_does_not_take_the_gift_cards_part_of_the_receipt():

@@ -769,6 +769,88 @@ class TestARefundOfStaffThatWouldBeALoss:
         _staff_refund_is_refused(order, amount, left="30.00", line=line)
 
 
+class TestARefundOfStaffBesideKeptGoods:
+    """Paid twice. The first payment is lost in a dispute whose goods the
+    customer kept, so the sale stands, and the provider refunds that payment
+    too: the order is still for goods, and the receipt has room, but 200.00 of
+    200.00 are gone."""
+
+    @pytest.fixture
+    def order(self, staff):
+        order = _order(
+            PAID["twice"],
+            paid_receipt_order(lines=(("24", "60.00"), ("13", "40.00"))),
+        )
+        _receipt(order)
+        LedgerEntries.record_chargeback(
+            order,
+            charge=self._first(order),
+            amount=eur("100.00"),
+            reference="dp_first",
+        )
+        decide_chargebacks(order.pk, goods_returned=False, user=staff)
+        return order
+
+    @staticmethod
+    def _first(order: Order) -> PaymentTransaction:
+        return order.payment_transactions.filter(
+            kind=PaymentTransactionKind.CHARGE
+        ).earliest("pk")
+
+    def _the_provider_refunds_the_first(self, order: Order, amount: str):
+        RefundBooking.book_refund(
+            order,
+            charge=self._first(order),
+            amount=eur(amount),
+            reference="re_first",
+        )
+
+    @pytest.mark.parametrize("by_line", [False, True])
+    def test_nothing_is_left(self, order, by_line):
+        self._the_provider_refunds_the_first(order, "100.00")
+        amount = "40.00" if by_line else "100.00"
+        line = order.items.get(price=eur(amount)) if by_line else None
+
+        _staff_refund_is_refused(order, amount, left="0.00", line=line)
+
+    def test_to_the_last_cent(self, order):
+        """69.99 of the first went back, so 30.01 are left of all of it."""
+        self._the_provider_refunds_the_first(order, "69.99")
+        _staff_refund_is_refused(order, "30.02", left="30.01")
+        _staff_refund_is_refused(
+            order,
+            "40.00",
+            left="30.01",
+            line=order.items.get(price=eur("40.00")),
+        )
+
+        _refund(order, "30.01")
+
+        assert PaymentLedger.refunded(order) == Decimal("100.00")
+
+    @pytest.mark.parametrize("by_line", [False, True])
+    def test_it_waits_for_a_claim_that_decides_it(
+        self, order, stripe_refunds, by_line
+    ):
+        """20.00 of the 50.00 left are claimed without an answer."""
+        self._the_provider_refunds_the_first(order, "50.00")
+        stripe_refunds.fail_with = stripe.APIConnectionError("x")
+        _refund(order, "20.00")
+        stripe_refunds.fail_with = None
+        amount = "40.00" if by_line else "35.00"
+        line = order.items.get(price=eur(amount)) if by_line else None
+
+        with pytest.raises(PaymentError, match="is waiting for the payment"):
+            _ask(order, amount, line)
+
+        claim = RefundAttempt.objects.live().get(order=order)
+        refund_reconciliation._decline(claim, "declined")
+        _ask(order, amount, line)
+        assert PaymentLedger.refunded(order) == Decimal("50.00") + Decimal(
+            amount
+        )
+
+
 def test_a_loss_does_not_take_the_gift_cards_part_of_the_receipt():
     """The 70.00 paid by card go back twice. The receipt still has room for
     20.00, which the gift card paid and nobody gave back."""

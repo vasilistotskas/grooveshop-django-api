@@ -19,7 +19,7 @@ from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus
 from order.exceptions import PaymentError
 from order.lifecycle.service import OrderLifecycleService
-from order.models import Invoice, Order
+from order.models import ChargebackDecision, Invoice, Order
 from order.models.refund_attempt import RefundAttempt
 from order.payments.ledger_entries import LedgerEntries
 from order.payments.payment_ledger import PaymentLedger
@@ -80,7 +80,8 @@ EVENTS = {
     "settle": 1,
     "decline": 1,
     "dispute": 5,
-    "decide": 3,
+    "decide": 2,
+    "keep": 1,
     "receipt": 2,
 }
 
@@ -191,17 +192,14 @@ class Play:
 
     def ask(self, what: str, **refund) -> None:
         """Staff ask for a refund. What it would pay out beyond everything that
-        came in is refused; an undecided dispute may or may not be of that."""
+        came in is refused, whatever staff decided of the disputes."""
         lost = self.lost()
         try:
             result = RefundService.refund_order(self.order, **refund)
             self.log.append(f"{what}: {result.refunded.amount}")
         except PaymentError as refused:
             self.log.append(f"{what} refused: {refused}")
-        undecided = self.order.payment_transactions.filter(
-            kind=PaymentTransactionKind.CHARGEBACK, decision__isnull=True
-        ).exists()
-        if self.lost() > lost and not undecided:
+        if self.lost() > lost:
             self.wrong.append(f"{what}: staff paid out a loss")
 
     def lost(self) -> Decimal:
@@ -244,12 +242,20 @@ class Play:
         )
         self.log.append(f"dispute {amount} of {charge.amount.amount}")
 
-    def decide(self) -> None:
+    def keep(self) -> None:
+        """Staff say the customer kept the goods; until the end, when every
+        dispute is decided the other way."""
+        if not ChargebackDecision.objects.filter(
+            chargeback__order=self.order, goods_returned=True
+        ).exists():
+            self.decide(returned=False)
+
+    def decide(self, *, returned: bool = True) -> None:
         if PaymentLedger.charged_back(self.order) > 0:
             decide_chargebacks(
-                self.order.pk, goods_returned=True, user=self.user
+                self.order.pk, goods_returned=returned, user=self.user
             )
-            self.log.append("decide")
+            self.log.append(f"decide goods_returned={returned}")
 
     def receipt(self) -> None:
         if Invoice.objects.filter(order=self.order).exists():

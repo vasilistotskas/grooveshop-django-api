@@ -7,7 +7,7 @@ before any provider is asked.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from decimal import Decimal
 
 from django.utils.translation import gettext_lazy as _
@@ -54,9 +54,10 @@ class RefundClaimAllocation:
     ) -> Share:
         """How the provider's part of the refund divides
         (``Overcharge.share``), refused when some of it would be the store's
-        loss: money beyond everything received, which the customer has back
-        already. A loss is only ever recorded of money that has gone; this
-        refund has not been asked of the provider yet.
+        loss: money the customer has back already, or more than the order's
+        payments still hold together (``Overcharge.money_left``), whatever this
+        one payment holds. A loss is only ever recorded of money that has gone;
+        this refund has not been asked of the provider yet.
 
         It waits, and is never refused, while a claim still PENDING decides
         that, or for a bare amount anything of the share. A refund *by_lines*
@@ -70,11 +71,13 @@ class RefundClaimAllocation:
             ),
             Decimal(0),
         )
-        share = Overcharge.share(order, amount, exclude=ids)
-        released = Overcharge.share(
-            order, amount, exclude=ids, claims_hold=False
+        share, payable = RefundClaimAllocation._payable(order, amount, ids)
+        released, payable_if_claims_fail = RefundClaimAllocation._payable(
+            order, amount, ids, claims_hold=False
         )
-        if share.loss != released.loss or (not by_lines and share != released):
+        if payable != payable_if_claims_fail or (
+            not by_lines and share != released
+        ):
             # Nobody knows yet whether that claim is settled or declined.
             # Decide nothing on a guess: wait, as a refund booked without a
             # claim does.
@@ -82,7 +85,7 @@ class RefundClaimAllocation:
                 order,
                 credit_blockers.share_holders(order, amount, exclude=ids),
             )
-        if share.loss > 0:
+        if payable < amount:
             currency = order.amount_due.currency
             raise PaymentError(
                 _(
@@ -93,10 +96,27 @@ class RefundClaimAllocation:
                 )
                 % {
                     "amount": Money(amount, currency),
-                    "refundable": Money(share.excess + share.goods, currency),
+                    "refundable": Money(payable, currency),
                 }
             )
         return share
+
+    @staticmethod
+    def _payable(
+        order: Order,
+        amount: Decimal,
+        exclude: Collection[int],
+        *,
+        claims_hold: bool = True,
+    ) -> tuple[Share, Decimal]:
+        """How *amount* divides, and how much of it is no loss."""
+        share = Overcharge.share(
+            order, amount, exclude=exclude, claims_hold=claims_hold
+        )
+        left = Overcharge.money_left(
+            order, exclude=exclude, claims_hold=claims_hold
+        )
+        return share, min(share.excess + share.goods, left)
 
     @staticmethod
     def _allocate_claim(

@@ -296,11 +296,38 @@ class TestASaleRefundedBeforeItsReceipt:
         _returned_before_a_receipt(order, refunded, LAST_OF_FEBRUARY)
         order.payment_transactions.filter(
             kind=PaymentTransactionKind.CHARGE
-        ).update(amount=eur(captured))
+        ).update(amount=eur(captured), created_at=LAST_OF_FEBRUARY)
 
         assert _listed(FEBRUARY) == (
             {Edge.NO_RECEIPT: [order.pk]} if listed else {}
         )
+
+    @pytest.mark.parametrize("put_back", [False, True])
+    def test_money_that_comes_later_changes_no_month_that_is_over(
+        self, put_back
+    ):
+        """A payment a cent short, all of it back in February. In March the
+        customer pays 124.00 more: February, and the year, stay as they were.
+        The same for a sale that was put back in February."""
+        order = _order(LAST_OF_FEBRUARY)
+        if put_back:
+            Order.objects.filter(pk=order.pk).update(
+                closed_unpaid_at=LAST_OF_FEBRUARY - timedelta(days=2),
+                sale_restored_at=LAST_OF_FEBRUARY - timedelta(days=1),
+                shipped_at=LAST_OF_FEBRUARY - timedelta(days=1),
+            )
+        _returned_before_a_receipt(order, "123.99", LAST_OF_FEBRUARY)
+        order.payment_transactions.filter(
+            kind=PaymentTransactionKind.CHARGE
+        ).update(amount=eur("123.99"), created_at=LAST_OF_FEBRUARY)
+        assert _listed(FEBRUARY) == _listed(YEAR) == {}
+
+        later = PaymentTransactionFactory(order=order, amount=eur("124.00"))
+        PaymentTransaction.objects.filter(pk=later.pk).update(
+            created_at=FIRST_OF_MARCH
+        )
+
+        assert _listed(FEBRUARY) == _listed(YEAR) == {}
 
     def test_in_part_still_waits_for_its_receipt(self):
         order = _order(LAST_OF_FEBRUARY)

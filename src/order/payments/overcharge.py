@@ -307,6 +307,29 @@ class Overcharge:
         goods = min(amount - excess, max(left, ZERO))
         return Share(excess, goods, amount - excess - goods)
 
+    @classmethod
+    def money_left(
+        cls,
+        order: Order,
+        *,
+        exclude: Collection[int] = (),
+        claims_hold: bool = True,
+    ) -> Decimal:
+        """What the payments of *order* still hold, all of them together:
+        received, less refunds and every lost dispute, whichever way its goods
+        were decided, and less the refund claims without an answer
+        (:meth:`_claims_at`, *exclude* and *claims_hold* as there). The balance
+        of one payment can hide that another was paid back twice."""
+        claims = cls._claims_at(
+            order, None, exclude=exclude, claims_hold=claims_hold
+        )
+        return max(
+            cls.held(order)
+            - cls._charged_back_before(order, None)
+            - rows_total(claims),
+            ZERO,
+        )
+
     @staticmethod
     def _place_of(decision: ChargebackDecision) -> tuple[Cut, Q]:
         """The cut a dispute is judged at, and the disputes before it."""

@@ -8,6 +8,8 @@ from django.conf import settings
 from django.db import DatabaseError, connection
 from django_tenants.utils import get_public_schema_name
 
+from core.cache.backends import PurgeFailure, request_failure
+from core.retry import TRANSIENT_DB_ERRORS
 from tenant.membership import bound_tenant
 
 logger = logging.getLogger(__name__)
@@ -19,6 +21,8 @@ class NuxtPurgeResult:
     deleted: int
     blocked: int
     error: str | None = None
+    #: What ``error`` means for the next purge.
+    failure: PurgeFailure | None = None
 
 
 def _resolve_endpoint() -> str | None:
@@ -115,7 +119,7 @@ def request_purge(
     if not endpoint or not token:
         msg = "Nuxt purge endpoint is not configured"
         logger.warning(msg)
-        return NuxtPurgeResult(matched=0, deleted=0, blocked=0, error=msg)
+        return NuxtPurgeResult(0, 0, 0, msg, PurgeFailure.UNCONFIGURED)
 
     payload: dict[str, list[str] | bool | str] = {
         "patterns": patterns,
@@ -129,7 +133,9 @@ def request_purge(
         host = _current_tenant_host()
     except StoreHostUnresolvedError as exc:
         # Sending this without a host would be a platform-wide purge.
-        logger.error(
+        # A warning, as for a failed request: the caller owns the purge
+        # and reports it once.
+        logger.warning(
             "Nuxt cache purge skipped for store schema %s: %s; the store's "
             "cached pages were not purged",
             exc.schema_name,
@@ -141,6 +147,9 @@ def request_purge(
             deleted=0,
             blocked=0,
             error=f"store host unresolved for {exc.schema_name}",
+            failure=PurgeFailure.MAY_PASS
+            if isinstance(exc.__cause__, TRANSIENT_DB_ERRORS)
+            else PurgeFailure.REFUSED,
         )
     if host:
         payload["host"] = host
@@ -161,4 +170,7 @@ def request_purge(
         )
     except requests.RequestException as exc:
         logger.warning("Nuxt cache purge failed: %s", exc)
-        return NuxtPurgeResult(matched=0, deleted=0, blocked=0, error=str(exc))
+        return NuxtPurgeResult(0, 0, 0, str(exc), request_failure(exc))
+    except (AttributeError, ValueError, TypeError) as exc:
+        logger.warning("Nuxt cache purge returned junk: %s", exc)
+        return NuxtPurgeResult(0, 0, 0, str(exc), PurgeFailure.REFUSED)

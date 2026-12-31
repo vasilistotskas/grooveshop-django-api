@@ -11,7 +11,10 @@ from unittest.mock import patch
 
 import pytest
 from django.conf import settings
+from django.core.cache import cache
 
+from core.cache import invalidation
+from core.cache.service import CacheService
 from product.factories.attribute import AttributeFactory
 from product.factories.attribute_value import AttributeValueFactory
 from product.factories.product import ProductFactory
@@ -92,6 +95,22 @@ def test_the_nightly_pass_fills_the_whole_catalogue():
         (third.id, StrategyCode.ATTRIBUTES),
     }
     assert RecommendationCandidate.objects.count() == 6
+
+
+def test_the_nightly_pass_queues_one_purge_of_its_surface(settings):
+    """Queued, so that a storefront that is away has it repeated."""
+    settings.DISABLE_CACHE = False
+    _sharing_a_value(2)
+    cache.delete(invalidation._PENDING_KEY)
+
+    with (
+        patch("core.tasks.invalidate_cache_surfaces_task.apply_async"),
+        patch.object(CacheService, "purge") as purge,
+    ):
+        recompute_all_candidates()
+
+    assert cache.set_members(invalidation._PENDING_KEY) == {"recommendations"}
+    purge.assert_not_called()
 
 
 def test_a_rebuild_drops_rows_its_strategy_no_longer_supports():

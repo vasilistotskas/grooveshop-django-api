@@ -13636,10 +13636,6 @@ msgstr "Nuxt"
 msgid "Nuxt keys"
 msgstr "Κλειδιά Nuxt"
 
-#, python-format
-msgid "Nuxt purge unreachable for %(n)s surface(s). Check NUXT_INTERNAL_BASE_URL + NUXT_CACHE_PURGE_TOKEN."
-msgstr "Ο καθαρισμός Nuxt δεν ήταν προσβάσιμος για %(n)s επιφάνεια/ες. Ελέγξτε τα NUXT_INTERNAL_BASE_URL + NUXT_CACHE_PURGE_TOKEN."
-
 msgid "OAuth Clients"
 msgstr "Πελάτες OAuth"
 
@@ -22915,6 +22911,10 @@ msgid "The storefront could not be reached, so the list of texts is not availabl
 msgstr "Δεν ήταν δυνατή η επικοινωνία με το κατάστημα, οπότε η λίστα κειμένων δεν είναι διαθέσιμη αυτή τη στιγμή. Δεν χάθηκε τίποτα. Δοκιμάστε ξανά σε λίγο."
 
 #, python-format
+msgid "The storefront did not confirm the purge of %(n)s surface(s): %(codes)s. Its pages may stay old until they expire, so purge them again. The application log says why."
+msgstr "Το κατάστημα δεν επιβεβαίωσε τον καθαρισμό για %(n)s επιφάνεια/ες: %(codes)s. Οι σελίδες του μπορεί να μείνουν παλιές μέχρι να λήξουν, οπότε καθαρίστε τες ξανά. Το αρχείο καταγραφής της εφαρμογής γράφει την αιτία."
+
+#, python-format
 msgid "The storefront has no language %(language)s."
 msgstr "Το κατάστημα δεν έχει τη γλώσσα %(language)s."
 
@@ -29113,6 +29113,10 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "Number of pending-order reminder emails sent."
 #~ msgstr "Αριθμός emails υπενθύμισης εκκρεμούς παραγγελίας που εστάλησαν."
+
+#, python-format
+#~ msgid "Nuxt purge unreachable for %(n)s surface(s). Check NUXT_INTERNAL_BASE_URL + NUXT_CACHE_PURGE_TOKEN."
+#~ msgstr "Ο καθαρισμός Nuxt δεν ήταν προσβάσιμος για %(n)s επιφάνεια/ες. Ελέγξτε τα NUXT_INTERNAL_BASE_URL + NUXT_CACHE_PURGE_TOKEN."
 
 #~ msgid "Object to newsletter selection by purchases"
 #~ msgstr "Εναντίωση στην επιλογή newsletter από αγορές"

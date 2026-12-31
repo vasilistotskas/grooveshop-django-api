@@ -16,8 +16,8 @@ def persisted_session_key(request: Any) -> str:
     fail on ``SearchQuery.session_key``'s 40 characters, and the
     recommendation events cut such values to 40 and stored them anyway.
 
-    ``exists`` costs one cache lookup on the ``cached_db`` backend (the
-    database only on a miss), and only when a cookie is present at all.
+    ``exists`` costs one query by the primary key, and only when a cookie is
+    present at all.
     """
     session = getattr(request, "session", None)
     key = getattr(session, "session_key", None)

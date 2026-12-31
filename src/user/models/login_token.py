@@ -11,7 +11,7 @@ class LoginToken(models.Model):
     token (a changed email address) replaces the one before in one statement.
     Both ends are plain values: a foreign key would make an ending wait for a
     request that is giving the same session a token, or fail that request.
-    A row whose session is gone gives nothing; the nightly clean-up deletes it
+    A row whose session is gone gives nothing; the weekly clean-up deletes it
     (``core.retention``).
     """
 

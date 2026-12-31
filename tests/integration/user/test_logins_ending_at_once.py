@@ -11,16 +11,25 @@ import threading
 from collections.abc import Callable
 from contextlib import contextmanager
 from datetime import timedelta
+from functools import partial
+from typing import Any
 from unittest.mock import patch
 
 import pytest
+from allauth.account.adapter import get_adapter as get_account_adapter
 from allauth.usersessions.adapter import get_adapter
 from allauth.usersessions.models import UserSession
-from django.contrib.auth import SESSION_KEY
+from django.contrib.auth import (
+    BACKEND_SESSION_KEY,
+    SESSION_KEY,
+    update_session_auth_hash,
+)
+from django.contrib.auth import login as sign_in
 from django.contrib.sessions.models import Session
 from django.core import mail
 from django.core.cache import cache
 from django.db import transaction
+from django.test import RequestFactory
 from django.utils import timezone
 from knox.auth import TokenAuthentication
 from knox.models import get_token_model
@@ -28,14 +37,15 @@ from rest_framework import status
 
 from core.session_store import SessionStore
 from settings.security import SESSION_ENGINE
+from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tests.integration.user.test_ended_login_token import (
     ENDED,
     LIVE,
+    PASSWORD,
     WAIT,
     Login,
     _account,
     _call,
-    _digests,
     _end,
     _mailed_code,
     _sign_in,
@@ -44,8 +54,11 @@ from tests.integration.user.test_ended_login_token import (
     _works,
 )
 from tests.utils.concurrency import in_thread
+from tests.utils.login import stored_session
 from user.adapter import UserSessionsAdapter
+from user.factories.account import UserAccountFactory
 from user.models.account import UserAccount
+from user.models.login_token import LoginToken
 from user.services import logins
 
 pytestmark = pytest.mark.django_db
@@ -65,33 +78,42 @@ def account() -> UserAccount:
 
 
 def _at_once(*calls: Callable[[], int]) -> list[int]:
-    """The answers of *calls*, started together."""
+    """The answers of *calls*, started together, in the order of *calls*."""
     failures: list[BaseException] = []
-    answers: list[int] = []
+    answers: dict[int, int] = {}
+
+    def answer(at: int, call: Callable[[], int]) -> None:
+        answers[at] = call()
+
     workers = [
-        in_thread(lambda call=call: answers.append(call()), failures)
-        for call in calls
+        in_thread(partial(answer, at, call), failures)
+        for at, call in enumerate(calls)
     ]
     for worker in workers:
         worker.finish(WAIT)
     assert failures == []
-    return answers
+    return [answers[at] for at in range(len(calls))]
 
 
 @contextmanager
-def _meeting(target, name: str):
-    """Have the first two calls of ``target.name`` wait for each other."""
+def _meeting(target, *names: str):
+    """Have the first two calls of *names* of ``target``, taken together, wait
+    for each other."""
     barrier = threading.Barrier(2)
-    real = getattr(target, name)
     arrived: list[None] = []
 
-    def meet(*args, **kwargs):
-        arrived.append(None)
-        if len(arrived) <= 2:
-            barrier.wait(WAIT)
-        return real(*args, **kwargs)
+    def meeting(real):
+        def meet(*args, **kwargs):
+            arrived.append(None)
+            if len(arrived) <= 2:
+                barrier.wait(WAIT)
+            return real(*args, **kwargs)
 
-    with patch.object(target, name, meet):
+        return meet
+
+    with patch.multiple(
+        target, **{name: meeting(getattr(target, name)) for name in names}
+    ):
         yield
 
 
@@ -106,7 +128,7 @@ def test_two_sessions_that_end_each_other():
             lambda: _end(second, first).status_code,
         )
 
-    assert len(answers) == 2
+    assert answers == [status.HTTP_200_OK] * 2
     assert _works(account, first) == ENDED
     assert _works(account, second) == ENDED
     assert _works(account, third) == LIVE
@@ -156,7 +178,7 @@ def test_an_ending_waits_for_the_account_before_it_holds_anything():
 
 @pytest.mark.django_db(transaction=True)
 def test_an_ending_takes_the_tokens_before_the_sessions():
-    """As a sign-out does, which holds its token when it goes on to its
+    """As an answer does that gives a session a token and then saves the
     session: an ending that held the session by then would never end."""
     account = _account()
     own, other = _sign_in(account), _sign_in(account)
@@ -174,47 +196,12 @@ def test_an_ending_takes_the_tokens_before_the_sessions():
     assert _works(account, other) == ENDED
 
 
-def test_a_session_that_has_a_new_key_by_now_ends_with_its_token(account):
-    """The sessions to end were read before."""
-    own, other = _sign_in(account), _sign_in(account)
-    to_end = list(UserSession.objects.filter(session_key=other.session))
-    session = SessionStore(other.session)
-    assert session.get(SESSION_KEY) == str(account.pk)
-    session.cycle_key()
-
-    get_adapter().end_sessions(to_end)
-
-    assert not Session.objects.filter(session_key=session.session_key).exists()
-    assert _digests(account) == {own.digest}
-
-
-@pytest.mark.django_db(transaction=True)
-def test_a_session_ended_while_it_gets_a_new_key_ends_under_it():
-    account = _account()
-    own, other = _sign_in(account), _sign_in(account)
-    failures: list[BaseException] = []
-    session = SessionStore(other.session)
-
-    with transaction.atomic():
-        session.cycle_key()
-        ending = in_thread(lambda: _end(own, other), failures)
-        assert ending.blocked_within(WAIT), failures
-    ending.finish(WAIT)
-
-    assert failures == []
-    assert session.session_key is not None
-    assert session.session_key != other.session
-    assert _works(account, Login(session.session_key, other.api)) == ENDED
-    assert not Session.objects.filter(session_key=session.session_key).exists()
-    assert _digests(account) == {own.digest}
-
-
 @pytest.mark.django_db(transaction=True)
 def test_a_session_ended_from_another_while_it_signs_out():
     account = _account()
     own, leaving = _sign_in(account), _sign_in(account)
 
-    with _meeting(logins, "clear_up"):
+    with _meeting(logins, "_lock_accounts", "hold_account_of"):
         answers = _at_once(
             lambda: _end(own, leaving).status_code,
             lambda: (
@@ -224,10 +211,7 @@ def test_a_session_ended_from_another_while_it_signs_out():
             ),
         )
 
-    assert sorted(answers) == [
-        status.HTTP_200_OK,
-        status.HTTP_401_UNAUTHORIZED,
-    ]
+    assert answers == [status.HTTP_200_OK, status.HTTP_401_UNAUTHORIZED]
     assert _works(account, own) == LIVE
     assert _works(account, leaving) == ENDED
 
@@ -249,7 +233,7 @@ def test_an_email_change_while_a_session_signs_out(who):
     code = _code_for_a_new_address(own)
     leaving = other if who == "another session" else own
 
-    with _meeting(logins, "clear_up"):
+    with _meeting(logins, "lock_account"):
         answers = _at_once(
             lambda: (
                 _call(
@@ -263,8 +247,12 @@ def test_an_email_change_while_a_session_signs_out(who):
             ),
         )
 
-    assert len(answers) == 2
-    assert all(answer < 500 for answer in answers), answers
+    changed_first = [status.HTTP_200_OK, status.HTTP_401_UNAUTHORIZED]
+    signed_out_first = [status.HTTP_410_GONE, status.HTTP_401_UNAUTHORIZED]
+    if who == "another session":
+        assert answers == changed_first
+    else:
+        assert answers in (changed_first, signed_out_first)
     assert _works(account, leaving) == ENDED
 
 
@@ -284,7 +272,8 @@ def test_an_email_change_while_another_session_ends_all():
             lambda: _end(other, own, other).status_code,
         )
 
-    assert all(answer < 500 for answer in answers), answers
+    # The change holds the account by then, so it is always the first.
+    assert answers == [status.HTTP_200_OK, status.HTTP_401_UNAUTHORIZED]
     assert _works(account, other) == ENDED
 
 
@@ -306,3 +295,172 @@ def test_a_token_renewed_while_its_login_ends_is_refused():
         answer = _token_status(account, own)
 
     assert answer == status.HTTP_401_UNAUTHORIZED
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("other", ["a sign-in", "an ending"])
+def test_a_sign_in_over_a_session_from_before_a_new_password(other):
+    """Django ends that session as it reads it, and the password is checked
+    before anything else takes the account."""
+    account = _account()
+    old = _sign_in(account)
+    listed = UserSession.objects.get(session_key=old.session)
+    account.set_password(PASSWORD)
+    account.save()
+    failures: list[BaseException] = []
+    answers: list[Any] = []
+
+    def sign_in_again() -> None:
+        answers.append(
+            _call(
+                "post",
+                "/auth/login",
+                {"email": account.email, "password": PASSWORD},
+                old.session,
+            )
+        )
+
+    with transaction.atomic():
+        UserAccount.objects.select_for_update(no_key=True).get(pk=account.pk)
+        signing_in = in_thread(sign_in_again, failures)
+        assert signing_in.blocked_within(WAIT), failures
+        if other == "a sign-in":
+            # allauth's receiver of one, after ``last_login``.
+            UserSession.objects.purge_and_list(account)
+        else:
+            get_adapter().end_sessions([listed])
+    signing_in.finish(WAIT)
+
+    assert failures == []
+    assert [answer.status_code for answer in answers] == [status.HTTP_200_OK]
+    meta = answers[0].json()["meta"]
+    new = Login(meta["session_token"], meta["access_token"])
+    assert _works(account, new) == LIVE
+    assert not Session.objects.filter(session_key=old.session).exists()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_sign_in_over_somebody_elses_session_takes_the_accounts_in_order():
+    """Two of them, each over the other's session, would never end."""
+    first, second = sorted((_account(), _account()), key=lambda a: a.pk)
+    theirs = _sign_in(second)
+    failures: list[BaseException] = []
+
+    def over_it() -> None:
+        request = RequestFactory().post("/")
+        request.session, request.user = SessionStore(theirs.session), second
+        with transaction.atomic():
+            get_account_adapter().login(request, first)
+
+    with transaction.atomic():
+        UserAccount.objects.select_for_update(no_key=True).get(pk=first.pk)
+        signing_in = in_thread(over_it, failures)
+        assert signing_in.blocked_within(WAIT), failures
+        held = UserAccount.objects.select_for_update(nowait=True)
+        assert held.get(pk=second.pk) == second
+    signing_in.finish(WAIT)
+
+    assert failures == []
+    assert _works(second, theirs) == ENDED
+
+
+def _use_a_passkey_again(login: Login) -> None:
+    """Django's ``login`` in the login's own session, as a passkey ends."""
+    session = SessionStore(login.session)
+    account = UserAccount.objects.get(pk=session[SESSION_KEY])
+    request = RequestFactory().post("/")
+    request.session, request.user = session, account
+    with transaction.atomic():
+        sign_in(request, account, backend=session[BACKEND_SESSION_KEY])
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize(
+    ("step", "left"),
+    [
+        (_use_a_passkey_again, status.HTTP_200_OK),
+        (_sign_out, status.HTTP_401_UNAUTHORIZED),
+    ],
+)
+def test_whoever_touches_a_login_takes_the_account_first(step, left):
+    """An ending holds the account and goes on to all of these. A sign-in
+    takes it with ``last_login``, whose receiver has to be the first."""
+    account = _account()
+    own = _sign_in(account)
+    failures: list[BaseException] = []
+
+    with transaction.atomic():
+        UserAccount.objects.select_for_update(no_key=True).get(pk=account.pk)
+        going_on = in_thread(partial(step, own), failures)
+        assert going_on.blocked_within(WAIT), failures
+        for rows in (
+            AuthToken.objects.filter(digest=own.digest),
+            LoginToken.objects.filter(digest=own.digest),
+            Session.objects.filter(session_key=own.session),
+            UserSession.objects.filter(session_key=own.session),
+        ):
+            assert len(rows.select_for_update(nowait=True)) == 1
+    going_on.finish(WAIT)
+
+    assert failures == []
+    assert _token_status(account, own) == left
+
+
+# ---------------------------------------------------------------------------
+# A staff member's session gets a new key when they change their password or
+# their second factor. A customer's never does.
+# ---------------------------------------------------------------------------
+
+
+def _staff_session() -> tuple[UserAccount, UserSession]:
+    staff = UserAccountFactory(num_addresses=0, is_staff=True)
+    key = stored_session(staff, PLATFORM_STAFF_BACKEND_PATH).session_key
+    listed = UserSession.objects.create(
+        user=staff, session_key=key, ip="203.0.113.7", user_agent=""
+    )
+    return staff, listed
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_staff_session_ended_while_it_gets_a_new_key_ends_under_it():
+    _, listed = _staff_session()
+    failures: list[BaseException] = []
+    session = SessionStore(listed.session_key)
+
+    with transaction.atomic():
+        session.cycle_key()
+        ending = in_thread(
+            lambda: get_adapter().end_sessions([listed]), failures
+        )
+        assert ending.blocked_within(WAIT), failures
+    ending.finish(WAIT)
+
+    assert failures == []
+    assert session.session_key not in {None, listed.session_key}
+    assert not Session.objects.exists()
+    assert not UserSession.objects.exists()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_staff_session_ended_before_it_gets_a_new_key_gets_none():
+    """Their new password is saved, and a colleague ends the session before it
+    goes on under another key."""
+    staff, listed = _staff_session()
+    staff.set_password(PASSWORD)
+    staff.save()
+    request = RequestFactory().post("/")
+    request.session, request.user = SessionStore(listed.session_key), staff
+    failures: list[BaseException] = []
+
+    with transaction.atomic():
+        UserAccount.objects.select_for_update(no_key=True).get(pk=staff.pk)
+        going_on = in_thread(
+            lambda: update_session_auth_hash(request, staff), failures
+        )
+        assert going_on.blocked_within(WAIT), failures
+        get_adapter().end_sessions([listed])
+    going_on.finish(WAIT)
+
+    assert failures == []
+    assert SESSION_KEY not in request.session
+    assert not Session.objects.exists()

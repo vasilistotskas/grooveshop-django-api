@@ -45,14 +45,6 @@ COPIES = {
         [],
         ["RedisCacheClient: _serializer: RedisSerializer"],
     ),
-    "django-stubs/contrib/sessions/backends/cached_db.pyi": (
-        "django-stubs",
-        [],
-        [
-            "from django.core.cache.backends.base import BaseCache",
-            "SessionStore: _cache: BaseCache",
-        ],
-    ),
     "django-stubs/contrib/sessions/backends/db.pyi": (
         "django-stubs",
         [],

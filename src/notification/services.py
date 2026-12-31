@@ -11,6 +11,8 @@ delivery.
 
 from __future__ import annotations
 
+import logging
+
 from django.conf import settings
 from django.contrib.auth.models import AbstractBaseUser
 from django.db import IntegrityError, transaction
@@ -27,9 +29,11 @@ from notification.models.notification import Notification
 from notification.models.push import PushSubscription
 from notification.models.user import NotificationUser
 from tenant import celery as tenant_celery
-from tenant import features
+from tenant import features, membership
 from tenant.celery import dispatch_key
 from tenant.customer_accounts import refuses_customer
+
+logger = logging.getLogger(__name__)
 
 _DISPATCH_NAMESPACE = "notification"
 
@@ -160,6 +164,14 @@ def create_user_notification(
             )
         )
         if devices and features.feature_on("web_push"):
+            store = membership.bound_tenant()
+            if store and not store.has_vapid_pair:
+                # Here, where a notice passes once, and not in the task of
+                # each device.
+                logger.error(
+                    "Push without a key pair store=%s", store.schema_name
+                )
+                return recipient
             for device_id in devices:
                 tenant_celery.dispatch_on_commit(
                     tasks.send_web_push, [str(recipient.uuid), device_id]

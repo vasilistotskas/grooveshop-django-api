@@ -3,6 +3,101 @@
 
 
 
+## v3.392.2 (2026-12-31)
+
+### Bug fixes
+
+* fix(auth): a customer's session keeps its name, and one lock order for its end (#1552)
+
+Closes #1549
+Closes #1548
+Closes vasilistotskas/grooveshop-storefront-ui-node-nuxt#1022
+
+## Why
+The reviews of #1539 and #1536 left nine small points about when a login's age starts, what is told about its end, and web push's rare cases. Several of them were two requests taking the same rows in a different order. The storefront's #1022 was one more: after the platform's secret key is replaced, a customer's session got a new name that the storefront had to pick up from whichever answer brought it.
+
+## What
+**A customer's session keeps its name from the sign-in to its end.** Django asks for a new session key when it finds the hash made with a former secret key. The key is random and signed with nothing, so the session engine keeps it, and the customer's first request saves the hash that goes with the new secret. The answer brings no new session token. That save is an `UPDATE`, so of two such requests at once both write the same, and neither brings back a session that ended meanwhile. A first request that fails leaves the new hash to the next one. A login that makes no request with its session (only with its API token) does not save it, so the former key stays accepted for 30 days; the docs say so. The receivers that moved the API token and the push devices to a new name are gone, with the extra save as a session is restored.
+
+A staff member's session still gets a new key when they change their password or their second factor, so that a copy of their cookie is left behind. Their editors and their row in the list of sessions follow it. One that was ended meanwhile gets none. `hold_row`, which the page of the second factor uses, reads the row under its lock and keeps only the new hash of what the request had read.
+
+**A session has no copy in the cache.** The session engine extends Django's `db` one instead of `cached_db`. A read that a save overtook put the old copy back, a later request saved it over the row, and the change in between was lost. What existed for the copy is gone with it.
+
+Queries per request, warm, before (this branch and `main` alike) and after:
+
+| Request | Before | After | Reads of the session |
+|---|---|---|---|
+| With an API token | 4 | 4 | 1, as before |
+| `GET /auth/session` | 7 | 9 | 2: allauth asks whether it exists, then loads it |
+| `GET /auth/sessions` | 6 | 10 | 4: the same two for the caller, and two more for each session in the list |
+| The account's page of sessions | 6 | 9 | 3 |
+| Admin index | 38 | 39 | 1 |
+| Admin list of tags | 29 | 30 | 1 |
+| Admin page of the second factor | 27 | 29 | 1, and one `SET search_path` before it |
+
+Each is a read by the primary key.
+
+**One order for the locks**, written down in `user.services.logins` and in `docs/allauth-schema.md`: the account (of several the lower id first), the session's API token and its link, the session's row, then what names the session by its key.
+
+- The row of a signed-in session goes, or gets a new key, only under its account: the session engine sends `session_row_changing` before it touches the row. Whoever ends a login reads its key again once it holds the account (`hold_accounts`, for the adapter and the admin).
+- A sign-out takes the account too, so it waits for a push registration that has not committed yet. A sign-in over somebody else's session takes both accounts first.
+- What does not follow the order is listed in the docs. One of the three can still cross another path: a sign-in as somebody else that carries a session from before a new password.
+
+**A login's age and end**
+- An open socket ends with the age of its login.
+- A sign-in over a signed-in session starts its token anew with the login.
+- An ending tells the customer's sockets also when the token is already gone.
+
+**The key pair of web push**
+- `Tenant.save` gives a pair to a store without one, and never changes one that is there: an older copy of the store takes the row's. A save that fails leaves no pair on the instance.
+- `Tenant.replace_vapid_pair` is what replaces a pair: it takes both keys, refuses half a pair, and deletes the store's devices in the same transaction. `arm_credentials` (staging) uses it.
+- A notice for a store without a pair logs one ERROR and queues nothing. The task runs once per device, so the line is where the notice is queued.
+
+**Tests.** Over HTTP, with the former secret as fallback and then without it: five headless reads and a page as the first request, two of them at once, an admin session and its editors. A list of every caller that can give a signed-in session a new key fails when one is added. Every sign-in flow and each side of a race states its exact answer.
+
+## Rollout and rollback
+- While the pods change over (some minutes), one of the release before still reads and writes its copies. A session ended or changed on a new pod can look there as it was, and its save can put the older data back. A staff member who connects an app for the second step in those minutes may have to sign in again, so nobody should do that during the deploy.
+- The new release writes no copy and drops none, so those from before the deploy stay in Redis until they expire (14 days at most). Run this in a pod of this release once no pod of the release before is left:
+
+```
+python manage.py clear_cache --prefixes django.contrib.sessions.cached_db
+```
+
+  It removes the copies of every store and of `public` and nothing else (tried with three schemas), and signs nobody out: the row decides.
+- **After a rollback to the release before, run it once more when no pod of this release is left.** While the pods change back, an old one can copy a session that a remaining new one then ends (shown by the review); that copy would sign in for up to 14 days.
+
+## Checks
+- `ruff check`, `ruff format --check`, `ty check`, `lint-imports` (17 contracts), `makemigrations --check`: clean
+- `tests/integration/user`, `tests/integration/notification` and the staff sign-in, session and search analytics suites: 1913 passed
+- `tests/unit/test_*.py`, `tests/unit/core/test_patch_targets_reach_their_consumers.py`, `tests/unit/core/api`, `tests/unit/core/cache`, `tests/unit/asgi`, `tests/unit/devtools` and others: 1733 passed
+- `tests/unit/tenant`, `tests/integration/tenant`: 1946 passed, 1 skipped
+- `tests_mt`, all of it: 475 passed
+- Each correction was reverted once and its test failed. One case only guards what held already: a sign-in takes the account first, with `last_login`.
+
+What's new: none
+
+<!-- pr-lens:description -->
+<br>
+<p align="center"><a href="https://prlens.dev/s/vasilistotskas/grooveshop-django-api/1552?utm_source=github&amp;utm_medium=pr_description#architecture&amp;s=1"><picture><source media="(prefers-color-scheme: dark)" srcset="https://prlens.dev/comment/cta/read-pr-faster-outline-dark.svg"><img alt="Read this PR faster" src="https://prlens.dev/comment/cta/read-pr-faster-outline-light.svg"></picture></a>&nbsp;&nbsp;&nbsp;&nbsp;<a href="https://prlens.dev/s/vasilistotskas/grooveshop-django-api/1552?utm_source=github&amp;utm_medium=pr_description#data-flow"><picture><source media="(prefers-color-scheme: dark)" srcset="https://prlens.dev/comment/cta/data-flow-outline-dark.svg"><img alt="Follow each request" src="https://prlens.dev/comment/cta/data-flow-outline-light.svg"></picture></a></p>
+<!-- /pr-lens:description -->
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai -->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+* **Bug Fixes**
+  * Improved session and sign-in behavior during credential changes and concurrent account activity, while keeping existing sessions and push devices consistent.
+  * Web push now handles missing or replaced key pairs safely, including clearing affected device registrations when keys are replaced.
+  * Push notifications are not queued when a store lacks the required key pair.
+  * Login tokens are renewed on sign-in and expire at the documented age limit; socket authorization follows the login session.
+
+* **Documentation**
+  * Updated guidance on session handling, WebSocket access, cleanup timing, and staging Web Push credentials.
+
+<!-- end of auto-generated comment: release notes by coderabbit.ai --> ([`ab60990`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ab6099011c173c299bb59897db846e46e6993b97))
+
 ## v3.392.1 (2026-12-31)
 
 ### Bug fixes

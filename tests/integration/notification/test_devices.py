@@ -1,4 +1,5 @@
 from datetime import timedelta
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
@@ -11,7 +12,7 @@ from py_vapid.utils import b64urlencode
 from rest_framework import status
 from rest_framework.test import APIClient
 
-from core.api.tokens import session_key_of
+from core.api.tokens import SessionTokenStrategy, session_key_of
 from core.session_store import SessionStore
 from notification.models.push import PushSubscription
 from notification.throttles import PushThrottle
@@ -331,6 +332,37 @@ def test_a_registration_overtaken_by_the_end_of_its_login_is_refused(
     assert response.status_code == status.HTTP_401_UNAUTHORIZED
     assert response.json()["code"] == "not_authenticated"
     assert not PushSubscription.objects.exists()
+
+
+def _another_token(user, session_key):
+    """What a changed email address does for the session that changed it."""
+    request = SimpleNamespace(session=SessionStore(session_key), user=user)
+    logins.end_other_logins(request, user)
+    assert SessionTokenStrategy().create_access_token(request)
+
+
+def test_a_registration_outlives_the_token_it_came_with(customer, settings):
+    """The customer's address changed in the same session meanwhile."""
+    settings.SESSION_ENGINE = "core.session_store"
+    user = UserAccountFactory()
+    token, key = signed_in_token(user)
+    client = APIClient()
+    client.credentials(HTTP_AUTHORIZATION=f"Bearer {key}")
+    session_key = session_key_of(token)
+
+    def meanwhile(agent):
+        _another_token(user, session_key)
+        return "Firefox"
+
+    with patch(
+        "notification.views.push.browser_family", side_effect=meanwhile
+    ) as ran:
+        response = register(client)
+
+    ran.assert_called_once()
+    assert response.status_code == status.HTTP_204_NO_CONTENT
+    assert session_key_of(token) is None
+    assert PushSubscription.objects.get().session_key == session_key
 
 
 def test_either_login_registers(app):

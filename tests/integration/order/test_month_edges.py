@@ -329,6 +329,22 @@ class TestASaleRefundedBeforeItsReceipt:
 
         assert _listed(FEBRUARY) == _listed(YEAR) == {}
 
+    def test_nor_a_report_that_ends_before_it(self):
+        """The same within one month: a report up to the 15th does not know of
+        money that came on the 20th."""
+        left = datetime(2026, 2, 10, 10, tzinfo=UTC)
+        order = _order(left)
+        _returned_before_a_receipt(order, "123.99", left)
+        order.payment_transactions.filter(
+            kind=PaymentTransactionKind.CHARGE
+        ).update(amount=eur("123.99"), created_at=left)
+        later = PaymentTransactionFactory(order=order, amount=eur("124.00"))
+        PaymentTransaction.objects.filter(pk=later.pk).update(
+            created_at=left + timedelta(days=10)
+        )
+
+        assert _listed((date(2026, 2, 1), date(2026, 2, 15))) == {}
+
     def test_in_part_still_waits_for_its_receipt(self):
         order = _order(LAST_OF_FEBRUARY)
         _returned_before_a_receipt(order, "123.99", LAST_OF_FEBRUARY)

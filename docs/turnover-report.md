@@ -263,7 +263,8 @@ document works the other way round: it lowers a total.
   (`receipt_rules.fully_refunded_before_receipt`). When the money went back in
   the month the parcel left, the report counts nothing for it there either (or
   the cent the provider never captured, when the payment was a cent short), and
-  it is in no list. When it went back in another month, the parcel is in
+  it is in no list. Money captured after that month, or after the report's last day,
+  does not count towards what had to go back. When it went back in another month, the parcel is in
   `NO_RECEIPT` for the month it left, where the report does count the sale.
 - **When it shows.** Only when the store has a receipt of its own in the range,
   or a list names one of its documents. A receipt is the store's own once myDATA

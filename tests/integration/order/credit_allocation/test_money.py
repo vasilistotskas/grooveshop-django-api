@@ -192,13 +192,18 @@ class Play:
 
     def ask(self, what: str, **refund) -> None:
         """Staff ask for a refund. What it would pay out beyond everything that
-        came in is refused, whatever staff decided of the disputes."""
+        came in is refused, whatever staff decided of the disputes; nothing
+        is refused for that while no payment went back twice."""
         lost = self.lost()
         try:
             result = RefundService.refund_order(self.order, **refund)
             self.log.append(f"{what}: {result.refunded.amount}")
         except PaymentError as refused:
             self.log.append(f"{what} refused: {refused}")
+            if "would pay out more" in str(refused) and all(
+                PaymentLedger.left_on(charge) >= 0 for charge in self.charges()
+            ):
+                self.wrong.append(f"{what}: an ordinary refund was refused")
         if self.lost() > lost:
             self.wrong.append(f"{what}: staff paid out a loss")
 

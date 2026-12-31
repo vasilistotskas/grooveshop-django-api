@@ -218,7 +218,10 @@ recorded only of money that has gone (a refund the provider reports, a dispute):
 refund staff make is refused before the provider is asked when some of it would be
 one, by amount or by lines, although the provider may still hold that payment, and the
 message says how much can still go back
-(`RefundClaimAllocation._share_without_loss`). It waits instead while a claim without
+(`RefundClaimAllocation._share_without_loss`). It is refused likewise beyond what the
+order's payments still hold together: received, less refunds and every lost dispute,
+also one whose goods the customer kept, for which the order is still for its goods
+(`Overcharge.money_left`). It waits instead while a claim without
 an answer decides that. What the
 order is still for is its price, or nothing once it closed unpaid, less the goods
 returned (since the close, for one that closed), and it goes below zero by a loss.

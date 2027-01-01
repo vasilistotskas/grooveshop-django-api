@@ -47,6 +47,7 @@ from django.db import OperationalError
 
 from core.celery import celery_app
 from core.result_backend import TenantDatabaseBackend
+from core.retry import STORE_ENTRY_TRIES
 from tenant.celery import TenantTask
 from tests.utils.staff import store_tenant
 
@@ -322,7 +323,12 @@ def _kept_retries_once_then_succeeds(self):
     return {"status": "ok"}
 
 
-def _attempt(task, task_id: str, retries: int):
+@celery_app.task(name="tests.celery_result_storage.at_once")
+def _succeeds_at_once():
+    return {"status": "ok"}
+
+
+def _attempt(task, task_id: str, retries: int, **headers):
     tracer = build_tracer(
         task.name, task, eager=False, propagate=False, app=celery_app
     )
@@ -340,8 +346,23 @@ def _attempt(task, task_id: str, retries: int):
             "hostname": "celery@test",
             "delivery_info": {},
             "_schema_name": "public",
+            **headers,
         },
     )
+
+
+def test_a_task_that_entered_its_store_late_leaves_no_row(task_results):
+    """Its tries to enter are RETRY rows, and no tries of its body."""
+    task_id = str(uuid_module.uuid4())
+    _attempt(_retries_once_then_succeeds, task_id, retries=0)
+    assert task_results.get(task_id=task_id).status == "RETRY"
+
+    outcome = _attempt(
+        _succeeds_at_once, task_id, retries=0, **{STORE_ENTRY_TRIES: 2}
+    )
+
+    assert outcome.retval == {"status": "ok"}
+    assert not task_results.filter(task_id=task_id).exists()
 
 
 def test_a_task_that_succeeds_after_a_retry_leaves_no_row(task_results):

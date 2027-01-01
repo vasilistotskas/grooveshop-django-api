@@ -157,7 +157,9 @@ class EmailMark(ABC):
 
         Each try writes the time as it takes the email. It ends within
         ``CELERY_TASK_TIME_LIMIT``, and the next one starts after the task's
-        retry delay, so a mark older than both has no try under way. One staff
+        retry delay, so a mark older than both has no try under way. One that
+        cannot open its store meanwhile (the database is away, ``TenantTask``)
+        comes later than that, up to an hour. One staff
         queued while the broker was down waits as a ``DeferredDispatch`` for
         as long as that row is kept. A copy that shows up later all the same
         (a queue nobody read for hours) is stopped by the mark

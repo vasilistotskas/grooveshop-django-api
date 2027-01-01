@@ -24,6 +24,7 @@ from core.retry import (
     DB_OUTAGE_MAX_RETRIES,
     DB_OUTAGE_RETRY_BACKOFF_MAX_SECONDS,
     DB_OUTAGE_RETRY_BACKOFF_SECONDS,
+    STORE_ENTRY_TRIES,
     TRANSIENT_DB_ERRORS,
     TRANSIENT_NETWORK_ERRORS,
 )
@@ -64,8 +65,8 @@ class TenantTask(Task):
         return super().apply_async(*args, **options)
 
     def __call__(self, *args: Any, **kwargs: Any) -> Any:
-        headers = self.request.headers if self.request else None
-        schema_name = (headers or {}).get("_schema_name") or "public"
+        headers = (self.request.headers if self.request else None) or {}
+        schema_name = headers.get("_schema_name") or "public"
 
         if schema_name == tenant_utils.get_public_schema_name():
             # Asks the database nothing.
@@ -75,6 +76,7 @@ class TenantTask(Task):
         # Entered first, run after: what fails while entering is told by where
         # it failed, never by its class, and only that is retried here. An
         # error of the body is Celery's own wrapper's (``autoretry_for``).
+        entry_tries = headers.get(STORE_ENTRY_TRIES, 0)
         with ExitStack() as stack:
             try:
                 stack.enter_context(holding_store(schema_name))
@@ -90,13 +92,19 @@ class TenantTask(Task):
                     # errors: three within seconds are over before a database
                     # is back. ``retry`` builds the message from the request,
                     # the store's header included.
+                    self.request.headers = {
+                        **headers,
+                        STORE_ENTRY_TRIES: entry_tries + 1,
+                    }
                     try:
                         raise self.retry(
                             exc=exc,
-                            max_retries=DB_OUTAGE_MAX_RETRIES,
+                            max_retries=self.request.retries
+                            - entry_tries
+                            + DB_OUTAGE_MAX_RETRIES,
                             countdown=get_exponential_backoff_interval(
                                 factor=DB_OUTAGE_RETRY_BACKOFF_SECONDS,
-                                retries=self.request.retries,
+                                retries=entry_tries,
                                 maximum=DB_OUTAGE_RETRY_BACKOFF_MAX_SECONDS,
                                 full_jitter=True,
                             ),
@@ -108,6 +116,11 @@ class TenantTask(Task):
                         vars(self).pop("override_max_retries", None)
                 raise
 
+            # The body counts its own tries: it has its whole number of them
+            # left, and one that asks whether it ran before is told no.
+            if entry_tries:
+                self.request.retries -= entry_tries
+                self.request.headers = {**headers, STORE_ENTRY_TRIES: 0}
             return super().__call__(*args, **kwargs)
 
     def _is_tried_again(self, exc: BaseException) -> bool:

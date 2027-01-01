@@ -52,6 +52,12 @@ DB_OUTAGE_RETRY_BACKOFF_SECONDS = 30
 DB_OUTAGE_RETRY_BACKOFF_MAX_SECONDS = 600
 DB_OUTAGE_MAX_RETRIES = 10
 
+#: The message header that counts the tries a task spent on entering its store
+#: (``tenant.celery.TenantTask``), apart from its ``retries``, which are its
+#: body's. On a worker it is an attribute of the request too, and stays one for
+#: the whole run.
+STORE_ENTRY_TRIES = "_store_entry_tries"
+
 #: Sockets, Redis and the broker being briefly unreachable.
 TRANSIENT_NETWORK_ERRORS: tuple[type[BaseException], ...] = (
     ConnectionError,

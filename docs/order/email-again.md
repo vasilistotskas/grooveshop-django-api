@@ -107,10 +107,11 @@ mark back then. Each try writes the time as it takes the email (`<mark>_at` in t
 order's metadata, `RefundNotification.created_at`); it ends within
 `CELERY_TASK_TIME_LIMIT`, and the next one starts after the task's retry delay.
 A mark older than both together (35 minutes) names no try under way, unless its
-publish is still kept as a `DeferredDispatch`: `EmailMark.is_abandoned`. The
+publish is still kept as a `DeferredDispatch` or the database was away when it was
+due (`docs/celery-results.md`): `EmailMark.is_abandoned`. The
 dialog then says that there is no record that the email went out, and a press takes it over.
 
-A copy that shows up after that all the same (a queue nobody read for hours) is
+A copy that shows up after that all the same (one of those, a queue nobody read for hours) is
 stopped by the mark. A press's task sends only while the mark holds its own id,
 so it does nothing once a later press has the email, sent it or gave it back. An
 event's task stands down while a later press has it or sent it; when that press

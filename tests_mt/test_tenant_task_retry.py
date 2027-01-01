@@ -11,6 +11,7 @@ from django_tenants import utils as tenant_utils
 
 from core import celery_app
 from core.monitored_task import MonitoredTask
+from core.retry import STORE_ENTRY_TRIES
 from tenant.models import Tenant, TenantArchive
 
 
@@ -121,7 +122,8 @@ def test_lookup_retries_in_the_original_store(mt_tenant, mt_tenant_b):
     assert lookup.call_count == 2
     run.assert_called_once_with()
     assert signature.call_args.args[0].headers == {
-        "_schema_name": mt_tenant.schema_name
+        "_schema_name": mt_tenant.schema_name,
+        STORE_ENTRY_TRIES: 1,
     }
 
 
@@ -151,6 +153,58 @@ def test_it_outlasts_an_outage_whatever_the_body_declares(mt_tenant, task):
     }
     failed.assert_called_once()
     assert "override_max_retries" not in vars(task)
+
+
+@pytest.mark.django_db
+def test_the_body_has_all_its_own_tries_left(mt_tenant):
+    """What is published is asserted: an eager task counts its own tries, a
+    worker takes the message's."""
+    seen = []
+
+    def body():
+        seen.append(entry_probe.request.retries)
+        if len(seen) == 1:
+            raise OperationalError("body")
+        return "done"
+
+    with (
+        patch.object(
+            Tenant.objects,
+            "get",
+            side_effect=[OperationalError()] * 2 + [mt_tenant] * 2,
+        ),
+        patch.object(entry_probe, "_orig_run", side_effect=body),
+        patch.object(
+            entry_probe,
+            "signature_from_request",
+            wraps=entry_probe.signature_from_request,
+        ) as signature,
+    ):
+        assert _apply(entry_probe, mt_tenant.schema_name).get() == "done"
+    assert seen[0] == 0
+    assert [
+        (
+            call.kwargs["retries"],
+            call.args[0].headers[STORE_ENTRY_TRIES],
+        )
+        for call in signature.call_args_list
+    ] == [(1, 1), (2, 2), (1, 0)]
+
+
+@pytest.mark.django_db
+def test_an_entry_between_two_tries_of_the_body_waits_as_long(mt_tenant):
+    """What the body spent is not taken from what entering has."""
+    offline, body = OperationalError("offline"), OperationalError("body")
+    with (
+        patch.object(
+            Tenant.objects, "get", side_effect=[mt_tenant] + [offline] * 11
+        ) as lookup,
+        patch.object(entry_probe, "_orig_run", side_effect=body) as run,
+    ):
+        result = _apply(entry_probe, mt_tenant.schema_name)
+    assert result.result is offline
+    run.assert_called_once_with()
+    assert lookup.call_count == 12
 
 
 @pytest.mark.parametrize("task", [no_retry, not_this_error, never_again])

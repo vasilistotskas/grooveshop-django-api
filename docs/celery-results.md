@@ -39,10 +39,11 @@ move of the database (`DB_OUTAGE_*` in `src/core/retry.py`: up to ten times, 30 
 at most for the first, doubling to ten minutes). This is for every task that
 declares `autoretry_for`, whichever errors it names, or its own `max_retries`. A
 task that declares neither (a sweep, a fan-out) fails, and its schedule runs it
-again. So a task that nobody repeats declares one of the two. The body's own tries
-count from the same number: one that got in only after as many tries as its
-`max_retries` is not tried again when its body fails. A destroyed store is skipped
-with a warning.
+again. So a task that nobody repeats declares one of the two. These tries are
+counted in a header of their own (`STORE_ENTRY_TRIES`): the body starts with
+`request.retries` at its own count, so it has all of its tries left, and a task that
+asks whether an earlier run of it left something behind is told no. A destroyed
+store is skipped with a warning.
 
 While the database is away the `RETRY` row cannot be stored either, and after
 about 30 s Celery logs the task as failed although its next try is queued.

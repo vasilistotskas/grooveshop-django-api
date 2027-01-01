@@ -31,6 +31,7 @@ from order.models.attribution import OrderAttribution
 from order.models.order import AMOUNT_MISMATCH_FLAG, Order
 from order.payments import payment_hold
 from order.tasks.periodic import auto_cancel_stuck_pending_orders
+from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 from scheduler.models import PeriodicTask
 from user.factories.account import UserAccountFactory
@@ -187,20 +188,17 @@ class TestTheOrderIsDecidedByTheSweep:
             payment_hold.decided_by(order) == hour + timedelta(hours=1) + LIMIT
         )
 
-    def test_a_failure_with_no_online_pay_way_is_decided_too(self, hour):
-        # The failed bucket takes any pay way, and cancels at once what has
-        # no payment to close; the hold bounds it from above.
-        for pay_way in (None, PayWayFactory.create_offline_payment()):
-            order = _order(
-                hold=hour + timedelta(minutes=7),
-                updated=hour + timedelta(minutes=10),
-                payment_status=PaymentStatus.FAILED,
-                pay_way=pay_way,
-            )
-            decided = payment_hold.decided_by(order)
-            assert decided == hour + timedelta(minutes=45) + LIMIT
-            run = decided - LIMIT
-            assert order in payment_hold.expired_failed_payment_orders(now=run)
+    def test_a_failure_with_no_pay_way_is_decided_too(self, hour):
+        order = _order(
+            hold=hour + timedelta(minutes=7),
+            updated=hour + timedelta(minutes=10),
+            payment_status=PaymentStatus.FAILED,
+            pay_way=None,
+        )
+        decided = payment_hold.decided_by(order)
+        assert decided == hour + timedelta(minutes=45) + LIMIT
+        run = decided - LIMIT
+        assert order in payment_hold.expired_failed_payment_orders(now=run)
 
     def test_the_sweep_runs_on_the_declared_schedule(self):
         entry = settings.CELERY_BEAT_SCHEDULE[payment_hold.SWEEP_ENTRY]
@@ -246,12 +244,26 @@ class TestTheSweepCancelsExactlyTheSharedDefinition:
         now = timezone.now()
         past = now - timedelta(hours=2)
         future = now + timedelta(hours=2)
-        cash = PayWayFactory.create_offline_payment()
+        cash = PayWayFactory.create_offline_payment(
+            "cash", settlement=PaySettlement.COURIER_CASH
+        )
+        carrier = PayWayFactory.create_carrier_terminal_payment()
+        transfer = PayWayFactory.create_offline_payment()
         failed = PaymentStatus.FAILED
         orders = {
             "pending_online_expired": _order(hold=past),
             "failed_online_past_window": _order(
                 hold=past, updated=past, payment_status=failed
+            ),
+            "pending_cash": _order(hold=past, pay_way=cash),
+            "pending_carrier": _order(hold=past, pay_way=carrier),
+            "pending_transfer": _order(hold=past, pay_way=transfer),
+            "pending_no_pay_way": _order(hold=past, pay_way=None),
+            "failed_carrier": _order(
+                hold=past, updated=past, payment_status=failed, pay_way=carrier
+            ),
+            "failed_transfer": _order(
+                hold=past, updated=past, payment_status=failed, pay_way=transfer
             ),
             "failed_cash_past_window": _order(
                 hold=past, updated=past, payment_status=failed, pay_way=cash
@@ -286,6 +298,22 @@ class TestTheSweepCancelsExactlyTheSharedDefinition:
             ),
             "not_yet_due": _order(hold=future),
         }
+        for name in (
+            "pending_cash",
+            "pending_carrier",
+            "pending_transfer",
+            "pending_no_pay_way",
+            "failed_cash_past_window",
+            "failed_carrier",
+            "failed_transfer",
+        ):
+            assert payment_hold.decided_by(orders[name]) is None
+        assert set(payment_hold.expired_failed_payment_orders(now)) == {
+            orders["failed_online_past_window"],
+            orders["failed_no_pay_way_past_window"],
+            orders["failed_online_link_still_payable"],
+            orders["amount_mismatch_then_failed"],
+        }
         due = set(
             payment_hold.swept_orders().filter(
                 Q(pk__in=payment_hold.expired_unpaid_online_orders(now))
@@ -308,7 +336,6 @@ class TestTheSweepCancelsExactlyTheSharedDefinition:
         assert {name for name, o in orders.items() if o in canceled} == {
             "pending_online_expired",
             "failed_online_past_window",
-            "failed_cash_past_window",
             "failed_no_pay_way_past_window",
         }
         kept_open.refresh_from_db()

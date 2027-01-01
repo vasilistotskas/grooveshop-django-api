@@ -5,12 +5,13 @@ import logging
 import time
 import uuid
 from collections.abc import Callable, Generator, Mapping, Sequence
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from datetime import timedelta
 from typing import Any
 
 import psycopg
 from celery import Task, current_task
+from celery.utils.time import get_exponential_backoff_interval
 from django.conf import settings
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import OperationalError, connection, transaction
@@ -19,7 +20,7 @@ from django_tenants import utils as tenant_utils
 from psycopg.errors import LockNotAvailable
 
 from core import celery_app
-from core.retry import TRANSIENT_NETWORK_ERRORS
+from core.retry import TRANSIENT_DB_ERRORS, TRANSIENT_NETWORK_ERRORS
 lazy from core.monitored_task import safe_task_arguments
 lazy from tenant.models import DeferredDispatch, Tenant, TenantArchive
 
@@ -60,14 +61,50 @@ class TenantTask(Task):
         headers = self.request.headers if self.request else None
         schema_name = (headers or {}).get("_schema_name") or "public"
 
-        if schema_name == tenant_utils.get_public_schema_name():
-            with tenant_utils.schema_context(schema_name):
-                return super().__call__(*args, **kwargs)
+        # Celery wraps run, so only entry needs a retry here. Unwind the
+        # lock before publishing, and keep both run and teardown outside
+        # the handler even when they raise the same database error.
+        with ExitStack() as stack:
+            try:
+                if schema_name == tenant_utils.get_public_schema_name():
+                    stack.enter_context(
+                        tenant_utils.schema_context(schema_name)
+                    )
+                else:
+                    stack.enter_context(holding_store(schema_name))
+                    context = self._store_context(schema_name)
+                    if context is None:
+                        return None
+                    stack.enter_context(context)
+            except TRANSIENT_DB_ERRORS as exc:
+                stack.close()
+                self._retry_entry(exc)
+                raise
 
-        with holding_store(schema_name):
-            return self._run_in_store(schema_name, *args, **kwargs)
+            return super().__call__(*args, **kwargs)
 
-    def _run_in_store(self, schema_name: str, *args: Any, **kwargs: Any) -> Any:
+    def _retry_entry(self, exc: BaseException) -> None:
+        # celery.app.autoretry installs a closure over the task's run.
+        # Use its countdown calculation and let retry build the signature
+        # from the original request (including the store header).
+        if not isinstance(exc, tuple(getattr(self, "autoretry_for", ()))):
+            return
+        if isinstance(exc, tuple(getattr(self, "dont_autoretry_for", ()))):
+            return
+        options = dict(getattr(self, "retry_kwargs", {}))
+        backoff = float(getattr(self, "retry_backoff", False))
+        if backoff:
+            options["countdown"] = get_exponential_backoff_interval(
+                factor=int(max(1.0, backoff)),
+                retries=self.request.retries,
+                maximum=int(getattr(self, "retry_backoff_max", 600)),
+                full_jitter=getattr(self, "retry_jitter", True),
+            )
+        raise self.retry(exc=exc, **options)
+
+    def _store_context(
+        self, schema_name: str
+    ) -> tenant_utils.schema_context | tenant_utils.tenant_context | None:
         # ``schema_context(schema_name)`` only sets ``connection.tenant``
         # to a bare ``FakeTenant(schema_name=...)`` (django-tenants
         # internal — carries no other field). Every ``tenant.credentials.*``
@@ -100,11 +137,9 @@ class TenantTask(Task):
                 "unconfigured)",
                 schema_name,
             )
-            with tenant_utils.schema_context(schema_name):
-                return super().__call__(*args, **kwargs)
+            return tenant_utils.schema_context(schema_name)
 
-        with tenant_utils.tenant_context(tenant):
-            return super().__call__(*args, **kwargs)
+        return tenant_utils.tenant_context(tenant)
 
 
 def _store_lock_key(schema_name: str) -> str:

@@ -30,3 +30,11 @@ after a retry (`forget`). Without that, every task that recovered kept a
 `RETRY` row for the 30 days of `CELERY_RESULT_EXPIRES`: 219 of 235 rows in
 production in the 30 days to 2026-12-03. A task that keeps its result
 (`ignore_result=False`) stores its success over the row instead.
+
+**A retry can happen before the body runs.** `TenantTask` applies the task's
+`autoretry_for` policy to transient database errors while opening the lock
+session, taking the lock, reading the store or its archive and entering the
+store or public schema. The retry keeps the original `_schema_name` and
+shares the body's retry budget and backoff. Celery handles the body itself.
+A task that only calls `self.retry` inside its body has no automatic retry
+during setup. A destroyed store is skipped with a warning.

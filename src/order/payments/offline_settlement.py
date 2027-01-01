@@ -87,9 +87,10 @@ class OfflineSettlementService:
         if on_delivery and order.payment_status == PaymentStatus.REFUNDED:
             return _(
                 "The payment of this order went back to the customer, so "
-                "nothing is due for it. Cash that a courier company collected "
-                "for it since is not recorded here. Give it back to them, or, "
-                "if they kept the goods, issue a receipt for it yourself."
+                "nothing is due for it. If a courier company that does not "
+                "report to the platform collected cash for it since, that cash "
+                "is not recorded here. Give it back to them, or, if they kept "
+                "the goods, issue a receipt for it yourself."
             )
         if on_delivery and order.payment_status in CHARGED_PAYMENT_STATUSES:
             return _(
@@ -105,6 +106,14 @@ class OfflineSettlementService:
                 "delivered."
             )
         if cash_to_come(order).of_its_parcel:
+            if not on_delivery:
+                return _(
+                    "The courier of this order's parcel collects cash for it "
+                    "and reports that itself. If the customer paid by "
+                    "transfer, cancel the voucher before the parcel leaves. "
+                    "Once ACS has delivered it, press “Record COD received "
+                    "outside ACS” on the shipment."
+                )
             return _(
                 "The courier of this order's parcel reports the cash itself. "
                 "The order is marked as paid when it does."

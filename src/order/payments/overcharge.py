@@ -624,21 +624,27 @@ class Overcharge:
         back is not called a duplicate: the customer may have kept the goods
         for it."""
         given_back = None
-        refunded = PaymentLedger.refunded(order)
         paid_before = PaymentLedger.captured(order) - trigger.amount.amount
+        went_back = PaymentLedger.refunded(order) + PaymentLedger.charged_back(
+            order
+        )
         if (
             trigger.kind == PaymentTransactionKind.COD_COLLECTION
-            and 0 < paid_before <= refunded
+            and 0 < paid_before <= went_back
         ):
-            given_back = Money(refunded, excess.currency)
+            given_back = Money(paid_before, excess.currency)
         logger.error(
             "Order %s is overcharged by %s: payment %s (%s) brought what "
-            "the ledger holds above what the order is for — refund the "
-            "excess; nothing was refunded automatically",
+            "the ledger holds above what the order is for — %s; nothing was "
+            "refunded automatically",
             order.pk,
             excess,
             trigger.provider_reference,
             trigger.provider,
+            "refund the excess"
+            if given_back is None
+            else "ask the customer before a refund, all they had paid before "
+            "had gone back",
         )
         OrderHistory.log_note(
             order=order,

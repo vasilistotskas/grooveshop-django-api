@@ -19,6 +19,7 @@ from order.models import CreditAllocation
 from order.models.history import OrderHistory
 from order.models.order import Order
 from order.models.payment_transaction import PaymentTransaction
+from order.payments.ledger_entries import LedgerEntries
 from order.payments.offline_settlement import OfflineSettlementService
 from order.payments.overcharge import Overcharge
 from order.payments.payment_ledger import PaymentLedger
@@ -242,7 +243,9 @@ def test_a_transfer_waits_while_the_couriers_cash_is_to_come(
 
     with (
         translation.override("en"),
-        pytest.raises(PaymentError, match="reports the cash itself"),
+        pytest.raises(
+            PaymentError, match="collects cash for it and reports that"
+        ),
     ):
         OfflineSettlementService.confirm_offline_payment(
             _order_of(parcel),
@@ -258,3 +261,38 @@ def test_a_transfer_waits_while_the_couriers_cash_is_to_come(
     assert cash_collections(parcel) == [(parcel.number, AMOUNT)]
     assert standing_of(parcel) == (COMPLETED, PAID)
     assert _order_of(parcel).overcharged_at is None
+
+
+def test_all_had_gone_back_when_a_dispute_took_the_rest(parcel_of, alerts):
+    parcel = _paid_before(
+        parcel_of("acs", COMPLETED, follows=None, payment=PAID), back="5.00"
+    )
+    LedgerEntries.record_chargeback(
+        _order_of(parcel),
+        charge=PaymentTransaction.objects.get(
+            order=parcel.order, kind=PaymentTransactionKind.CHARGE
+        ),
+        amount=_eur("15.00"),
+        reference="dp_1",
+    )
+    alerts.clear()
+
+    parcel.pays_out()
+
+    assert [alert.given_back for alert in alerts] == [AMOUNT]
+
+
+def test_a_second_card_payment_is_called_a_duplicate(parcel_of, alerts):
+    """No parcel came with it, so it pays for no goods they kept."""
+    parcel = _paid_before(
+        parcel_of("acs", COMPLETED, follows=None, payment=PAID), back="20.00"
+    )
+    alerts.clear()
+
+    LedgerEntries.record_charge(
+        _order_of(parcel), amount=AMOUNT, provider="stripe", reference="again"
+    )
+
+    assert [(alert.excess, alert.given_back) for alert in alerts] == [
+        (AMOUNT, None)
+    ]

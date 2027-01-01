@@ -43,6 +43,15 @@ TRANSIENT_DB_ERRORS: tuple[type[BaseException], ...] = (
     InterfaceError,
 )
 
+#: How a task that must outlast a database outage is tried again: the first
+#: wait (seconds, at most, as each is drawn from zero to its limit), the cap on
+#: the doubling after it, and how often. Ten tries span up to ~65 minutes (30 +
+#: 60 + 120 + 240 + 480 + 5 * 600 = 3,930 s; ~33 minutes expected), longer than
+#: a restart or a planned move of the database.
+DB_OUTAGE_RETRY_BACKOFF_SECONDS = 30
+DB_OUTAGE_RETRY_BACKOFF_MAX_SECONDS = 600
+DB_OUTAGE_MAX_RETRIES = 10
+
 #: Sockets, Redis and the broker being briefly unreachable.
 TRANSIENT_NETWORK_ERRORS: tuple[type[BaseException], ...] = (
     ConnectionError,

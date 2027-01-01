@@ -163,10 +163,9 @@ def send_subscription_confirmation_email_task(
     # The submitted address and the visitor's network identity are the
     # payload; keep them out of the failure log.
     sensitive_kwargs=frozenset({"email", "consent_ip", "consent_user_agent"}),
-    # The visitor was answered 202 and nothing else asks for this again: a
-    # store it could not enter is tried again (``TenantTask``).
+    # The visitor was answered 202 and nothing else asks for this again.
+    # Declared, so that a store it could not enter is (``TenantTask``).
     max_retries=3,
-    default_retry_delay=60,
 )
 def subscribe_to_newsletter_task(
     self,

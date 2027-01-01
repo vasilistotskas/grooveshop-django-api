@@ -20,7 +20,13 @@ from django_tenants import utils as tenant_utils
 from psycopg.errors import LockNotAvailable
 
 from core import celery_app
-from core.retry import TRANSIENT_DB_ERRORS, TRANSIENT_NETWORK_ERRORS
+from core.retry import (
+    DB_OUTAGE_MAX_RETRIES,
+    DB_OUTAGE_RETRY_BACKOFF_MAX_SECONDS,
+    DB_OUTAGE_RETRY_BACKOFF_SECONDS,
+    TRANSIENT_DB_ERRORS,
+    TRANSIENT_NETWORK_ERRORS,
+)
 lazy from core.monitored_task import safe_task_arguments
 lazy from tenant.models import DeferredDispatch, Tenant, TenantArchive
 
@@ -61,60 +67,66 @@ class TenantTask(Task):
         headers = self.request.headers if self.request else None
         schema_name = (headers or {}).get("_schema_name") or "public"
 
-        # Celery wraps run, so only entry needs a retry here. Unwind the
-        # lock before publishing, and keep both run and teardown outside
-        # the handler even when they raise the same database error.
+        if schema_name == tenant_utils.get_public_schema_name():
+            # Asks the database nothing.
+            with tenant_utils.schema_context(schema_name):
+                return super().__call__(*args, **kwargs)
+
+        # Entered first, run after: what fails while entering is told by where
+        # it failed, never by its class, and only that is retried here. An
+        # error of the body is Celery's own wrapper's (``autoretry_for``).
         with ExitStack() as stack:
             try:
-                if schema_name == tenant_utils.get_public_schema_name():
-                    stack.enter_context(
-                        tenant_utils.schema_context(schema_name)
-                    )
-                else:
-                    stack.enter_context(holding_store(schema_name))
-                    context = self._store_context(schema_name)
-                    if context is None:
-                        return None
-                    stack.enter_context(context)
+                stack.enter_context(holding_store(schema_name))
+                context = self._store_context(schema_name)
+                if context is None:
+                    return None
+                stack.enter_context(context)
             except TRANSIENT_DB_ERRORS as exc:
+                # The store is free before the message is published again.
                 stack.close()
-                self._retry_entry(exc)
+                if self._is_tried_again(exc):
+                    # Not the body's own tries and delays, which are for its
+                    # errors: three within seconds are over before a database
+                    # is back. ``retry`` builds the message from the request,
+                    # the store's header included.
+                    try:
+                        raise self.retry(
+                            exc=exc,
+                            max_retries=DB_OUTAGE_MAX_RETRIES,
+                            countdown=get_exponential_backoff_interval(
+                                factor=DB_OUTAGE_RETRY_BACKOFF_SECONDS,
+                                retries=self.request.retries,
+                                maximum=DB_OUTAGE_RETRY_BACKOFF_MAX_SECONDS,
+                                full_jitter=True,
+                            ),
+                        )
+                    finally:
+                        # ``retry`` leaves the limit it was given on the task,
+                        # where the body of this process's next message
+                        # would take it for its own.
+                        vars(self).pop("override_max_retries", None)
                 raise
 
             return super().__call__(*args, **kwargs)
 
-    def _retry_entry(self, exc: BaseException) -> None:
-        """Publish the task again, by its own rules, after *exc* kept it from
-        entering its store; return when it has none for it.
+    def _is_tried_again(self, exc: BaseException) -> bool:
+        """Whether the task is published again after *exc* kept it from
+        entering its store. Its body has not run, so nothing can happen twice.
 
-        Its rules are its ``autoretry_for``. A task without one that declares
-        its ``max_retries`` says itself what may run twice (the order emails
-        retry by hand, through ``EmailClaim``). Its body has not run, so
-        nothing was claimed or sent, and it is tried again that many times,
-        ``default_retry_delay`` apart. One that declares neither is a sweep or
-        a fan-out, which its schedule runs again.
+        One that says of any error that it is tried again is: by its
+        ``autoretry_for``, whichever errors of its body that names, or by its
+        own ``max_retries`` (the order emails retry by hand, through
+        ``EmailClaim``). One that declares neither is a sweep or a fan-out,
+        which its schedule runs again.
         """
-        # Celery's own wrapper (celery.app.autoretry) is a closure over the
-        # task's run, so its countdown is worked out here as it does. ``retry``
-        # builds the message from the request, the store's header included.
-        autoretry_for = tuple(getattr(self, "autoretry_for", ()))
-        if autoretry_for:
-            if not isinstance(exc, autoretry_for) or isinstance(
-                exc, tuple(getattr(self, "dont_autoretry_for", ()))
-            ):
-                return
-        elif "max_retries" not in vars(type(self)):
-            return
-        options = dict(getattr(self, "retry_kwargs", {}))
-        backoff = float(getattr(self, "retry_backoff", False))
-        if backoff:
-            options["countdown"] = get_exponential_backoff_interval(
-                factor=int(max(1.0, backoff)),
-                retries=self.request.retries,
-                maximum=int(getattr(self, "retry_backoff_max", 600)),
-                full_jitter=getattr(self, "retry_jitter", True),
-            )
-        raise self.retry(exc=exc, **options)
+        if isinstance(exc, tuple(getattr(self, "dont_autoretry_for", ()))):
+            return False
+        if self.max_retries == 0:
+            return False
+        return bool(
+            getattr(self, "autoretry_for", ())
+        ) or "max_retries" in vars(type(self))
 
     def _store_context(
         self, schema_name: str

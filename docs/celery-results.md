@@ -31,14 +31,18 @@ after a retry (`forget`). Without that, every task that recovered kept a
 production in the 30 days to 2026-12-03. A task that keeps its result
 (`ignore_result=False`) stores its success over the row instead.
 
-**A retry can happen before the body runs.** `TenantTask` applies the task's
-`autoretry_for` policy to transient database errors while opening the lock
-session, taking the lock, reading the store or its archive and entering the
-store or public schema. The retry keeps the original `_schema_name` and
-shares the body's retry budget and backoff. Celery handles the body itself.
-A task without `autoretry_for` that declares its `max_retries` (the order
-emails, which retry by hand in their body; a newsletter sign-up) is tried again
-that many times, `default_retry_delay` apart: its body has not run, so nothing
-can happen twice. A task that declares neither (a sweep, a fan-out) fails, and
-its schedule runs it again. So a task that somebody waits for and no schedule
-repeats declares one of the two. A destroyed store is skipped with a warning.
+**A retry can happen before the body runs.** `TenantTask` opens a store before
+it runs the body: a session for the store's lock, the lock, the store's row. A
+database that is away then does not end the task. Nothing has run, so nothing can
+happen twice, and it is tried again with waits that outlast a restart or a planned
+move of the database (`DB_OUTAGE_*` in `src/core/retry.py`: up to ten times, 30 s
+at most for the first, doubling to ten minutes). This is for every task that
+declares `autoretry_for`, whichever errors it names, or its own `max_retries`. A
+task that declares neither (a sweep, a fan-out) fails, and its schedule runs it
+again. So a task that nobody repeats declares one of the two. The body's own tries
+count from the same number: one that got in only after as many tries as its
+`max_retries` is not tried again when its body fails. A destroyed store is skipped
+with a warning.
+
+While the database is away the `RETRY` row cannot be stored either, and after
+about 30 s Celery logs the task as failed although its next try is queued.

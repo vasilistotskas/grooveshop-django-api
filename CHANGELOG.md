@@ -3,6 +3,115 @@
 
 
 
+## v3.392.5 (2027-01-01)
+
+### Bug fixes
+
+* fix(order): cash collected for an order that was paid another way is booked (#1559)
+
+Closes #1555
+
+## Why
+An online order is refunded, staff change its pay way to cash on delivery, and the courier collects the cash. `settle_cod_payment` answered KNOWN: no ledger row, no alert, and no refund could return the money. The same happened to cash on an order whose card payment was never refunded, and, likelier, to cash on an order whose card had been declined (payment FAILED).
+
+## What
+- **An order waits for money until its payment is settled.** One whose card was declined is paid by the cash, like one that is PENDING: for a courier's proof, for a confirmation by hand, and in the list of cash not received.
+- **Otherwise the ledger decides.** Cash under its own number is known. Cash on an order whose ledger has any other payment (a card's, a bank transfer's, another courier's; held or given back) is a second payment: booked beside it, flagged by what the order then holds too much, and refundable. Until now only another courier's cash counted.
+- **The payment status stays.** The issue proposed "the order is paid". It cannot be: what was refunded is credited and out of the turnover, and the cash does not sell it again. Giving the cash back owes no second credit, which a test holds.
+- **The alert says what happened.** When everything paid before had gone back, the customer may have kept the goods for this cash: staff are told to ask first, and to issue a receipt if so, not to refund it.
+- **A bank transfer waits while the courier's cash is to come.** ACS pays the store by transfer, so its own deposit could be confirmed as the customer's and its payout booked as a second payment.
+- `repair_early_returns` judges the order by what was paid before the cash, and names the cash.
+- An order with no payment on its ledger (recorded by hand) is left as it was.
+
+Production, read only: no store has an order with a card payment or a bank transfer and a cash parcel, so nothing is booked by the deploy.
+
+Known limit, #1561: a card payment of another amount than the order's, refunded before the cash.
+
+## Checks
+ruff, ty, lint-imports, both catalogues, and 7,566 tests (every file that names the settlement, the overcharge or a COD row, all of shipping, ACS, BOX NOW and the emails): pass.
+
+What's new: none ([`7c1f76a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/7c1f76a2b88b407a6bf4f4d003249e13e938f9e7))
+
+### Testing
+
+* test: the slowest tests stop waiting for what they do not need (#1558)
+
+Closes #1547
+
+What's new: none
+
+No test is removed, and none asserts less.
+
+## What the slow tests waited for
+
+| Cause | Change |
+|---|---|
+| Every committing test ended with Django's flush: `TRUNCATE` of every table, then the `post_migrate` receivers (2.8 s a test) | The end of the test restores the seed snapshot instead (about 0.1 s) |
+| Migration tests reversed the history in each test (Django renders state for each migration it unapplies) | Once per class in `setUpTestData`, or once per module; each test rolls back to it |
+| Demo store seeded for each test | Seeded once per class for the tests that only read it |
+| PostgreSQL compiled queries with LLVM JIT, because test tables are never analysed (one order list: 15.6 s, 1.3 s without) | `jit=off` on test databases |
+
+## Seconds, one file at a time on one machine
+
+| File under `tests/` | Before | After |
+|---|---|---|
+| integration/core/test_migration_preflight.py | 121.4 | 28.7 |
+| integration/product/pricing/test_migration_backfill.py | 144.0 | 45.5 |
+| integration/shipping/test_convert_legacy_pricing_migration.py | 94.8 | 14.4 |
+| integration/core/test_tree_writers_take_turns.py | 95.8 | 23.7 |
+| integration/pay_way/test_migration_key.py | 86.9 | 23.7 |
+| unit/devtools/test_demo_store_reviews.py | 88.9 | 32.1 |
+| unit/devtools/test_demo_store_catalogue.py | 85.9 | 42.2 |
+| integration/core/test_already_deleted.py | 64.1 | 13.6 |
+| integration/vat/test_vat_migrations.py | 68.5 | 31.9 |
+| integration/order/test_migration_reminder_columns_contract.py | 49.5 | 21.2 |
+| integration/product/pricing/test_migration_off_sale.py | 49.2 | 22.9 |
+| integration/shipping/test_rate_zone_migration.py | 52.9 | 37.8 |
+| integration/order/test_migration_turnover_snapshots.py | 31.9 | 19.8 |
+| unit/admin/test_changelist_query_growth.py | 62.2 | 51.3 |
+
+The migration tests still run the real graph, both ways: only how often they reverse it changed.
+
+## A test that never reached its migration
+
+`test_a_lock_a_pod_holds_fails_the_migration_fast` passed because the harness's own `TRUNCATE` in `pre_migrate` met the pod's lock: the traceback ended in `tests/migration_seed.py`, before any migration ran. Without that `TRUNCATE` it reversed the schema for 85 s first. It now applies `blog.0037` forwards and asserts that the lock error comes while that migration is applying (1.2 s). With the command's lock bound broken, it fails.
+
+## Also
+
+- `test_migration_seed.py`: the two tests that needed to run in order are now three independent ones.
+- `typings/django-stubs/test/testcases.pyi` declares the two private Django members the restore uses.
+
+## Expected CI effect, not yet measured
+
+About 270 minutes of tests instead of 316: the measured files' ratios applied to the recorded CI times, plus about 2.8 s for each of 488 other transactional tests. The number of shards is unchanged until a green run records the new times; at 270 minutes, nine shards would hold the median shard near 9.4 minutes of tests.
+
+## Checked
+
+- `ruff check`, `ruff format --check`, `ty check`, `lint-imports`: clean.
+- Every file with a transactional test (141 files, 3,519 tests), four workers: passed. It ran before the last commit and the merge of `main`; the files those touched were run again.
+- Broken on purpose, each making its tests fail: the price-spell backfill, the legacy pricing converter, the restore's deletes, the restore's lock, the preflight's findings, review seeding, product seeding, the migration lock bound.
+
+## Left
+
+- `order/test_return_receipt_tracking.py`: `test_the_list_and_the_issuer_agree` takes about 12 s a case. The profile puts it in Django building the queries of `return_receipt_refusal` and `orders_owing_return_receipt`, about 0.1 s a call, which is production code.
+- `core/test_serving_migrations.py`, the preflight's contract-history loop (about 10 s), and the smaller migration files.
+
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai -->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+* **Documentation**
+  * Clarified how migration-seeded data is restored during transactional tests and how to test without seeded rows.
+  * Expanded guidance on database cleanup, test-session settings, and keeping slow tests efficient.
+* **Tests**
+  * Improved migration test setup and coverage for restoring seeded data after transactional tests and database flushes.
+  * Updated test helpers for reusable demo-store seeding and safer tenant context cleanup.
+
+<!-- end of auto-generated comment: release notes by coderabbit.ai --> ([`5f5bd89`](https://github.com/vasilistotskas/grooveshop-django-api/commit/5f5bd8935c372b30d2f57af78fe8319eac39734b))
+
 ## v3.392.4 (2026-12-31)
 
 ### Bug fixes

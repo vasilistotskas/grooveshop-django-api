@@ -200,11 +200,17 @@ def test_an_entry_between_two_tries_of_the_body_waits_as_long(mt_tenant):
             Tenant.objects, "get", side_effect=[mt_tenant] + [offline] * 11
         ) as lookup,
         patch.object(entry_probe, "_orig_run", side_effect=body) as run,
+        patch(
+            "tenant.celery.get_exponential_backoff_interval", return_value=7
+        ) as wait,
     ):
         result = _apply(entry_probe, mt_tenant.schema_name)
     assert result.result is offline
     run.assert_called_once_with()
     assert lookup.call_count == 12
+    assert [call.kwargs["retries"] for call in wait.call_args_list] == list(
+        range(11)
+    )
 
 
 @pytest.mark.parametrize("task", [no_retry, not_this_error, never_again])

@@ -22,6 +22,7 @@ from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import (
     CHARGED_PAYMENT_STATUSES,
     RECEIVED_STATUSES,
+    SETTLED_PAYMENT_STATUSES,
     OrderStatus,
     PaymentStatus,
 )
@@ -50,11 +51,11 @@ class CashSettlement(Enum):
     PAID = "paid"
     #: The order had closed unpaid: the money is on its ledger, owed back.
     AFTER_CLOSE = "after_close"
-    #: Its ledger has another payment, held or refunded since: booked beside
-    #: it, and more than the order is for.
+    #: Its ledger has another payment, held or gone back since: booked beside
+    #: it. What the order then holds above what it is for is an overcharge.
     SECOND = "second"
-    #: Nothing new: this collection is booked, or the order was paid with
-    #: nothing on its ledger.
+    #: Nothing new: this collection is booked, or the order was paid and its
+    #: ledger has no payment.
     KNOWN = "known"
     #: The ledger holds this collection for another order: refused, nothing
     #: is written.
@@ -86,9 +87,9 @@ class OfflineSettlementService:
         if on_delivery and order.payment_status == PaymentStatus.REFUNDED:
             return _(
                 "The payment of this order went back to the customer, so "
-                "nothing is due for it. If a courier company collected cash "
-                "for it since, give that amount back to them, or record the "
-                "sale as a new order."
+                "nothing is due for it. Cash that a courier company collected "
+                "for it since is not recorded here. Give it back to them, or, "
+                "if they kept the goods, issue a receipt for it yourself."
             )
         if on_delivery and order.payment_status in CHARGED_PAYMENT_STATUSES:
             return _(
@@ -96,11 +97,9 @@ class OfflineSettlementService:
                 "courier company collected cash for it too, the customer paid "
                 "twice: give that amount back to them."
             )
-        if order.payment_status != PaymentStatus.PENDING:
+        if order.payment_status in SETTLED_PAYMENT_STATUSES:
             return _("This order is not waiting for a payment.")
-        if not on_delivery:
-            return None
-        if order.status not in RECEIVED_STATUSES:
+        if on_delivery and order.status not in RECEIVED_STATUSES:
             return _(
                 "The payment on delivery is confirmed once the order is "
                 "delivered."
@@ -321,8 +320,8 @@ class OfflineSettlementService:
         redone by money that comes later. The ledger holds the money, which is
         what a refund acts on. One whose ledger has another payment gets the
         second row, which raises the overcharge alert, and its payment status
-        stays: a refund of that payment credited its receipt and took its sale
-        out of the turnover, so the order is not for this money either.
+        stays: what a refund of that payment returned is credited and out of the
+        turnover, and money that comes later does not sell it again.
         :meth:`cash_settlements` decides which it is.
 
         A collection the ledger holds for another order is refused: one
@@ -359,12 +358,16 @@ class OfflineSettlementService:
         """What :meth:`settle_cod_payment` does to *order* with each of
         *collected*, booked one after the other; nothing is written.
 
-        An order paid with no payment on its ledger (staff recorded it by
-        hand) is left as it is: this may be the very money that paid it. A
-        payment that is there, a card's or a bank transfer's too, names itself,
-        so it is other money. :meth:`is_unbooked_q` is this rule for a list.
+        An order waits for money until its payment is settled: one whose card
+        was declined before it was sent for cash does too. One that is paid
+        with no payment on its ledger (staff recorded it by hand, or the
+        provider's capture never reached it) is left as it is: this may be the
+        very money that paid it. A payment that is there is other money, a
+        bank transfer too: none is confirmed while the courier's cash is still
+        to come (:meth:`why_not_confirmed`). :meth:`is_unbooked_q` is this rule
+        for a list.
         """
-        waiting = order.payment_status == PaymentStatus.PENDING
+        waiting = order.payment_status not in SETTLED_PAYMENT_STATUSES
         has_payment = PaymentTransaction.objects.filter(
             order=order, kind__in=RECEIPT_KINDS
         ).exists()
@@ -419,7 +422,7 @@ class OfflineSettlementService:
                 )
             )
         ) & (
-            Q(order__payment_status=PaymentStatus.PENDING)
+            ~Q(order__payment_status__in=SETTLED_PAYMENT_STATUSES)
             | Q(order__closed_unpaid_at__isnull=False)
             | Q(Exists(payments))
         )

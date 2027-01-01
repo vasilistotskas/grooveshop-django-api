@@ -5,7 +5,7 @@
 
 {% block email_content %}
 <h1>{% blocktrans %}Order #{{ order_id }} was paid more than once{% endblocktrans %}</h1>
-<p>{% blocktrans %}A {{ provider }} payment means the customer has paid more than the order is for. The order keeps its first payment and nothing was refunded automatically.{% endblocktrans %}</p>
+{% if given_back %}<p>{% blocktrans %}A courier collected cash ({{ provider }}) for an order that had been paid before, and all of that ({{ given_back }}) had already gone back to the customer. Nothing was refunded automatically.{% endblocktrans %}</p>{% else %}<p>{% blocktrans %}A {{ provider }} payment means the customer has paid more than the order is for. The order keeps its first payment and nothing was refunded automatically.{% endblocktrans %}</p>{% endif %}
 
 <div class="email-card" style="border-left: 4px solid #dc2626;">
     <p><strong>{% trans "Order" %}:</strong> #{{ order_id }}</p>
@@ -14,5 +14,5 @@
     <p><strong>{% trans "Paid too much" %}:</strong> {{ excess }}</p>
 </div>
 
-<p class="mt-3">{% blocktrans %}Refund the excess from the order page. The alert clears once the refunds bring the total back to what the order is for.{% endblocktrans %}</p>
+<p class="mt-3">{% if given_back %}{% trans "Ask the customer before you refund it. If they kept the goods, this cash is what they paid for them: keep it, and issue a receipt for it yourself. If not, refund it from the order page." %}{% else %}{% blocktrans %}Refund the excess from the order page. The alert clears once the refunds bring the total back to what the order is for.{% endblocktrans %}{% endif %}</p>
 {% endblock %}

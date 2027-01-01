@@ -1,0 +1,14 @@
+Order #1234 was paid more than once
+
+A courier collected cash (acs_cod) for an order that had been paid before, and all of that (€45.50) had already gone back to the customer. Nothing was refunded automatically.
+
+Order: #1234
+Payment method: acs_cod
+Payment reference: 9900000001
+Paid too much: €45.50
+
+Ask the customer before you refund it. If they kept the goods, this cash is what they paid for them: keep it, and issue a receipt for it yourself. If not, refund it from the order page.
+
+Acme Gadgets
+owner@store.test
+https://shop.example/en

@@ -1370,6 +1370,10 @@ msgstr "Ένα κουπόνι που δείχνει δεν ισχύει πια"
 msgid "A coupon promotion needs an active code before it is switched on."
 msgstr "Μια προσφορά με κουπόνι χρειάζεται ενεργό κωδικό πριν ενεργοποιηθεί."
 
+#, python-format
+msgid "A courier collected cash (%(provider)s) for an order that had been paid before, and all of that (%(given_back)s) had already gone back to the customer. Nothing was refunded automatically."
+msgstr "Εταιρεία courier εισέπραξε αντικαταβολή (%(provider)s) για παραγγελία που είχε ήδη πληρωθεί, και όλο το ποσό εκείνης της πληρωμής (%(given_back)s) είχε ήδη επιστραφεί στον πελάτη. Δεν έγινε καμία αυτόματη επιστροφή χρημάτων."
+
 msgid "A courier collected this money, so the customer may have kept the goods. If the goods came back to you, refund the money from the order's page. If the customer kept them, do not refund it: they paid for what they have. The order's history says what to do then."
 msgstr "Αυτά τα χρήματα τα εισέπραξε courier, οπότε ο πελάτης μπορεί να κράτησε τα προϊόντα. Αν τα προϊόντα γύρισαν σε εσάς, επιστρέψτε τα χρήματα από τη σελίδα της παραγγελίας. Αν τα κράτησε ο πελάτης, μην τα επιστρέψετε: πλήρωσε για όσα έχει. Το ιστορικό της παραγγελίας λέει τι κάνετε τότε."
 
@@ -3099,6 +3103,9 @@ msgstr "Όσο και το μήνυμα"
 
 msgid "Ask for a new link"
 msgstr "Ζητήστε νέο σύνδεσμο"
+
+msgid "Ask the customer before you refund it. If they kept the goods, this cash is what they paid for them: keep it, and issue a receipt for it yourself. If not, refund it from the order page."
+msgstr "Ρωτήστε τον πελάτη πριν επιστρέψετε το ποσό. Αν κράτησε τα προϊόντα, με αυτή την αντικαταβολή τα πλήρωσε: κρατήστε την και εκδώστε εσείς απόδειξη για αυτήν. Αν όχι, επιστρέψτε του το ποσό από τη σελίδα της παραγγελίας."
 
 msgid "Ask the store"
 msgstr "Ρωτήστε το κατάστημα"
@@ -22127,8 +22134,8 @@ msgstr "Η μέθοδος πληρωμής είναι δωρεάν όταν τα
 msgid "The payment of this order is already recorded. If a second courier company collected cash for it too, the customer paid twice: give that amount back to them."
 msgstr "Η πληρωμή αυτής της παραγγελίας έχει ήδη καταγραφεί. Αν εισέπραξε αντικαταβολή και δεύτερη εταιρεία courier, ο πελάτης πλήρωσε δύο φορές: επιστρέψτε του αυτό το ποσό."
 
-msgid "The payment of this order went back to the customer, so nothing is due for it. If a courier company collected cash for it since, give that amount back to them, or record the sale as a new order."
-msgstr "Η πληρωμή αυτής της παραγγελίας επιστράφηκε στον πελάτη, επομένως δεν οφείλεται τίποτα γι' αυτήν. Αν εταιρεία courier εισέπραξε αντικαταβολή για αυτήν μετά, επιστρέψτε του αυτό το ποσό ή καταχωρίστε την πώληση ως νέα παραγγελία."
+msgid "The payment of this order went back to the customer, so nothing is due for it. Cash that a courier company collected for it since is not recorded here. Give it back to them, or, if they kept the goods, issue a receipt for it yourself."
+msgstr "Η πληρωμή αυτής της παραγγελίας επιστράφηκε στον πελάτη, επομένως δεν οφείλεται τίποτα γι' αυτήν. Η αντικαταβολή που εισέπραξε εταιρεία courier στη συνέχεια δεν καταγράφεται εδώ. Επιστρέψτε την στον πελάτη ή, αν κράτησε τα προϊόντα, εκδώστε εσείς απόδειξη για αυτήν."
 
 msgid "The payment on delivery has not been collected yet, so there is nothing to refund."
 msgstr "Η αντικαταβολή δεν έχει εισπραχθεί ακόμη, επομένως δεν υπάρχει κάτι προς επιστροφή."

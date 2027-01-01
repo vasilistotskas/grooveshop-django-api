@@ -8,7 +8,7 @@ delivered before. No poll and no payout run comes back to either.
 Each is booked as it would be now (``shipping.parcel_reports.
 record_collected_cash``), and its line says what that means for its order: the
 cash pays it, is owed back, or is a second payment. Staff get the note and the
-alert of the last two. Cash the ledger holds for another order is not booked,
+alert of cash owed back, and the alert of one that the order does not need. Cash the ledger holds for another order is not booked,
 and the run ends as failed; the order's other parcel is booked all the same, as
 its courier's own report would. An order that was paid with nothing on its ledger
 is left alone.

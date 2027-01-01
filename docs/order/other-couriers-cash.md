@@ -18,6 +18,7 @@ is the one rule, for the button, its dialog and the write under the order's lock
 | # | Order | Payment | Our own live parcel, paid on delivery | Number the order follows | What staff give | Answer |
 |---|---|---|---|---|---|---|
 | 1 | DELIVERED | PENDING | none | another courier's | the exact amount, the company, its payout's reference | paid and COMPLETED; a `COD_COLLECTION` row under `order-<pk>/<number>` |
+| 1b | DELIVERED, COMPLETED: its card was declined and staff sent it for cash | FAILED | none | any | as row 1 | as row 1 or 1a |
 | 1a | COMPLETED: staff completed it before the cash came | PENDING | none | any | as row 1 | paid, by the same row; it stays COMPLETED, and nothing of completing it happens again |
 | 2 | DELIVERED | PENDING | none | none (the store's driver) | the same | as row 1, under `order-<pk>` |
 | 3 | DELIVERED | PENDING | none: the voucher was canceled | the canceled voucher's | the same | as row 2 |
@@ -27,7 +28,7 @@ is the one rule, for the button, its dialog and the write under the order's lock
 | 7 | DELIVERED | PENDING | ours, with nothing to collect | ours | as row 1 | as row 1 |
 | 8 | PENDING, PROCESSING, SHIPPED | PENDING | none | any | any | not offered, refused |
 | 9 | DELIVERED, COMPLETED | COMPLETED | any | any | any | not offered, refused: a courier or staff recorded it first. The text says what to do with cash that a second company collected |
-| 9a | DELIVERED, COMPLETED | REFUNDED: its payment went back | any | any | any | not offered, refused: nothing is due for it. The text says to give such cash back, or to record the sale as a new order |
+| 9a | DELIVERED, COMPLETED | REFUNDED: its payment went back | any | any | any | not offered, refused: nothing is due for it. The text says to give such cash back, or, if the customer kept the goods, to issue a receipt for it |
 | 10 | RETURNED, CANCELED | CANCELED: closed unpaid | any | any | any | not offered, refused |
 | 11 | DELIVERED | PENDING | none | another's | less or more than the order costs | refused, nothing written |
 | 12 | DELIVERED | PENDING | none | another's | no reference, or no company | refused, nothing written |
@@ -76,7 +77,7 @@ courier: the dashboard's "Cash on delivery not received" counts it and the order
 list's `cash_on_delivery=not_received` filter shows it. An order is on it once,
 when `ACS_COD_REMITTANCE_ALERT_DAYS` days have passed and either
 
-- it is DELIVERED or COMPLETED, paid on delivery, and its payment is still PENDING
+- it is DELIVERED or COMPLETED, paid on delivery, and its payment is not settled (PENDING, or FAILED when a card was declined first)
   (the days are counted from the delivery, so completing an order does not take it
   off the list), or
 - a courier that pays out later says that it delivered a parcel of it for cash and

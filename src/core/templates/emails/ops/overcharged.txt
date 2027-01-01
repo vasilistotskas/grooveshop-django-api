@@ -1,13 +1,13 @@
 {% load i18n %}{% blocktrans %}Order #{{ order_id }} was paid more than once{% endblocktrans %}
 
-{% blocktrans %}A {{ provider }} payment means the customer has paid more than the order is for. The order keeps its first payment and nothing was refunded automatically.{% endblocktrans %}
+{% if given_back %}{% blocktrans %}A courier collected cash ({{ provider }}) for an order that had been paid before, and all of that ({{ given_back }}) had already gone back to the customer. Nothing was refunded automatically.{% endblocktrans %}{% else %}{% blocktrans %}A {{ provider }} payment means the customer has paid more than the order is for. The order keeps its first payment and nothing was refunded automatically.{% endblocktrans %}{% endif %}
 
 {% trans "Order" %}: #{{ order_id }}
 {% trans "Payment method" %}: {{ provider }}
 {% trans "Payment reference" %}: {{ payment_id }}
 {% trans "Paid too much" %}: {{ excess }}
 
-{% blocktrans %}Refund the excess from the order page. The alert clears once the refunds bring the total back to what the order is for.{% endblocktrans %}
+{% if given_back %}{% trans "Ask the customer before you refund it. If they kept the goods, this cash is what they paid for them: keep it, and issue a receipt for it yourself. If not, refund it from the order page. If you keep it, the order stays on the list “Orders paid twice”." %}{% else %}{% blocktrans %}Refund the excess from the order page. The alert clears once the refunds bring the total back to what the order is for.{% endblocktrans %}{% endif %}
 
 {{ SITE_NAME }}
 {{ INFO_EMAIL }}

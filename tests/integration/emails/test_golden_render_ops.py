@@ -318,6 +318,21 @@ class TestPaymentAlerts:
 
         assert_sent("ops_overcharged", language)
 
+    def test_overcharged_after_everything_had_gone_back(self, language):
+        """A courier's cash: the customer may have kept the goods for it."""
+        send_email(
+            "ops.overcharged",
+            Overcharged(
+                order_id=1234,
+                payment_id="9900000001",
+                provider="acs_cod",
+                excess=Money(Decimal("45.50"), "EUR"),
+                given_back=Money(Decimal("45.50"), "EUR"),
+            ),
+        )
+
+        assert_sent("ops_overcharged_given_back", language)
+
     def test_refund_failed(self, language):
         # The handler that raises it (``handle_stripe_refund_failed``) needs
         # a whole Stripe refund to run; its own tests cover that path.

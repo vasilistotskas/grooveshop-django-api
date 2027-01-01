@@ -56,12 +56,15 @@ class PaymentMismatch:
 @dataclass(frozen=True, slots=True)
 class Overcharged:
     """A customer who paid an order more than once: the ledger holds more
-    than the order is for."""
+    than the order is for. *given_back* is set when it is a courier's cash,
+    and everything paid before, this much, had gone back to them: if they kept
+    the goods, it pays for those and is no duplicate."""
 
     order_id: int
     payment_id: str
     provider: str
     excess: object
+    given_back: object | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -117,6 +120,7 @@ def _overcharged(alert: Overcharged, env: RenderEnv) -> dict[str, Any]:
         "payment_id": alert.payment_id,
         "provider": alert.provider,
         "excess": alert.excess,
+        "given_back": alert.given_back,
     }
 
 

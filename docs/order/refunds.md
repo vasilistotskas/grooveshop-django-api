@@ -94,7 +94,8 @@ behind them), so money settled off the platform needs its own door
 (`why_not_confirmed` says for which orders). It takes two kinds: the cash of an
 order paid on delivery that another courier company collected
 ([its own file](other-couriers-cash.md)), and a bank transfer. The transfer is
-offered only for a `PaySettlement.OFFLINE_TRANSFER` order still PENDING, for
+offered only for a `PaySettlement.OFFLINE_TRANSFER` order whose payment is not settled and whose
+parcel's courier has no cash to report (ACS pays the store by transfer too), for
 exactly `amount_due` and with the bank's reference (required; the ledger key
 `(bank_transfer, reference, OFFLINE)`, so one transfer cannot pay two orders).
 Under the order lock it writes an `OFFLINE` ledger row

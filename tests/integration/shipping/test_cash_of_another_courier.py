@@ -28,7 +28,7 @@ from loyalty.models.transaction import PointsTransaction
 from notification.models.notification import Notification
 from order.enum.attribution import OrderSourceType
 from order.enum.payment_transaction import PaymentTransactionKind
-from order.enum.status import OrderStatus
+from order.enum.status import OrderStatus, PaymentStatus
 from order.exceptions import PaymentError
 from order.factories.item import OrderItemFactory
 from order.factories.order import OrderFactory
@@ -73,6 +73,7 @@ COURIER_REPORTS = "The courier of this order's parcel reports the cash itself"
 NOT_DELIVERED = "confirmed once the order is delivered"
 NOT_WAITING = "not waiting for a payment"
 RECORDED = "already recorded. If a second courier company collected cash"
+GIVEN_BACK = "went back to the customer, so nothing is due for it"
 ON_DELIVERY = [courier_cash_pay_way, carrier_terminal_pay_way]
 
 
@@ -186,6 +187,24 @@ def _is_offered(client, order: Order) -> bool:
 
 
 class TestItIsRecorded:
+    @pytest.mark.parametrize("status", [DELIVERED, COMPLETED])
+    def test_row_1b_an_order_whose_card_was_declined(
+        self, paid_orders, staff_client, status
+    ):
+        order = _order(status, PaymentStatus.FAILED)
+        Order.objects.filter(pk=order.pk).update(
+            status_updated_at=timezone.now() - timedelta(days=60)
+        )
+        assert list(orders_without_their_cash()) == [order]
+
+        assert _is_offered(staff_client, order)
+        _confirm(order)
+
+        assert _standing(order) == (COMPLETED, PAID)
+        assert _rows(order) == [_collected(order)]
+        assert paid_orders() == [order]
+        assert list(orders_without_their_cash()) == []
+
     @pytest.mark.parametrize("pay_way", ON_DELIVERY)
     @pytest.mark.parametrize("follows", [B, ("", "")])
     def test_rows_1_and_2(self, paid_orders, pay_way, follows):
@@ -403,6 +422,8 @@ class TestItIsRefused:
             (SHIPPED, PENDING, NOT_DELIVERED),
             (DELIVERED, PAID, RECORDED),
             (COMPLETED, PAID, RECORDED),
+            (DELIVERED, PaymentStatus.REFUNDED, GIVEN_BACK),
+            (COMPLETED, PaymentStatus.REFUNDED, GIVEN_BACK),
             (RETURNED, UNPAID, NOT_WAITING),
             (OrderStatus.CANCELED, UNPAID, NOT_WAITING),
         ],

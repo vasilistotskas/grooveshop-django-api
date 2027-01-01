@@ -76,16 +76,22 @@ def _early_returns() -> Iterator[
 
 
 def _refusal(
-    order: Order, shipment: Any, cash: CollectedCash, booked: CashSettlement
+    order: Order,
+    shipment: Any,
+    cash: CollectedCash,
+    booked: CashSettlement,
+    *,
+    all_back: bool,
 ) -> StrOrPromise | None:
-    """Why *order* is left alone, its *cash* on the ledger, or ``None``."""
+    """Why *order* is left alone, its *cash* on the ledger, or ``None``.
+    *all_back*: everything paid for it had gone back before that cash."""
     if not order_follows(shipment):
         return f"it follows another parcel, {order.tracking_number}"
     if booked is CashSettlement.ANOTHER_ORDERS:
         owner = OfflineSettlementService.collection_owner(cash)
         return f"the ledger has this cash for order {owner}"
     if order.closed_unpaid_at is None:
-        return _paid_before_its_return(order)
+        return _paid_before_its_return(order, booked, all_back=all_back)
     if (why := kept_goods.refusal(order)) is not None:
         return why
     if unclear := kept_goods.describe(order).unclear:
@@ -110,10 +116,18 @@ def _named(lines: Iterable[kept_goods.RestockedLine]) -> str:
     return ", ".join(f"{line.restocked} of “{line.name}”" for line in lines)
 
 
-def _paid_before_its_return(order: Order) -> str:
+def _paid_before_its_return(
+    order: Order, booked: CashSettlement, *, all_back: bool
+) -> str:
     """An order that was paid by then, online for one: returning it took
     nothing of its sale back, so there is no sale to put back. What staff did
     to it since is theirs to finish."""
+    also = (
+        ". The courier's cash is a second payment, which this run does not "
+        "book: “book_collected_cash --apply” does, with its alert"
+        if booked is CashSettlement.SECOND
+        else ""
+    )
     restocked = kept_goods.restocked_lines(order)
     given_back = Money(
         PaymentLedger.refunded(order)
@@ -125,7 +139,7 @@ def _paid_before_its_return(order: Order) -> str:
             "it was paid before it was returned, and nothing went back since: "
             "its payment, receipt, stock and turnover stand as they should. "
             "Only its status is wrong, and nothing changes that: do not refund "
-            "it for it, and give the points it would have earned by hand"
+            f"it for it, and give the points it would have earned by hand{also}"
         )
     facts = [
         f"staff put units back into stock ({_named(restocked)})"
@@ -138,13 +152,13 @@ def _paid_before_its_return(order: Order) -> str:
     what_to_do = (
         "If they do, they have the payment as well: ask for the goods or the "
         "payment"
-        if PaymentLedger.refund_status(order) == PaymentStatus.REFUNDED
+        if all_back
         else "Refund or restock the rest on the order's page, or leave it"
     )
     return (
         "it was paid before it was returned, and its parcel was delivered. "
         f"Since then {' and '.join(facts)}. Find out from the customer whether "
-        f"they have the goods. {what_to_do}"
+        f"they have the goods. {what_to_do}{also}"
     )
 
 
@@ -340,13 +354,16 @@ class Command(TenantCommandMixin, BaseCommand):
         ]
         cash = carrier.collected_cash(shipment)
         with transaction.atomic():
+            all_back = (
+                PaymentLedger.refund_status(order) == PaymentStatus.REFUNDED
+            )
             booked = OfflineSettlementService.settle_cod_payment(
                 order,
                 amount=cash.amount,
                 provider=cash.provider,
                 reference=cash.reference,
             )
-            refused = _refusal(order, shipment, cash, booked)
+            refused = _refusal(order, shipment, cash, booked, all_back=all_back)
             if refused is None:
                 lines += _effects(order, cash, booked)
             else:

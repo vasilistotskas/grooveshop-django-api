@@ -55,7 +55,7 @@ naming = importlib.import_module(f"order.migrations.{NAMING}")
 OWED_BACK = "owed back, the order had closed unpaid"
 PAYS = "pays the order"
 ANOTHERS = "NOT booked, the ledger has it for another order"
-SECOND = "a second payment, another collection paid it"
+SECOND = "a second payment, its ledger has another"
 
 
 def _run(*args: str) -> tuple[list[str], str]:

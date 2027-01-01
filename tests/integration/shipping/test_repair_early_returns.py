@@ -612,6 +612,33 @@ class TestLeftAlone:
         assert cash_collections(parcel) == []
 
 
+@pytest.mark.parametrize("given_back", [None, "20.00"])
+def test_one_paid_by_card_whose_parcel_was_for_cash(returned_early, given_back):
+    """It is judged by what was paid before the cash, and the cash is named."""
+    parcel = returned_early(late="missing")
+    LedgerEntries.record_charge(
+        parcel.order, amount=AMOUNT, provider="stripe", reference="pi_1"
+    )
+    Order.objects.filter(pk=parcel.order.pk).update(
+        payment_status="COMPLETED", closed_unpaid_at=None
+    )
+    if given_back:
+        _paid_back(parcel, Money(given_back, "EUR"))
+
+    said = _run("--apply")[-2]
+
+    assert (
+        "ask for the goods or the payment" in said
+        if given_back
+        else "do not refund it for it" in said
+    )
+    assert said.endswith(
+        ". The courier's cash is a second payment, which this run does not "
+        "book: “book_collected_cash --apply” does, with its alert"
+    )
+    assert cash_collections(parcel) == []
+
+
 def test_not_the_demo_stores_invented_ones(returned_early):
     parcel = returned_early()
     BoxNowShipment.objects.filter(pk=parcel.row.pk).update(

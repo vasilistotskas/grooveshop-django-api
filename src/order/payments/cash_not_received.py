@@ -16,7 +16,7 @@ from django.conf import settings
 from django.db.models import Exists, OuterRef, Q, QuerySet
 from django.utils import timezone
 
-from order.enum.status import RECEIVED_STATUSES, PaymentStatus
+from order.enum.status import RECEIVED_STATUSES, SETTLED_PAYMENT_STATUSES
 from order.models.history import OrderHistory
 from order.models.order import Order
 from pay_way.enum.settlement import PaySettlement
@@ -45,9 +45,8 @@ def orders_without_their_cash(now: datetime | None = None) -> QuerySet[Order]:
     still_open = Order.objects.filter(
         Q(status_updated_at__lt=before) | Q(Exists(delivered_by_then)),
         status__in=RECEIVED_STATUSES,
-        payment_status=PaymentStatus.PENDING,
         pay_way__settlement__in=PaySettlement.collected_on_delivery(),
-    )
+    ).exclude(payment_status__in=SETTLED_PAYMENT_STATUSES)
     not_paid_out = Order.objects.filter(
         ShippingService.cash_not_paid_out_q(before)
     )

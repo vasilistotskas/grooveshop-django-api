@@ -1364,6 +1364,10 @@ msgstr "A coupon it shows can no longer be used"
 msgid "A coupon promotion needs an active code before it is switched on."
 msgstr "A coupon promotion needs an active code before it is switched on."
 
+#, python-format
+msgid "A courier collected cash (%(provider)s) for an order that had been paid before, and all of that (%(given_back)s) had already gone back to the customer. Nothing was refunded automatically."
+msgstr "A courier collected cash (%(provider)s) for an order that had been paid before, and all of that (%(given_back)s) had already gone back to the customer. Nothing was refunded automatically."
+
 msgid "A courier collected this money, so the customer may have kept the goods. If the goods came back to you, refund the money from the order's page. If the customer kept them, do not refund it: they paid for what they have. The order's history says what to do then."
 msgstr "A courier collected this money, so the customer may have kept the goods. If the goods came back to you, refund the money from the order's page. If the customer kept them, do not refund it: they paid for what they have. The order's history says what to do then."
 
@@ -3093,6 +3097,9 @@ msgstr "As long as the message"
 
 msgid "Ask for a new link"
 msgstr "Ask for a new link"
+
+msgid "Ask the customer before you refund it. If they kept the goods, this cash is what they paid for them: keep it, and issue a receipt for it yourself. If not, refund it from the order page. If you keep it, the order stays on the list “Orders paid twice”."
+msgstr "Ask the customer before you refund it. If they kept the goods, this cash is what they paid for them: keep it, and issue a receipt for it yourself. If not, refund it from the order page. If you keep it, the order stays on the list “Orders paid twice”."
 
 msgid "Ask the store"
 msgstr "Ask the store"
@@ -21011,6 +21018,9 @@ msgstr "The courier cannot find your parcel, so it was not delivered. If you sti
 msgid "The courier has voucher {number} for this order. Write its number, or the number of the parcel you send in its place."
 msgstr "The courier has voucher {number} for this order. Write its number, or the number of the parcel you send in its place."
 
+msgid "The courier of this order's parcel collects cash for it and reports that itself. If the customer paid by transfer, cancel the voucher before the parcel leaves. Once ACS has delivered it, press “Record COD received outside ACS” on the shipment."
+msgstr "The courier of this order's parcel collects cash for it and reports that itself. If the customer paid by transfer, cancel the voucher before the parcel leaves. Once ACS has delivered it, press “Record COD received outside ACS” on the shipment."
+
 msgid "The courier of this order's parcel reports the cash itself. The order is marked as paid when it does."
 msgstr "The courier of this order's parcel reports the cash itself. The order is marked as paid when it does."
 
@@ -21080,8 +21090,8 @@ msgstr "The customer kept the product"
 msgid "The customer of order %(order_id)s has not been told yet: the email leaves when the order has a courier and a tracking number that is not of a canceled voucher. Fill them in on its page, under “Shipping & Tracking”."
 msgstr "The customer of order %(order_id)s has not been told yet: the email leaves when the order has a courier and a tracking number that is not of a canceled voucher. Fill them in on its page, under “Shipping & Tracking”."
 
-msgid "The customer paid more than the order is for: refund it"
-msgstr "The customer paid more than the order is for: refund it"
+msgid "The customer paid more than the order is for: check whether to refund it"
+msgstr "The customer paid more than the order is for: check whether to refund it"
 
 msgid "The customer pays"
 msgstr "The customer pays"
@@ -22121,6 +22131,9 @@ msgstr "The payment method is free once the products, after discounts and exclud
 
 msgid "The payment of this order is already recorded. If a second courier company collected cash for it too, the customer paid twice: give that amount back to them."
 msgstr "The payment of this order is already recorded. If a second courier company collected cash for it too, the customer paid twice: give that amount back to them."
+
+msgid "The payment of this order went back to the customer, so nothing is due for it. If a courier company that does not report to the platform collected cash for it since, that cash is not recorded here. Give it back to them, or, if they kept the goods, issue a receipt for it yourself."
+msgstr "The payment of this order went back to the customer, so nothing is due for it. If a courier company that does not report to the platform collected cash for it since, that cash is not recorded here. Give it back to them, or, if they kept the goods, issue a receipt for it yourself."
 
 msgid "The payment on delivery has not been collected yet, so there is nothing to refund."
 msgstr "The payment on delivery has not been collected yet, so there is nothing to refund."

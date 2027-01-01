@@ -166,10 +166,11 @@ PENDING for cash on delivery and COMPLETED for an order paid online.
 
 | # | The order when the courier's proof arrives | Payment | Ledger | Staff |
 |---|---|---|---|---|
-| 11 | payment PENDING | COMPLETED | a row | the note above, only when it follows B |
+| 11 | payment PENDING, PROCESSING or FAILED | COMPLETED | a row | the note above, only when it follows B |
 | 12 | closed unpaid (RETURNED or CANCELED, payment CANCELED) | CANCELED | a row | a note, `ops.payment_after_cancel` and the "Closed orders to refund" list until it has gone back |
 | 13 | paid in cash already, by another parcel | as it was | a second row | the overcharge alert ([§7.3](payment-ledger.md)) |
-| 14 | this very collection is recorded already, or the order is paid with no collection on its ledger | as it was | nothing new | nothing |
+| 13a | paid another way: its ledger has a card payment or a bank transfer, still held or given back | as it was | a second row | the overcharge alert |
+| 14 | this very collection is recorded already, or the order is paid with nothing on its ledger | as it was | nothing new | nothing |
 | 21 | whatever it is, and the collection is on another order's ledger | as it was | nothing new | a note that names the other order |
 
 - **Row 12** is how a replaced parcel usually ends: the customer gets A after
@@ -188,12 +189,28 @@ PENDING for cash on delivery and COMPLETED for an order paid online.
 - **The booking, the note and the alert are one transaction**
   (`record_collected_cash`): a collection is booked once, so what follows it
   could not be made up for.
+- **Row 11** is an order whose payment is not settled yet, one whose card was
+  declined and that staff sent for cash instead among them (#1555).
+- **Row 13a** is an order that was paid by card and then sent for cash, its card
+  payment refunded or not (#1555). The cash is booked, the payment status stays, and
+  what the order then holds above what it is still for is the alert's amount; giving
+  that back owes no credit of its own. What was refunded is credited on the receipt
+  and out of the turnover, and the cash does not bring it back. After a full refund
+  the order is for nothing: the alert then says to ask before refunding, since a
+  customer who kept the goods paid for them with that cash, and the store issues its
+  receipt itself. After a part refund the rest of the sale stands as it is. A
+  payment that a lost dispute took back leaves room for the cash, so the order holds
+  nothing too much and there is no alert. Known limit (#1561): a card payment of
+  another amount than the order's, refunded, counts as goods given back, so cash that
+  then pays the order in full is called too much by that amount.
 - **Row 14** is told by the number: a collection is recorded under its parcel's.
   The orders whose cash came before the ledger have theirs under it too, since
   `order` migration `0145` ([§7.3](payment-ledger.md)), so ACS's payout of those
   days read again (`reconcile_acs_cod --days N`) books nothing. An order paid with
-  no collection at all (recorded by hand, or paid online) is left as it is: this may
-  be the very money that paid it.
+  no payment on its ledger (recorded by hand, or a capture that never reached it) is
+  left as it is: this may be the very money that paid it. A bank transfer on the
+  ledger is other money: staff cannot confirm one while the courier's cash is still
+  to come, because ACS pays the store by transfer too.
 - **Row 21** should not happen: a number is one parcel's, and one parcel's cash
   pays one order. Which of the two orders it belongs to is a person's call, so it is
   refused (`CashSettlement.ANOTHER_ORDERS`), also when the other order's row arrives

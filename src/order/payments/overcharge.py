@@ -620,23 +620,46 @@ class Overcharge:
     ) -> None:
         """Tell staff the customer paid more than the order is for: an
         ERROR log (the monitored channel), a note on the order, and the ops
-        email."""
-
+        email. Cash a courier collected once everything paid before had gone
+        back is not called a duplicate: the customer may have kept the goods
+        for it."""
+        given_back = None
+        paid_before = PaymentLedger.captured(order) - trigger.amount.amount
+        went_back = PaymentLedger.refunded(order) + PaymentLedger.charged_back(
+            order
+        )
+        if (
+            trigger.kind == PaymentTransactionKind.COD_COLLECTION
+            and 0 < paid_before <= went_back
+        ):
+            given_back = Money(paid_before, excess.currency)
         logger.error(
             "Order %s is overcharged by %s: payment %s (%s) brought what "
-            "the ledger holds above what the order is for — refund the "
-            "excess; nothing was refunded automatically",
+            "the ledger holds above what the order is for — %s; nothing was "
+            "refunded automatically",
             order.pk,
             excess,
             trigger.provider_reference,
             trigger.provider,
+            "refund the excess"
+            if given_back is None
+            else "ask the customer before a refund, all they had paid before "
+            "had gone back",
         )
         OrderHistory.log_note(
             order=order,
             note=(
                 f"Payment {trigger.provider_reference} ({trigger.provider}) "
                 f"means the customer paid {excess} more than the order is "
-                "for. Refund the excess."
+                "for. "
+                + (
+                    "Refund the excess."
+                    if given_back is None
+                    else f"All they had paid before ({given_back}) had gone back "
+                    "to them. Ask before you refund it: if they kept the goods, "
+                    "this cash is what they paid for them, and needs a receipt "
+                    "of its own."
+                )
             ),
         )
         try:
@@ -647,6 +670,7 @@ class Overcharge:
                     payment_id=trigger.provider_reference,
                     provider=trigger.provider,
                     excess=excess,
+                    given_back=given_back,
                 ),
             )
         except Exception:

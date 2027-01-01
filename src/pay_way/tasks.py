@@ -5,10 +5,16 @@ from __future__ import annotations
 from core import celery_app
 from core.cache.invalidation import mark_model_stale
 from core.monitored_task import MonitoredTask
+from core.retry import TRANSIENT_ERRORS
 from pay_way.models import PayWay
 
 
-@celery_app.task(base=MonitoredTask)
+@celery_app.task(
+    base=MonitoredTask,
+    autoretry_for=TRANSIENT_ERRORS,
+    max_retries=3,
+    retry_backoff=True,
+)
 def purge_payment_gate_surfaces() -> None:
     """Purge what lists the store's ways to pay.
 

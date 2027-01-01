@@ -30,3 +30,20 @@ after a retry (`forget`). Without that, every task that recovered kept a
 `RETRY` row for the 30 days of `CELERY_RESULT_EXPIRES`: 219 of 235 rows in
 production in the 30 days to 2026-12-03. A task that keeps its result
 (`ignore_result=False`) stores its success over the row instead.
+
+**A retry can happen before the body runs.** `TenantTask` opens a store before
+it runs the body: a session for the store's lock, the lock, the store's row. A
+database that is away then does not end the task. Nothing has run, so nothing can
+happen twice, and it is tried again with waits that outlast a restart or a planned
+move of the database (`DB_OUTAGE_*` in `src/core/retry.py`: up to ten times, 30 s
+at most for the first, doubling to ten minutes). This is for every task that
+declares `autoretry_for`, whichever errors it names, or its own `max_retries`. A
+task that declares neither (a sweep, a fan-out) fails, and its schedule runs it
+again. So a task that nobody repeats declares one of the two. These tries are
+counted in a header of their own (`STORE_ENTRY_TRIES`): the body starts with
+`request.retries` at its own count, so it has all of its tries left, and a task that
+asks whether an earlier run of it left something behind is told no. A destroyed
+store is skipped with a warning.
+
+While the database is away the `RETRY` row cannot be stored either, and after
+about 30 s Celery logs the task as failed although its next try is queued.

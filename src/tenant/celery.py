@@ -5,12 +5,13 @@ import logging
 import time
 import uuid
 from collections.abc import Callable, Generator, Mapping, Sequence
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from datetime import timedelta
 from typing import Any
 
 import psycopg
 from celery import Task, current_task
+from celery.utils.time import get_exponential_backoff_interval
 from django.conf import settings
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import OperationalError, connection, transaction
@@ -19,7 +20,14 @@ from django_tenants import utils as tenant_utils
 from psycopg.errors import LockNotAvailable
 
 from core import celery_app
-from core.retry import TRANSIENT_NETWORK_ERRORS
+from core.retry import (
+    DB_OUTAGE_MAX_RETRIES,
+    DB_OUTAGE_RETRY_BACKOFF_MAX_SECONDS,
+    DB_OUTAGE_RETRY_BACKOFF_SECONDS,
+    STORE_ENTRY_TRIES,
+    TRANSIENT_DB_ERRORS,
+    TRANSIENT_NETWORK_ERRORS,
+)
 lazy from core.monitored_task import safe_task_arguments
 lazy from tenant.models import DeferredDispatch, Tenant, TenantArchive
 
@@ -57,17 +65,85 @@ class TenantTask(Task):
         return super().apply_async(*args, **options)
 
     def __call__(self, *args: Any, **kwargs: Any) -> Any:
-        headers = self.request.headers if self.request else None
-        schema_name = (headers or {}).get("_schema_name") or "public"
+        headers = (self.request.headers if self.request else None) or {}
+        schema_name = headers.get("_schema_name") or "public"
 
         if schema_name == tenant_utils.get_public_schema_name():
+            # Asks the database nothing.
             with tenant_utils.schema_context(schema_name):
                 return super().__call__(*args, **kwargs)
 
-        with holding_store(schema_name):
-            return self._run_in_store(schema_name, *args, **kwargs)
+        # Entered first, run after: what fails while entering is told by where
+        # it failed, never by its class, and only that is retried here. An
+        # error of the body is Celery's own wrapper's (``autoretry_for``).
+        entry_tries = headers.get(STORE_ENTRY_TRIES, 0)
+        with ExitStack() as stack:
+            try:
+                stack.enter_context(holding_store(schema_name))
+                context = self._store_context(schema_name)
+                if context is None:
+                    return None
+                stack.enter_context(context)
+            except TRANSIENT_DB_ERRORS as exc:
+                # The store is free before the message is published again.
+                stack.close()
+                if self._is_tried_again(exc):
+                    # Not the body's own tries and delays, which are for its
+                    # errors: three within seconds are over before a database
+                    # is back. ``retry`` builds the message from the request,
+                    # the store's header included.
+                    self.request.headers = {
+                        **headers,
+                        STORE_ENTRY_TRIES: entry_tries + 1,
+                    }
+                    try:
+                        raise self.retry(
+                            exc=exc,
+                            max_retries=self.request.retries
+                            - entry_tries
+                            + DB_OUTAGE_MAX_RETRIES,
+                            countdown=get_exponential_backoff_interval(
+                                factor=DB_OUTAGE_RETRY_BACKOFF_SECONDS,
+                                retries=entry_tries,
+                                maximum=DB_OUTAGE_RETRY_BACKOFF_MAX_SECONDS,
+                                full_jitter=True,
+                            ),
+                        )
+                    finally:
+                        # ``retry`` leaves the limit it was given on the task,
+                        # where the body of this process's next message
+                        # would take it for its own.
+                        vars(self).pop("override_max_retries", None)
+                raise
 
-    def _run_in_store(self, schema_name: str, *args: Any, **kwargs: Any) -> Any:
+            # The body counts its own tries: it has its whole number of them
+            # left, and one that asks whether it ran before is told no.
+            if entry_tries:
+                self.request.retries -= entry_tries
+                self.request.headers = {**headers, STORE_ENTRY_TRIES: 0}
+            return super().__call__(*args, **kwargs)
+
+    def _is_tried_again(self, exc: BaseException) -> bool:
+        """Whether the task is published again after *exc* kept it from
+        entering its store. Its body has not run, so nothing can happen twice.
+
+        One that says of any error that it is tried again is: by its
+        ``autoretry_for``, whichever errors of its body that names, or by its
+        own ``max_retries`` (the order emails retry by hand, through
+        ``EmailClaim``). One that declares neither is a sweep or a fan-out,
+        which its schedule runs again.
+        """
+        if isinstance(exc, tuple(getattr(self, "dont_autoretry_for", ()))):
+            return False
+        if self.max_retries == 0:
+            return False
+        return bool(
+            getattr(self, "autoretry_for", ())
+        ) or "max_retries" in vars(type(self))
+
+    def _store_context(
+        self, schema_name: str
+    ) -> tenant_utils.schema_context | tenant_utils.tenant_context | None:
         # ``schema_context(schema_name)`` only sets ``connection.tenant``
         # to a bare ``FakeTenant(schema_name=...)`` (django-tenants
         # internal — carries no other field). Every ``tenant.credentials.*``
@@ -100,11 +176,9 @@ class TenantTask(Task):
                 "unconfigured)",
                 schema_name,
             )
-            with tenant_utils.schema_context(schema_name):
-                return super().__call__(*args, **kwargs)
+            return tenant_utils.schema_context(schema_name)
 
-        with tenant_utils.tenant_context(tenant):
-            return super().__call__(*args, **kwargs)
+        return tenant_utils.tenant_context(tenant)
 
 
 def _store_lock_key(schema_name: str) -> str:

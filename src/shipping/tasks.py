@@ -10,7 +10,12 @@ from shipping.models import ShippingProvider
 from shipping.parcel_reports import catch_up_with_the_parcel
 
 
-@celery_app.task(base=MonitoredTask)
+@celery_app.task(
+    base=MonitoredTask,
+    autoretry_for=TRANSIENT_ERRORS,
+    max_retries=3,
+    retry_backoff=True,
+)
 def purge_carrier_gate_surfaces() -> None:
     """Purge what renders where the store's carriers deliver.
 

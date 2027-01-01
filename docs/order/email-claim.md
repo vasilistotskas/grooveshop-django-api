@@ -54,6 +54,7 @@ asked for after it had gone goes back to sent, so no event sends it a second tim
 | The mark cannot be given back | given back on a second try, at once. When that fails too it keeps the task's id, and the email is not sent |
 | The store turned the email off | sent, so turning it on sends nothing about the past, with a line in the history only when staff had asked for it; the confirmation's is given back, since `confirmation_email_sent_at` is the proof that the customer was told |
 | The worker is killed | keeps the task's id: the message is delivered again under the same id, and goes on |
+| Its store could not be opened, and not on any later try (the database was away for longer than all of them, `docs/celery-results.md`) | as it was before that try: nobody's, or the task's id when an earlier try had marked it. The email is not sent, and staff can send it again |
 | The hard time limit (`CELERY_TASK_TIME_LIMIT`, 30 minutes) ends it | keeps the task's id, and nothing delivers the message again: the task's failure is on record and the email is not sent |
 
 An email that is about another document from now on starts over (`OrderMark.start_over`:

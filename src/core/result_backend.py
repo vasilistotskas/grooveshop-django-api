@@ -39,6 +39,8 @@ from django_celery_results.backends.database import DatabaseBackend
 from django_celery_results.models import TaskResult
 from django_tenants.utils import get_public_schema_name
 
+from core.retry import STORE_ENTRY_TRIES
+
 logger = logging.getLogger(__name__)
 
 #: The key under which the store's schema is kept in ``TaskResult.meta``.
@@ -94,7 +96,10 @@ class TenantDatabaseBackend(DatabaseBackend):
             store_result=store_result,
             state=state,
         )
-        if request is None or not request.retries:
+        # Tries to enter its store are RETRY rows too, and not in ``retries``.
+        if request is None or not (
+            request.retries or getattr(request, STORE_ENTRY_TRIES, 0)
+        ):
             return
         if store_result and not request.ignore_result:
             # The success overwrote the RETRY row.

@@ -11,13 +11,15 @@ from django.apps import apps
 from django.db import connection
 
 from core.order_event_log import (
-    MARK_FAILED_MAX_RETRIES,
-    MARK_FAILED_RETRY_BACKOFF_MAX_SECONDS,
-    MARK_FAILED_RETRY_BACKOFF_SECONDS,
     EventStatus,
     mark_order_event_log_failed,
 )
-from core.retry import TRANSIENT_DB_ERRORS
+from core.retry import (
+    DB_OUTAGE_MAX_RETRIES,
+    DB_OUTAGE_RETRY_BACKOFF_MAX_SECONDS,
+    DB_OUTAGE_RETRY_BACKOFF_SECONDS,
+    TRANSIENT_DB_ERRORS,
+)
 from ga4_mp.models import Ga4MpEventLog, Ga4MpSkipReason
 from tests.unit.ga4_mp.conftest import ga4_order
 from tests.utils.celery import backoff_retry_task
@@ -33,9 +35,9 @@ pytestmark = pytest.mark.django_db
 def test_mark_failed_retry_policy_retries_transient_db_errors():
     task = backoff_retry_task(mark_order_event_log_failed)
     assert task.autoretry_for == TRANSIENT_DB_ERRORS
-    assert mark_order_event_log_failed.max_retries == MARK_FAILED_MAX_RETRIES
-    assert task.retry_backoff == MARK_FAILED_RETRY_BACKOFF_SECONDS
-    assert task.retry_backoff_max == MARK_FAILED_RETRY_BACKOFF_MAX_SECONDS
+    assert mark_order_event_log_failed.max_retries == DB_OUTAGE_MAX_RETRIES
+    assert task.retry_backoff == DB_OUTAGE_RETRY_BACKOFF_SECONDS
+    assert task.retry_backoff_max == DB_OUTAGE_RETRY_BACKOFF_MAX_SECONDS
     assert task.retry_jitter is True
 
 

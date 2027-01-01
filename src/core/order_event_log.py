@@ -59,7 +59,12 @@ from django.utils.translation import gettext_lazy as _
 
 from core.db.locks import held_across_calls
 from core.monitored_task import MonitoredTask
-from core.retry import TRANSIENT_DB_ERRORS
+from core.retry import (
+    DB_OUTAGE_MAX_RETRIES,
+    DB_OUTAGE_RETRY_BACKOFF_MAX_SECONDS,
+    DB_OUTAGE_RETRY_BACKOFF_SECONDS,
+    TRANSIENT_DB_ERRORS,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -215,29 +220,13 @@ def send_and_record(
     record("http_status")
 
 
-#: Initial backoff (seconds) when marking a failed event log row retries
-#: after a database outage: long enough to clear a brief failover blip
-#: without hammering a recovering database.
-MARK_FAILED_RETRY_BACKOFF_SECONDS = 30
-
-#: Cap (seconds) on the exponential backoff between mark-failed retries
-#: (10 minutes).
-MARK_FAILED_RETRY_BACKOFF_MAX_SECONDS = 600
-
-#: Maximum retries for marking an event log row failed. With a 30 s base
-#: and a 600 s cap, ten retries span up to ~65 minutes (30 + 60 + 120 +
-#: 240 + 480 + 5 * 600 = 3,930 s; ~33 minutes expected with jitter), long
-#: enough to outlast a database outage or maintenance window.
-MARK_FAILED_MAX_RETRIES = 10
-
-
 @shared_task(
     base=MonitoredTask,
     autoretry_for=TRANSIENT_DB_ERRORS,
-    retry_backoff=MARK_FAILED_RETRY_BACKOFF_SECONDS,
-    retry_backoff_max=MARK_FAILED_RETRY_BACKOFF_MAX_SECONDS,
+    retry_backoff=DB_OUTAGE_RETRY_BACKOFF_SECONDS,
+    retry_backoff_max=DB_OUTAGE_RETRY_BACKOFF_MAX_SECONDS,
     retry_jitter=True,
-    max_retries=MARK_FAILED_MAX_RETRIES,
+    max_retries=DB_OUTAGE_MAX_RETRIES,
     ignore_result=True,
 )
 def mark_order_event_log_failed(

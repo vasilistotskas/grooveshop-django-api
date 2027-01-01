@@ -84,12 +84,26 @@ class TenantTask(Task):
             return super().__call__(*args, **kwargs)
 
     def _retry_entry(self, exc: BaseException) -> None:
-        # celery.app.autoretry installs a closure over the task's run.
-        # Use its countdown calculation and let retry build the signature
-        # from the original request (including the store header).
-        if not isinstance(exc, tuple(getattr(self, "autoretry_for", ()))):
-            return
-        if isinstance(exc, tuple(getattr(self, "dont_autoretry_for", ()))):
+        """Publish the task again, by its own rules, after *exc* kept it from
+        entering its store; return when it has none for it.
+
+        Its rules are its ``autoretry_for``. A task without one that declares
+        its ``max_retries`` says itself what may run twice (the order emails
+        retry by hand, through ``EmailClaim``). Its body has not run, so
+        nothing was claimed or sent, and it is tried again that many times,
+        ``default_retry_delay`` apart. One that declares neither is a sweep or
+        a fan-out, which its schedule runs again.
+        """
+        # Celery's own wrapper (celery.app.autoretry) is a closure over the
+        # task's run, so its countdown is worked out here as it does. ``retry``
+        # builds the message from the request, the store's header included.
+        autoretry_for = tuple(getattr(self, "autoretry_for", ()))
+        if autoretry_for:
+            if not isinstance(exc, autoretry_for) or isinstance(
+                exc, tuple(getattr(self, "dont_autoretry_for", ()))
+            ):
+                return
+        elif "max_retries" not in vars(type(self)):
             return
         options = dict(getattr(self, "retry_kwargs", {}))
         backoff = float(getattr(self, "retry_backoff", False))

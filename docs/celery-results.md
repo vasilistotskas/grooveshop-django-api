@@ -36,5 +36,9 @@ production in the 30 days to 2026-12-03. A task that keeps its result
 session, taking the lock, reading the store or its archive and entering the
 store or public schema. The retry keeps the original `_schema_name` and
 shares the body's retry budget and backoff. Celery handles the body itself.
-A task that only calls `self.retry` inside its body has no automatic retry
-during setup. A destroyed store is skipped with a warning.
+A task without `autoretry_for` that declares its `max_retries` (the order
+emails, which retry by hand in their body; a newsletter sign-up) is tried again
+that many times, `default_retry_delay` apart: its body has not run, so nothing
+can happen twice. A task that declares neither (a sweep, a fan-out) fails, and
+its schedule runs it again. So a task that somebody waits for and no schedule
+repeats declares one of the two. A destroyed store is skipped with a warning.

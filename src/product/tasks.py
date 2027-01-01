@@ -505,6 +505,10 @@ def send_product_alert_price_drop(product_id: int, new_price: float) -> dict:
     # The address the visitor typed is the payload; keep it out of the
     # failure log.
     sensitive_kwargs=frozenset({"email"}),
+    # The visitor was answered 202 and nothing else asks for this again: a
+    # store it could not enter is tried again (``TenantTask``).
+    max_retries=3,
+    default_retry_delay=60,
 )
 def request_guest_product_alert_task(
     *,

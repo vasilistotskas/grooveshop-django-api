@@ -39,6 +39,26 @@ def no_retry():
     return connection.schema_name
 
 
+@celery_app.task(
+    base=MonitoredTask,
+    name="tests.entry_retry_by_hand",
+    max_retries=2,
+    default_retry_delay=300,
+)
+def by_hand():
+    return connection.schema_name
+
+
+@celery_app.task(
+    base=MonitoredTask,
+    name="tests.entry_retry_of_other_errors",
+    autoretry_for=(ConnectionError,),
+    max_retries=2,
+)
+def other_errors():
+    return connection.schema_name
+
+
 def _apply(task, schema):
     return task.apply(headers={"_schema_name": schema}, throw=False)
 
@@ -117,6 +137,72 @@ def test_no_retry_policy(mt_tenant):
     assert result.result is error
     lookup.assert_called_once_with(schema_name=mt_tenant.schema_name)
     retry.assert_not_called()
+
+
+@pytest.mark.django_db
+def test_a_task_that_declares_its_tries_is_tried_again(mt_tenant):
+    with (
+        patch.object(
+            Tenant.objects,
+            "get",
+            side_effect=[OperationalError(), OperationalError(), mt_tenant],
+        ),
+        patch.object(by_hand, "retry", wraps=by_hand.retry) as retry,
+        patch.object(by_hand, "run", wraps=by_hand.run) as run,
+        patch.object(
+            by_hand,
+            "signature_from_request",
+            wraps=by_hand.signature_from_request,
+        ) as signature,
+    ):
+        result = _apply(by_hand, mt_tenant.schema_name)
+    assert result.get() == mt_tenant.schema_name
+    run.assert_called_once_with()
+    assert retry.call_count == 2
+    # The task's own delay, not a backoff.
+    assert [c.kwargs["countdown"] for c in signature.call_args_list] == [
+        300,
+        300,
+    ]
+
+
+@pytest.mark.django_db
+def test_a_task_that_names_other_errors_is_not(mt_tenant):
+    error = OperationalError("offline")
+    with (
+        patch.object(Tenant.objects, "get", side_effect=error) as lookup,
+        patch.object(other_errors, "retry") as retry,
+    ):
+        result = _apply(other_errors, mt_tenant.schema_name)
+    assert result.result is error
+    lookup.assert_called_once_with(schema_name=mt_tenant.schema_name)
+    retry.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "order.tasks.send_order_confirmation_email",
+        "order.tasks.send_order_status_update_email",
+        "order.tasks.send_shipping_notification_email",
+        "order.tasks.send_refund_confirmation_email",
+        "order.tasks.send_invoice_email",
+        "order.tasks.generate_order_invoice",
+        "user.tasks.subscribe_to_newsletter_task",
+        "product.tasks.request_guest_product_alert_task",
+    ],
+)
+@pytest.mark.django_db
+def test_what_a_customer_waits_for_is_tried_again(mt_tenant, name):
+    task = celery_app.tasks[name]
+    with (
+        patch.object(
+            Tenant.objects, "get", side_effect=[OperationalError(), mt_tenant]
+        ),
+        patch.object(task, "run", return_value="done") as run,
+    ):
+        assert _apply(task, mt_tenant.schema_name).get() == "done"
+    run.assert_called_once_with()
 
 
 @pytest.mark.django_db

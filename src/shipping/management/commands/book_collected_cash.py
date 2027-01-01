@@ -10,8 +10,8 @@ record_collected_cash``), and its line says what that means for its order: the
 cash pays it, is owed back, or is a second payment. Staff get the note and the
 alert of the last two. Cash the ledger holds for another order is not booked,
 and the run ends as failed; the order's other parcel is booked all the same, as
-its courier's own report would. An order that was paid with no collection on its
-ledger is left alone.
+its courier's own report would. An order that was paid with nothing on its ledger
+is left alone.
 
 The run goes order by order. The parcels of one, their numbers and their proof
 are read under its locks, never before them, and the dry run judges them there
@@ -51,7 +51,7 @@ from shipping.parcel_reports import record_collected_cash
 OUTCOMES: dict[CashSettlement, str] = {
     CashSettlement.PAID: "pays the order",
     CashSettlement.AFTER_CLOSE: "owed back, the order had closed unpaid",
-    CashSettlement.SECOND: "a second payment, another collection paid it",
+    CashSettlement.SECOND: "a second payment, its ledger has another",
     CashSettlement.ANOTHER_ORDERS: "NOT booked, the ledger has it for "
     "another order",
 }

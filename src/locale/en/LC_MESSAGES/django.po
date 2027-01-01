@@ -22122,6 +22122,9 @@ msgstr "The payment method is free once the products, after discounts and exclud
 msgid "The payment of this order is already recorded. If a second courier company collected cash for it too, the customer paid twice: give that amount back to them."
 msgstr "The payment of this order is already recorded. If a second courier company collected cash for it too, the customer paid twice: give that amount back to them."
 
+msgid "The payment of this order went back to the customer, so nothing is due for it. If a courier company collected cash for it since, give that amount back to them, or record the sale as a new order."
+msgstr "The payment of this order went back to the customer, so nothing is due for it. If a courier company collected cash for it since, give that amount back to them, or record the sale as a new order."
+
 msgid "The payment on delivery has not been collected yet, so there is nothing to refund."
 msgstr "The payment on delivery has not been collected yet, so there is nothing to refund."
 

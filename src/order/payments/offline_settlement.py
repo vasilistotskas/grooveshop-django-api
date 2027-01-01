@@ -31,6 +31,7 @@ from order.models.history import OrderHistory
 from order.models.order import Order
 from order.models.payment_transaction import PaymentTransaction
 from order.payments.ledger_entries import LedgerEntries
+from order.payments.ledger_sums import RECEIPT_KINDS
 from order.payments.payment_ledger import (
     OFFLINE_TRANSFER_PROVIDER,
     OTHER_COURIER_PROVIDER,
@@ -49,10 +50,11 @@ class CashSettlement(Enum):
     PAID = "paid"
     #: The order had closed unpaid: the money is on its ledger, owed back.
     AFTER_CLOSE = "after_close"
-    #: Another collection had paid it: booked beside it, an overcharge.
+    #: Its ledger has another payment, held or refunded since: booked beside
+    #: it, and more than the order is for.
     SECOND = "second"
     #: Nothing new: this collection is booked, or the order was paid with
-    #: none on its ledger.
+    #: nothing on its ledger.
     KNOWN = "known"
     #: The ledger holds this collection for another order: refused, nothing
     #: is written.
@@ -80,6 +82,13 @@ class OfflineSettlementService:
                 "Only a bank transfer or a payment on delivery can be "
                 "confirmed by hand. Online payments are recorded by the "
                 "payment provider."
+            )
+        if on_delivery and order.payment_status == PaymentStatus.REFUNDED:
+            return _(
+                "The payment of this order went back to the customer, so "
+                "nothing is due for it. If a courier company collected cash "
+                "for it since, give that amount back to them, or record the "
+                "sale as a new order."
             )
         if on_delivery and order.payment_status in CHARGED_PAYMENT_STATUSES:
             return _(
@@ -310,9 +319,11 @@ class OfflineSettlementService:
         An order that closed unpaid stays closed, its payment too: what
         closing it undid (its sale in the turnover, a coupon's use) is not
         redone by money that comes later. The ledger holds the money, which is
-        what a refund acts on. One that another collection paid gets the second
-        row, which raises the overcharge alert. :meth:`cash_settlements` decides
-        which it is.
+        what a refund acts on. One whose ledger has another payment gets the
+        second row, which raises the overcharge alert, and its payment status
+        stays: a refund of that payment credited its receipt and took its sale
+        out of the turnover, so the order is not for this money either.
+        :meth:`cash_settlements` decides which it is.
 
         A collection the ledger holds for another order is refused: one
         parcel's cash pays one order.
@@ -348,14 +359,14 @@ class OfflineSettlementService:
         """What :meth:`settle_cod_payment` does to *order* with each of
         *collected*, booked one after the other; nothing is written.
 
-        An order paid with no collection on its ledger (staff recorded the
-        payment by hand, or it was paid online) is left as it is: this may be
-        the very money that paid it. :meth:`is_unbooked_q` is this rule for a
-        list.
+        An order paid with no payment on its ledger (staff recorded it by
+        hand) is left as it is: this may be the very money that paid it. A
+        payment that is there, a card's or a bank transfer's too, names itself,
+        so it is other money. :meth:`is_unbooked_q` is this rule for a list.
         """
         waiting = order.payment_status == PaymentStatus.PENDING
-        has_collection = PaymentTransaction.objects.filter(
-            order=order, kind=PaymentTransactionKind.COD_COLLECTION
+        has_payment = PaymentTransaction.objects.filter(
+            order=order, kind__in=RECEIPT_KINDS
         ).exists()
         settlements = []
         for cash in collected:
@@ -366,12 +377,12 @@ class OfflineSettlementService:
             elif waiting:
                 settlement = CashSettlement.PAID
                 waiting = False
-                has_collection = has_collection or is_money
+                has_payment = has_payment or is_money
             elif not is_money or owner is not None:
                 settlement = CashSettlement.KNOWN
             elif had_closed_unpaid(order):
                 settlement = CashSettlement.AFTER_CLOSE
-            elif has_collection:
+            elif has_payment:
                 settlement = CashSettlement.SECOND
             else:
                 settlement = CashSettlement.KNOWN
@@ -396,12 +407,13 @@ class OfflineSettlementService:
         """Shipments whose cash, which *provider* collected under the number in
         their *number_field*, :meth:`settle_cod_payment` would book, as a ``Q``
         on a carrier's shipment."""
-        collections = PaymentTransaction.objects.filter(
-            order=OuterRef("order"), kind=PaymentTransactionKind.COD_COLLECTION
+        payments = PaymentTransaction.objects.filter(
+            order=OuterRef("order"), kind__in=RECEIPT_KINDS
         )
         return ~Q(
             Exists(
-                collections.filter(
+                payments.filter(
+                    kind=PaymentTransactionKind.COD_COLLECTION,
                     provider=provider,
                     provider_reference=OuterRef(number_field),
                 )
@@ -409,5 +421,5 @@ class OfflineSettlementService:
         ) & (
             Q(order__payment_status=PaymentStatus.PENDING)
             | Q(order__closed_unpaid_at__isnull=False)
-            | Q(Exists(collections))
+            | Q(Exists(payments))
         )

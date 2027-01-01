@@ -27,6 +27,7 @@ is the one rule, for the button, its dialog and the write under the order's lock
 | 7 | DELIVERED | PENDING | ours, with nothing to collect | ours | as row 1 | as row 1 |
 | 8 | PENDING, PROCESSING, SHIPPED | PENDING | none | any | any | not offered, refused |
 | 9 | DELIVERED, COMPLETED | COMPLETED | any | any | any | not offered, refused: a courier or staff recorded it first. The text says what to do with cash that a second company collected |
+| 9a | DELIVERED, COMPLETED | REFUNDED: its payment went back | any | any | any | not offered, refused: nothing is due for it. The text says to give such cash back, or to record the sale as a new order |
 | 10 | RETURNED, CANCELED | CANCELED: closed unpaid | any | any | any | not offered, refused |
 | 11 | DELIVERED | PENDING | none | another's | less or more than the order costs | refused, nothing written |
 | 12 | DELIVERED | PENDING | none | another's | no reference, or no company | refused, nothing written |

@@ -169,7 +169,8 @@ PENDING for cash on delivery and COMPLETED for an order paid online.
 | 11 | payment PENDING | COMPLETED | a row | the note above, only when it follows B |
 | 12 | closed unpaid (RETURNED or CANCELED, payment CANCELED) | CANCELED | a row | a note, `ops.payment_after_cancel` and the "Closed orders to refund" list until it has gone back |
 | 13 | paid in cash already, by another parcel | as it was | a second row | the overcharge alert ([§7.3](payment-ledger.md)) |
-| 14 | this very collection is recorded already, or the order is paid with no collection on its ledger | as it was | nothing new | nothing |
+| 13a | paid another way: its ledger has a card payment or a bank transfer, still held or given back | as it was | a second row | the overcharge alert |
+| 14 | this very collection is recorded already, or the order is paid with nothing on its ledger | as it was | nothing new | nothing |
 | 21 | whatever it is, and the collection is on another order's ledger | as it was | nothing new | a note that names the other order |
 
 - **Row 12** is how a replaced parcel usually ends: the customer gets A after
@@ -188,12 +189,18 @@ PENDING for cash on delivery and COMPLETED for an order paid online.
 - **The booking, the note and the alert are one transaction**
   (`record_collected_cash`): a collection is booked once, so what follows it
   could not be made up for.
+- **Row 13a** is an order that was paid by card and then sent for cash, its card
+  payment refunded or not (#1555). The refund credited the receipt and took the
+  sale out of the turnover, so the order is not for this cash: it is booked, the
+  payment status stays, and what the order holds above what it is still for is the
+  alert's amount. Giving it back owes no credit of its own. A customer who should
+  keep the goods for that cash gets a new order, which has a receipt.
 - **Row 14** is told by the number: a collection is recorded under its parcel's.
   The orders whose cash came before the ledger have theirs under it too, since
   `order` migration `0145` ([§7.3](payment-ledger.md)), so ACS's payout of those
   days read again (`reconcile_acs_cod --days N`) books nothing. An order paid with
-  no collection at all (recorded by hand, or paid online) is left as it is: this may
-  be the very money that paid it.
+  nothing on its ledger (recorded by hand) is left as it is: this may be the very
+  money that paid it.
 - **Row 21** should not happen: a number is one parcel's, and one parcel's cash
   pays one order. Which of the two orders it belongs to is a person's call, so it is
   refused (`CashSettlement.ANOTHER_ORDERS`), also when the other order's row arrives

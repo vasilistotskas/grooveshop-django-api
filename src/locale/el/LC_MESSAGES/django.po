@@ -22127,6 +22127,9 @@ msgstr "Η μέθοδος πληρωμής είναι δωρεάν όταν τα
 msgid "The payment of this order is already recorded. If a second courier company collected cash for it too, the customer paid twice: give that amount back to them."
 msgstr "Η πληρωμή αυτής της παραγγελίας έχει ήδη καταγραφεί. Αν εισέπραξε αντικαταβολή και δεύτερη εταιρεία courier, ο πελάτης πλήρωσε δύο φορές: επιστρέψτε του αυτό το ποσό."
 
+msgid "The payment of this order went back to the customer, so nothing is due for it. If a courier company collected cash for it since, give that amount back to them, or record the sale as a new order."
+msgstr "Η πληρωμή αυτής της παραγγελίας επιστράφηκε στον πελάτη, επομένως δεν οφείλεται τίποτα γι' αυτήν. Αν εταιρεία courier εισέπραξε αντικαταβολή για αυτήν μετά, επιστρέψτε του αυτό το ποσό ή καταχωρίστε την πώληση ως νέα παραγγελία."
+
 msgid "The payment on delivery has not been collected yet, so there is nothing to refund."
 msgstr "Η αντικαταβολή δεν έχει εισπραχθεί ακόμη, επομένως δεν υπάρχει κάτι προς επιστροφή."
 

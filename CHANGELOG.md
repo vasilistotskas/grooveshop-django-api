@@ -3,6 +3,50 @@
 
 
 
+## v3.392.6 (2027-01-01)
+
+### Bug fixes
+
+* fix(celery): a task that starts while the database is away is tried again (#1560)
+
+Closes #1557
+
+## Why
+A store's task opens the store before its body runs: a session for the store's lock, the lock, the `Tenant` row. Celery wraps only the body with `autoretry_for`, so a database that is away in exactly that moment (a restart, a move of its volume) ended the task for good. The issue assumed that emails have a sweep of their own. The order confirmation, shipping, refund and invoice emails do not: a customer's email was lost.
+
+## What
+- `TenantTask.__call__` enters first and runs after, so what failed is told by where it failed. Only entering is new; an error of the body still goes through Celery's wrapper, once.
+- **One patient policy for entering** (`DB_OUTAGE_*` in `core/retry.py`, shared with the event log's own): up to ten tries, 30 s at most for the first, doubling to ten minutes. The body's own tries are for its errors, and three within seconds are over before a database is back. The body has not run, so nothing can happen twice.
+- **Who is tried again:** every task that declares `autoretry_for`, whichever errors it names, or its own `max_retries`. So also the 22 whose `autoretry_for` is narrow (courier vouchers, BOX NOW's webhook, page purges) and the order emails, which retry by hand.
+- **Who is not:** a sweep or a fan-out, which declares neither: its schedule runs it again; one with `max_retries=0`; an error in `dont_autoretry_for`.
+- Five tasks that nobody repeats had neither: the newsletter sign-up and a guest's product alert (the visitor was answered 202), and the three that mark pages stale after a store's payment, courier or legal settings change. They declare one now.
+- The tries to enter are counted in a header of their own. The body keeps all of its tries, and a task that asks whether an earlier run left something behind (the data export, the catalogue file) is told the truth. The result store deletes their RETRY rows as it does a body's.
+- The store's lock is released before the task is published again, and the message keeps its store. `retry` leaves the limit it is given on the task object, where the next message's body would take it for its own: it is removed.
+
+## Left as they are
+Read from the task registry: 292 tasks, 125 without `autoretry_for`, 18 of them with `max_retries`. What is left without either are the scheduled fan-outs, what they queue for each store, and the platform's scheduled tasks.
+
+## Checks
+ruff, ty, lint-imports; 5,435 tests (unit/core, unit/tenant, integration/core, the guards, every file that names a changed task) and 28 in `tests_mt/test_tenant_task_retry.py`: pass.
+
+What's new: none
+
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai -->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+* **Reliability**
+  * Tasks now retry eligible temporary database and service errors, including when a database outage delays access to the store.
+  * Store-entry retries are handled separately from task-body retries, with bounded backoff.
+  * Successful task completion now cleans up retry results correctly after store-entry retries.
+* **Documentation**
+  * Clarified how database outages can affect task retries, email delivery, and abandonment timing.
+
+<!-- end of auto-generated comment: release notes by coderabbit.ai --> ([`a83dfb7`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a83dfb722a632fc6f58906b5bf5989bfdfdf994b))
+
 ## v3.392.5 (2027-01-01)
 
 ### Bug fixes

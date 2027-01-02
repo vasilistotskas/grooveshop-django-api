@@ -132,7 +132,7 @@ new release of the same versions. The command that made the run can then run aga
   both shapes, which the storefront reads, and the command still exits 1.
 - A run that gave pages their anchor is not restored while the storefront that serves needs it, or
   while the storefront does not answer. The command names the pages and writes nothing. Put the older
-  storefront back first ([`documents.md`](documents.md), "A page's anchor").
+  storefront back first ([`anchors.md`](anchors.md)).
 - A run of a command this release no longer has is refused, because its backups hold a shape this
   release cannot read. `--delete` removes it.
 

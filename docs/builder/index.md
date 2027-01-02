@@ -15,7 +15,9 @@ says which of the builder files to read before you change something.
 
 | File | Read it before changing |
 |---|---|
-| [`documents.md`](documents.md) | The model, a document, the storefront's catalogue, a page's anchor (its working part), what a save checks, translations, references, the theme's contrast |
+| [`documents.md`](documents.md) | The model, a document, the storefront's catalogue, what a save checks, translations, references, the theme's contrast |
+| [`anchors.md`](anchors.md) | A page's anchor (its working part) and the footer's |
+| [`upgrades.md`](upgrades.md) | Block versions, `persist_block_upgrades`, going back after a run |
 | [`data.md`](data.md) | A setting that names a record or asks for a list, and what purges a page when a record changes |
 | [`icons.md`](icons.md) | The icon names a block's setting may hold (`iconSets`), what a page keeps, a blog category's icon |
 | [`forms.md`](forms.md) | A store's forms: the blocks and settings Django reads, what stops a release, answers and their refusals, what is kept |

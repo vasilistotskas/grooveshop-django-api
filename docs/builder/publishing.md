@@ -25,7 +25,7 @@ catalogue, then writes: `access.py` (permissions), `review.py` (catalogue and pr
 - A stale revision is `409 revision_conflict`, with `currentRevision`, `updatedBy`, `updatedAt` and
   `agent`.
 - Restore and discard add the page's anchor to a version stored before the page had one
-  ([`documents.md`](documents.md), "A page's anchor"). Neither validates it.
+  ([`anchors.md`](anchors.md)). Neither validates it.
 - Checkpoints and restores that no release or pending schedule points at are pruned beyond
   `BUILDER_UNRELEASED_CHECKPOINTS_KEPT`, and an AI's own beyond
   `BUILDER_UNRELEASED_AGENT_CHECKPOINTS_KEPT` (20 each).

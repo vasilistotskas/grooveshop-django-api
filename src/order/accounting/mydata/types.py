@@ -28,9 +28,8 @@ INVOICE_TYPE_RETURN_RECEIPT = "10.2"  # Δελτίο Ποσοτικής Παρα
 
 # ── paymentMethodDetails.type ────────────────────────────────────
 #
-# AADE payment codes. The builder uses 7 for provider charges, online
-# checkout and carrier collection before pickup, 3 for courier cash and
-# 6 for bank transfers. Gift cards have their own store setting.
+# AADE, myDATA REST API documentation, annex 8.12.
+# Gift cards have their own store setting.
 PAYMENT_METHOD_CASH = 3  # Μετρητά — cash / cash on delivery
 PAYMENT_METHOD_WEB_BANKING = 6  # Web Banking
 PAYMENT_METHOD_POS_CARD = 7  # POS / e-POS — card online & terminals

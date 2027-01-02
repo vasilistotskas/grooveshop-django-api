@@ -12,7 +12,6 @@ from django.utils.translation import gettext
 from emails import send
 from order.models.history import OrderHistory
 from order.models.order import Order
-from pay_way.enum.settlement import PaySettlement
 from shipping.locks import lock_with_order
 from shipping.voucher_requests import (
     keep_parcel_here,
@@ -21,7 +20,7 @@ from shipping.voucher_requests import (
     without_parcel_here,
 )
 from shipping_acs import client as acs_client
-from shipping_acs import voucher_hold
+from shipping_acs import shipment_rows, voucher_hold
 from shipping_acs.attention import needs_no_voucher, voucher_request_unknown
 from shipping_acs.emails import VoucherRequestUnknown
 from shipping_acs.enum.charge_type import AcsChargeType
@@ -223,26 +222,20 @@ class AcsMintClaims:
         # The contract is COD-only, so the carrier sets
         # ``charge_type=COD`` for every voucher regardless of how the
         # order was paid. Sync ``cod_amount`` to the order total
-        # ONLY for true COD pay-ways — online-paid orders (Viva,
-        # Stripe) must keep ``cod_amount=0`` or the courier will
-        # collect at the door a second time.
-        pay_way = getattr(order, "pay_way", None)
-        # ``COURIER_CASH`` only — see AcsCarrier.supported_settlements.
-        # A locker-terminal pay-way must not sync a cod_amount onto
-        # an ACS voucher; the money is collected by BoxNow, not by
-        # the ACS courier at the door.
-        is_cod_payway = bool(
-            pay_way
-            and PaySettlement(pay_way.settlement) == PaySettlement.COURIER_CASH
-        )
-        cod_synced = (
-            is_cod_payway
+        # ONLY for true COD pay-ways (``shipment_rows.takes_cash``) —
+        # online-paid orders (Viva, Stripe) must keep ``cod_amount=0``.
+        #
+        # And never for an order that owes nothing, whatever its pay way
+        # and whatever the row says from a first request ACS refused: one
+        # sent for cash can be paid online before its voucher is made, and
+        # the courier would collect at the door a second time.
+        if order.remaining_amount.amount <= 0:
+            update_fields.extend(shipment_rows.set_cash(shipment, taken=False))
+        elif (
+            shipment_rows.takes_cash(order)
             and shipment.charge_type == AcsChargeType.COD
-            and (not shipment.cod_amount or shipment.cod_amount.amount == 0)
-            and order.amount_due
-            and order.amount_due.amount > 0
-        )
-        if cod_synced:
+            and shipment.cod_amount.amount == 0
+        ):
             shipment.cod_amount = order.amount_due
             update_fields.extend(["cod_amount", "cod_amount_currency"])
 

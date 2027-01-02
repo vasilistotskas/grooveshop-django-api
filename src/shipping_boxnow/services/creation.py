@@ -7,6 +7,7 @@ from typing import Any, NoReturn
 
 from django.db import transaction
 from django.utils import timezone
+from djmoney.money import Money
 
 from emails import sender as email_sender
 from order.models.order import Order
@@ -504,8 +505,27 @@ class BoxNowShipmentCreation:
         # only persisted after the create_shipment_row hook fires.
         # Idempotent: re-runs see the existing non-zero amount and
         # skip the recompute.
+        #
+        # An order that owes nothing is asked nothing, whatever its pay way:
+        # one sent for payment at the locker can be paid online before its
+        # parcel is created.
         amount_due = getattr(order, "amount_due", None)
         if (
+            shipment.payment_mode == BoxNowPaymentMode.COD
+            and order.remaining_amount.amount <= 0
+        ):
+            shipment.payment_mode = BoxNowPaymentMode.PREPAID
+            shipment.amount_to_be_collected = Money(
+                0, shipment.amount_to_be_collected.currency
+            )
+            update_fields.extend(
+                [
+                    "payment_mode",
+                    "amount_to_be_collected",
+                    "amount_to_be_collected_currency",
+                ]
+            )
+        elif (
             shipment.payment_mode == BoxNowPaymentMode.COD
             and shipment.amount_to_be_collected.amount == 0
             and amount_due

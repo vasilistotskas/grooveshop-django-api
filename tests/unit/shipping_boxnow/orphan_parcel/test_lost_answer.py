@@ -43,6 +43,7 @@ from tests.unit.shipping_boxnow.test_client_error_mapping import (
     _response,
     _token,
 )
+from tests.utils.orders import carrier_terminal_order
 
 pytestmark = [
     pytest.mark.django_db,
@@ -206,7 +207,11 @@ class TestACreationWhoseAnswerWasLost:
         assert not order.tracking_number
 
     def test_a_cod_parcel_with_the_same_terms_is_taken_over(self, http):
-        order = _paid_order()
+        order = carrier_terminal_order(
+            payment_status=PaymentStatus.PENDING,
+            amount_due=Money("25.50", "EUR"),
+            tracking_number="",
+        )
         shipment = _after_a_lost_answer(order)
         shipment.payment_mode = BoxNowPaymentMode.COD
         shipment.amount_to_be_collected = Money("25.50", "EUR")

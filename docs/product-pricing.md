@@ -1,131 +1,112 @@
 # Product pricing: the EU Omnibus prior price
 
-Any price reduction a customer is shown (a struck-through "was" price, a
-"-N%" badge, an "offer" label) must state the **prior price**: the lowest
-price the product was offered at in the 30 days on sale before the reduction
-began.
-This page is the reference for how the API records and decides it. The code
-wins over the page; every claim names its file.
+A reduction a customer is shown (a struck-through "was" price, a "-N%" badge, an "offer" label) states the
+**prior price**: the lowest price the product was offered at in the 30 days on sale before the reduction
+began. Read this before you touch `Product.save`, `final_price`, VAT rates or what a promotion does to a listed
+price.
 
-The rule is the strictest common denominator of Greece (art. 9ι of Law
-2251/1994) and Cyprus (art. 45 of Law 112(I)/2021), so no per-country switch
-exists:
+Related pages: the lower price everybody was offered ([offered-prices.md](offered-prices.md)), the price per
+unit ([price-per-unit.md](price-per-unit.md)), and what several promotions take off a cart
+([promotions.md](promotions.md)).
 
-- the reference is fixed when the reduction starts, never rolling;
-- the announced percentage is computed from that prior price (CJEU C-330/23),
-  never from the undiscounted list price;
-- **a price counts only while the product was on sale** (in stock, active and not
-  deleted): nobody was offered the others. Time off sale does not count
-  towards the 30 days either, so they reach back over it to 30 days on sale,
-  and the reference is the lowest price of all of them (Commission notice
-  2021/C 526/02, section 4.2). They count from the start of their first day in
-  the store's time zone (`TIME_ZONE`), so a price that ended that morning
-  counts, whatever the hour the reduction starts at: a lower earlier price is
-  always allowed (section 2.1);
-- a product on sale for less than 30 days in all announces nothing, and
-  neither does one that was not on sale at any moment of the 30 days before
-  the reduction: the price it had before that is not "the lowest price in the
-  30 days before the reduction", which is what the page, the emails and the
-  feeds call the reference;
-- a reduction starts when shoppers can buy at it, never while the product is
-  off sale;
-- progressive uninterrupted reductions keep the reference from before the
-  first one, but only within 60 days of it; any price increase breaks the
-  chain;
-- a reduction that stops, even for a day, ends the episode, and the next one
-  is new with a new reference;
-- less than 30 days off sale do not end a reduction whose price is the same
-  when the product returns; a lower price then is a new reduction, because
-  the progressive rule holds only without interruptions;
-- there is no exemption for perishables, and the granularity is the Product
-  (sibling products of a `ProductVariantGroup` each have their own price).
+| File | What it does |
+|---|---|
+| `src/product/pricing/evaluation.py` | `evaluate_reduction`, the whole rule as one pure function |
+| `src/product/pricing/service.py` | The only writer of the price records and the stored price columns |
+| `src/product/pricing/constants.py` | The statutory 30 and 60 days (not deployment settings) |
+| `src/product/models/price_spell.py`, `offer_spell.py` | The records |
+| `src/product/news.py` | Which changes send a message |
+| `src/promotion/offer_sync.py` | Re-records products when a promotion changes |
 
-B2B wholesale prices are outside consumer law and are not tracked: the
-records follow the consumer price only.
+## The rule
+
+It is the strictest common denominator of Greece (art. 9ι of Law 2251/1994) and Cyprus (art. 45 of Law
+112(I)/2021), so there is no per-country switch.
+
+- The reference is fixed when the reduction starts, never rolling.
+- The announced percentage is computed from that prior price (CJEU C-330/23), never from the list price.
+- **A price counts only while the product was on sale** (in stock, active and not deleted): nobody was offered
+  the others. Time off sale does not count towards the 30 days either, so they reach back over it to 30 days
+  on sale (Commission notice 2021/C 526/02, section 4.2).
+- The 30 days count from the start of their first day in the store's time zone (`TIME_ZONE`), so a price that
+  ended that morning counts. A lower earlier price is always allowed (section 2.1).
+- A product on sale for less than 30 days in all announces nothing. Neither does one not on sale at any moment
+  of the 30 days before the reduction, because the page, emails and feeds call the reference "the lowest
+  price in the 30 days before the reduction".
+- A reduction starts when shoppers can buy at it, never while the product is off sale.
+- Progressive, uninterrupted reductions keep the first reference, only within 60 days of it. Any price
+  increase breaks the chain.
+- A reduction that stops, even for a day, ends the episode. The next one is new, with a new reference.
+- Less than 30 days off sale does not end a reduction whose price is the same on return. A lower price then is
+  a new reduction, because the progressive rule holds only without interruptions.
+- There is no exemption for perishables. The granularity is the `Product`: siblings of a `ProductVariantGroup`
+  each have their own price.
+
+B2B wholesale prices are outside consumer law and are not recorded.
 
 ## What is recorded
 
-| What | Where | Source |
-|---|---|---|
-| `ProductPriceSpell`: one period during which a product's consumer **gross** unit price was constant and shoppers could buy the product, or could not (`on_sale`), throughout (`valid_to` null = current). Append-only; the only mutation is closing the current spell. | table | `src/product/models/price_spell.py` |
-| `ProductOfferSpell`: one period during which everybody could buy one piece below the price of the page ([`offered-prices.md`](offered-prices.md)), while the product was on sale. No row for a time says that nothing lower was offered. Append-only, with the same one mutation. | table | `src/product/models/offer_spell.py` |
-| `Product.effective_price`: the gross price a customer pays now. | stored column | `src/product/models/product.py` |
-| `Product.prior_price`: the frozen reference, null when nothing may be announced. | stored column | same |
-| `Product.reduction_started_at`: when the reduction in force began. Set with `prior_price` null means "reduced, but nothing may be announced". | stored column | same |
+| What | Where |
+|---|---|
+| `ProductPriceSpell`: a period during which the consumer **gross** unit price was constant and shoppers could buy the product, or could not (`on_sale`). `valid_to` null is current. Append-only; the only change is closing the current spell | `product/models/price_spell.py` |
+| `ProductOfferSpell`: a period during which everybody could buy one piece below the page's price, while on sale ([offered-prices.md](offered-prices.md)). No row means nothing lower was offered | `product/models/offer_spell.py` |
+| `Product.effective_price`: what a customer pays now, gross | Stored column |
+| `Product.prior_price`: the frozen reference, null when nothing may be announced | Stored column |
+| `Product.reduction_started_at`: when the reduction in force began. Set with a null `prior_price`, it means "reduced, but nothing may be announced" | Stored column |
 
-The tracked price is `Product.final_price` (price plus VAT minus the
-markdown) minus what the **unconditional automatic promotions** take off one
-unit. Those three columns are derived: `HistoricalRecords` excludes them, and
-nothing outside `src/product/pricing/service.py` writes them.
+The recorded price is `Product.final_price` (price plus VAT minus the markdown) minus what the
+**unconditional automatic promotions** take off one unit. The three columns are derived:
+`HistoricalRecords` excludes them, and only `product/pricing/service.py` writes them.
 
-A promotion counts as a price reduction only when it needs nothing from the
-basket: automatic, a percentage off products, categories or the whole order,
-without a ceiling, with no minimum quantity or subtotal, no first-order
-restriction and no per-customer limit (`promotion.offers.REDUCES_PRICE`). Every
-cart takes at least such a percentage off each unit, whatever else it holds
-([`docs/promotions.md`](promotions.md)), so the page never shows less than a
-cart charges. "10% off everything" is a general announcement, and the earlier
-price is then due beside the price of each product (section 2.2).
+### Which promotions lower it
 
-A fixed amount, or a percentage with a ceiling, is given once per order: with a
-second piece or another product of it in the cart the unit costs more than the
-page would say, so it does not lower this price. Neither does a code, which only
-who types it gets. Both can still be a price everybody was offered, which a later
-reduction counts ([`offered-prices.md`](offered-prices.md)). Conditional
-promotions, buy-X-get-Y, gifts and free shipping are deals on a basket, not a
-price a product is offered at, and record nothing. The page of a product says what
-it costs with a code everybody is shown on the row of that offer, by this same rule
-([`offered-prices.md`](offered-prices.md), "The offer's row").
+Only a promotion that needs nothing from the basket (`promotion.offers.REDUCES_PRICE`): automatic, a
+percentage off products, categories or the whole order, without a ceiling, a minimum quantity or subtotal, a
+first-order rule or a per-customer limit. Every cart takes at least that off each unit, so the page never
+shows less than a cart charges ([promotions.md](promotions.md)). The amount is computed by the cart's own
+rules over a one-line cart (`PromotionEngine.single_unit_discount`), so listing and cart agree to the cent.
 
-An order-wide promotion does not put every product "on offer": the filter
-(`onOffer`), the discounted rail and the badge (`offer_kind`) stay with
-markdowns and promotions on products or categories. The offers of a product
-(`GET /api/v1/promotions/product/{id}`) leave out the ones its price already
-holds (`promotion.product_offers`), so none is read as a second discount; the
-Code of Conduct (ΦΕΚ Β' 1140/2025, par. 38) bars saying that a discount is
-already in the price.
+| Promotion | Lowers the recorded price |
+|---|---|
+| Unconditional percentage | Yes |
+| Fixed amount, or percentage with a ceiling | No: given once per order, so a second unit would cost more |
+| A code | No: only who types it gets it |
+| Conditional, buy-X-get-Y, gift, free shipping | No: a deal on a basket, not a price |
 
-The amount is computed by the cart's own rules over a one-line cart
-(`PromotionEngine.single_unit_discount`), so a listing and the cart agree to
-the cent.
+A fixed amount, a ceiling and a code everybody is shown can still be a price everybody was offered, which a
+later reduction counts, and the offer's row on the product page shows what it costs with such a code
+([offered-prices.md](offered-prices.md)).
+
+- "10% off everything" is a general announcement, and the earlier price is then due beside each product's
+  price (section 2.2).
+- An order-wide promotion does not put every product "on offer": the `onOffer` filter, the discounted rail and
+  the badge (`offer_kind`) stay with markdowns and promotions on products or categories.
+- The offers of a product (`GET /api/v1/promotions/product/{id}`) leave out those its price already holds
+  (`promotion.product_offers`), so none reads as a second discount. The Code of Conduct (ΦΕΚ Β' 1140/2025, par.
+  38) bars saying that a discount is already in the price.
 
 ## How a reduction is decided
 
-`src/product/pricing/evaluation.py` holds the rule as one pure function,
-`evaluate_reduction(spells, offers, is_reduction, episode, now)`.
-It returns the episode in force or `None`:
+`evaluate_reduction(spells, offers, is_reduction, episode, now)` returns the episode in force, or `None`.
 
-- `is_reduction` is a markdown (`discount_percent > 0`) or an unconditional
-  promotion lowering the price;
-- a new episode starts at `now`, if the product is on sale: the reference is
-  the minimum price of the on-sale spells, counted back from the start until
-  they hold 30 days, and to the start of that day, and of the offers then; none
-  if they never do, or the latest ended 30 days before the start or earlier; no
-  episode if the price is not below that minimum;
-- an episode in force holds while every change of the price **shoppers saw**
-  since its start was a drop, each within 60 days of the start and not after
-  time off sale or after a lower offer ended, the product was never off sale for
-  30 days, and the price stays below the reference. Otherwise it ends and a new
-  one is anchored. What the price does off sale changes nothing: the one it
-  returns at decides;
-- `announced_discount_percent(prior, current)` is the floor of the drop from
-  the prior price.
-
-`constants.py` next to it holds the 30 and 60 days: statutory numbers, not
-deployment settings.
+- `is_reduction` is a markdown (`discount_percent > 0`) or an unconditional promotion lowering the price.
+- A new episode starts at `now` if the product is on sale. The reference is the minimum price of the on-sale
+  spells counted back until they hold 30 days, to the start of that day, and of the offers then. There is
+  none if they never hold 30 days, or the latest ended 30 days before the start or earlier. There is no
+  episode if the price is not below that minimum.
+- An episode holds while every change of the price **shoppers saw** since its start was a drop, each within 60
+  days of the start and not after time off sale or after a lower offer ended, the product was never off sale
+  for 30 days, and the price stays below the reference. Otherwise it ends and a new one is anchored. What
+  the price does off sale changes nothing: the price it returns at decides.
+- `announced_discount_percent(prior, current)` is the floor of the drop.
 
 ### The cases
 
-Every surface reads the same stored columns, so a case has one answer: the
-product page, lists, search hits and the search index carry it as the fields
-under "API" below; a feed's sale price, the page's structured data, a
-newsletter card and an email name the same earlier price, or none. Each case
-is a test (`tests/integration/product/pricing/test_earlier_price_table.py`,
-which reads the amounts from this table). VAT is 24%; the product costs 10.00
-before VAT, **12.40** to the customer, and was on sale for 60 days before the
-case; "made off sale" means it spent them off sale. "Order-wide" is an
-automatic promotion of 10% off the whole order. The last column is the
-favourites notification the case ends with; a promotion sends none.
+Every surface reads the same stored columns, so each case has one answer. Each is a test
+(`tests/integration/product/pricing/test_earlier_price_table.py`, which reads the amounts from this table).
+VAT is 24%. The product costs 10.00 before VAT, **12.40** to the customer, and was on sale for 60 days before
+the case; "made off sale" means it spent them off sale. "Order-wide" is an automatic 10% off the whole order.
+The last column is the favourites notification the case ends with; a promotion sends none.
 
 | Case | What happens | Price now | Earlier price | Percent | Customers are told |
 |---|---|---|---|---|---|
@@ -170,106 +151,67 @@ favourites notification the case ends with; a promotion sends none.
 | `sold-out-order-wide-and-back` | sold out; an automatic 10% off the whole order starts 2 days later; back in stock after 3 more | 11.16 | 12.40 | 10 | nothing |
 | `sold-out-then-hidden` | sold out for 20 days; off sale, price to 20.00 (24.80), restocked; 20 days later back with a 60% markdown | 9.92 | none | none | now 9.92 |
 
-**Sold out is off sale for the record** (`Product.is_offered`): the Commission
-notice (section 4.2) names "temporarily out of stock" as an interruption of the
-offer, and every order needs stock. Its page stays open, though, so while it is
-sold out a reduction is announced only beside the price it was offered at: one
-set or changed meanwhile announces nothing until the product is back. A product
-of a variant group follows its own stock. Units another shopper's checkout holds
-are in stock until they are sold. This leaves out a lower price too
-(`sold-out-lower-price-meanwhile`): the page showed it, but nobody was charged it,
-and section 2.1 asks for the lowest price charged.
+**Sold out is off sale for the record** (`Product.is_offered`), because the Commission notice (section 4.2)
+names "temporarily out of stock" as an interruption of the offer, and every order needs stock.
 
-### A lower price everybody was offered
-
-An amount given once per order and a code every shopper is shown make a product
-cheaper without lowering the price of its page. `ProductOfferSpell` records that
-price, and only the earlier price of a reduction that starts, or goes deeper, later
-reads it: [`offered-prices.md`](offered-prices.md).
+- Its page stays open, so while sold out a reduction is announced only beside the price it was offered at. One
+  set or changed meanwhile announces nothing until the product is back.
+- A product of a variant group follows its own stock. Units held by another shopper's checkout are in stock
+  until sold.
+- This also leaves out a lower price (`sold-out-lower-price-meanwhile`): the page showed it but nobody was
+  charged it, and section 2.1 asks for the lowest price charged.
 
 ## Every path that moves a price
 
 | Path | How it records | Source |
 |---|---|---|
-| `Product.save()` touching price, markdown, VAT or category (a promotion can cover it), taking the product on or off sale, or selling it out or restocking it | plans before the save so the derived columns ride the same UPDATE, writes the spells after it; locks the product's row as it reads it, a moment before its own UPDATE would | `src/product/models/product.py`, `src/product/pricing/service.py: plan_for_save, record_spells` |
-| The admin's "Apply custom discount" and "Clear discount" bulk actions | save each product in pk order (never `update()`), so the save path above runs for every row | `src/product/services.py: ProductService.set_discount, clear_discount` |
-| A catalogue import (`docs/catalogue-files.md`) | saves each product it changes, one transaction each, so the save path above runs for every row | `src/product/catalogue/changes.py: save_changes`, `create_product` |
-| The undo of a catalogue import | gives each product its price from before through the same save, as a new price from now on: the days of the import's price stay in the records. It sends no message (`product.news.untold`) | `src/product/catalogue/undoing.py: take_back` |
-| A sale, a return, an order edit, an import and its undo, an AI app | each ends in a `Product.save()` of `stock` under the product's row lock, so the save path above runs: it reads the stored stock in the one query a sale makes for it (`src/product/availability.py`) and writes a record only when the stock reaches zero or leaves it, in the transaction of the stock | `src/order/inventory/stock.py`, `src/order/inventory/reservations.py`, `src/product/pricing/service.py: crosses_zero` |
-| The demo store's nightly reset, the one writer of stock through `update()` | re-records the products it restocks | `src/devtools/demo_account/reset.py: _refresh_restocked` |
-| A `Vat` rate edit | task re-prices the rate's products in batches, then reindexes them | `src/product/signals.py`, `src/product/tasks.py: sync_price_records` |
-| A code everybody may be shown published or withdrawn: saved, deleted, generated in bulk, or its uses at the limit or below it again. Only for a promotion's first or last such code | the same queue; only the products whose page moved are reindexed | `src/promotion/signals.py: reprice_on_code_save`, `src/promotion/offer_sync.py: queue_code_refresh` |
-| A promotion starting, ending or being edited, or a usage limit reached | the offer queue's drain task re-records the products in its scope before reindexing them | `src/promotion/offer_sync.py: refresh_products`, `src/promotion/signals.py` |
-| A promotion window opening or closing | the 5-minute window sweep | `src/promotion/offer_sync.py: refresh_window_changes` |
-| A change to a promotion on the whole order (saved, deleted, moved to products or categories, its window or its total limit passing) | a run re-records **every** product, a slice at a time, and the ones whose price moved are reindexed: one run at a time in a store ([`offered-prices.md`](offered-prices.md)) | `src/promotion/offer_sync.py: request_catalogue_run` |
-| A category moved under another, or deleted | the same queue re-records and reindexes the products of its branch, when a promotion names or leaves out a category | `src/promotion/signals.py: refresh_moved_category`, `refresh_deleted_category` |
-| The nightly reconciliation | the same run, writes only what differs | `src/product/tasks.py: reevaluate_price_episodes` |
+| `Product.save()` of price, markdown, VAT or category, of taking on or off sale, selling out or restocking | Plans before the save so the derived columns ride the same `UPDATE`, writes the spells after it; locks the product's row as it reads it | `product/models/product.py`, `pricing/service.py: plan_for_save, record_spells` |
+| Admin "Apply custom discount" and "Clear discount" | Saves each product in pk order, never `update()` | `product/services.py: ProductService` |
+| A catalogue import ([catalogue-files.md](catalogue-files.md)) | Saves each changed product, one transaction each | `product/catalogue/changes.py: save_changes, create_product` |
+| Undo of an import | Restores the price through the same save, as a new price from now; the import's days stay on record. Sends no message (`product.news.untold`) | `product/catalogue/undoing.py: take_back` |
+| A sale, return, order edit, import, undo or AI app changing stock | A `Product.save()` of `stock` under the row lock; writes a record only when stock reaches zero or leaves it | `order/inventory/stock.py`, `reservations.py`, `pricing/service.py: crosses_zero`, `product/availability.py` |
+| The demo store's nightly reset, the one writer of stock through `update()` | Re-records what it restocks | `devtools/demo_account/reset.py: _refresh_restocked` |
+| A `Vat` rate edit | A task re-prices the rate's products in batches, then reindexes | `product/signals.py`, `product/tasks.py: sync_price_records` |
+| A code everybody may be shown, published or withdrawn (saved, deleted, generated in bulk, or its uses at the limit or below again), first or last one of its promotion only | The offer queue; only products whose page moved are reindexed | `promotion/signals.py: reprice_on_code_save`, `offer_sync.py: queue_code_refresh` |
+| A promotion starting, ending or edited, or a usage limit reached | The offer queue's drain task re-records its products, then reindexes | `offer_sync.py: refresh_products` |
+| A promotion window opening or closing | The 5-minute window sweep | `offer_sync.py: refresh_window_changes` |
+| A promotion on the whole order changed, deleted, moved to products or categories, or its window or limit passing | A run re-records **every** product a slice at a time and reindexes those whose price moved; one run at a time per store | `offer_sync.py: request_catalogue_run` |
+| A category moved or deleted, when a promotion names or leaves out a category | The same queue, for its branch | `promotion/signals.py: refresh_moved_category, refresh_deleted_category` |
+| The nightly reconciliation | The same run, writes only what differs | `product/tasks.py: reevaluate_price_episodes` |
 
-A price field, `active` or `stock` must never be changed with
-`queryset.update()` alone: it skips all of the above. The nightly sweep exists for what no
-path can see, such as a promotion that was already running when the records
-were first written. Switching promotions off or on (the store's
-`PROMOTIONS_ENABLED`, the plan's `promotions_enabled`) runs the same sweep for
-that store at once (`src/promotion/signals.py`). A promotion's start is
-recorded when the queue or sweep notices it (seconds to five minutes), not at
-its `starts_at`.
+- **Never change a price field, `active` or `stock` with `queryset.update()` alone:** it skips all of the above.
+  The nightly sweep only catches what no path can see.
+- Switching promotions off or on (`PROMOTIONS_ENABLED`, the plan's `promotions_enabled`) runs the same sweep for
+  the store at once (`promotion/signals.py`).
+- A promotion's start is recorded when the queue or sweep notices it (seconds to five minutes), not at
+  `starts_at`.
+- A release that changes which promotions a price counts must record every price again. Its migration calls
+  `tenant.migration_helpers.queue_price_run`.
 
-Those price columns move through `bulk_update`, which sends no `post_save`,
-so `sync_product_prices` queues the `products` cache-surface purge itself
-(`core.cache.invalidation.mark_surface_stale`) when it changed anything: a VAT
-edit, a promotion window and the nightly sweep reach the storefront without
-waiting for the cache TTL. A promotion window passing
-(`promotion.offer_sync.refresh_window_changes`) and the admin's coupon-code
-generator do the same for the `promotions` surface. Reviews, blog comments and
-promotion codes are on their surfaces' `invalidated_by`, and the bulk
-moderation actions save row by row, so approving, rejecting or hiding one
-shows at once.
-
-## The price in the admin
-
-`Product.price` is without VAT and its label says so ("Price without VAT", in the
-form, the list's filter and the history). Beside it the product's page shows what
-the customer pays, `product.pricing.service.price_paid` for the values in the
-boxes: `src/product/admin/customer_price.py` answers the page each time the price,
-the VAT, the discount or the category changes, and the page does no arithmetic of
-its own. It says the VAT rate, whether a discount or a promotion is taken off, and,
-in a store with wholesale prices, that approved wholesale customers pay the price of their group.
-Until the price and the VAT are filled in, or while they hold what a save refuses
-(`Product.clean`: a negative price, a discount outside 0 to 100), it says that
-instead of a figure. The product list shows the recorded `effective_price`, with the price without VAT in
-small letters under it.
+The derived columns move through `bulk_update`, which sends no `post_save`, so `sync_product_prices` queues the
+`products` cache purge itself (`core.cache.invalidation.mark_surface_stale`). The window sweep and the admin's
+coupon-code generator do the same for the `promotions` surface.
 
 ## Messages about a lower price
 
-The favourites notification, the price-drop email and the target a price alert
-waits for name one price: `effective_price`, what a customer pays, promotions
-included. Nothing on the way computes a price again.
+The favourites notification, the price-drop email and a price alert's target name one price:
+`effective_price`. Nothing on the way computes a price again.
 
-**Shoppers are told of the merchant's lower price, never of a promotion that
-starts or ends**, and only of a product they can open. `Product.save` decides
-it (`src/product/pricing/service.py`, `src/product/news.py`):
+**Shoppers are told of the merchant's lower price, never of a promotion starting or ending**, and only of a
+product they can open. `Product.save` decides it (`pricing/service.py`, `product/news.py`):
 
-- **On sale:** the product's price before and after the save, both under the
-  promotions running now. A promotion whose start or end the price records
-  have not caught up with (up to five minutes) is on both sides, so it neither
-  causes a message nor hides one.
-- **Back on sale:** the save that takes a product off sale keeps what shoppers
-  saw last: the price they paid (`off_sale_price`), the product's own price
-  without promotions (`off_sale_own_price`) and its stock (`off_sale_stock`).
-  The save that returns it tells of a lower price only when both prices are
-  lower than those, and of a restock only when it was sold out then. The three
-  columns are empty while a product is on sale, and for one never on sale. A
-  deletion takes a product off sale and a restore puts it back, so they do the
-  same, in bulk too.
+- **On sale:** the price before and after the save, both under the promotions running now. A promotion whose
+  start or end the records have not caught up with is on both sides.
+- **Back on sale:** the save that takes a product off sale keeps the price shoppers paid (`off_sale_price`),
+  the price without promotions (`off_sale_own_price`) and the stock (`off_sale_stock`). The save that returns
+  it tells of a lower price only when both prices are lower, and of a restock only when it was sold out. The
+  columns are empty while on sale, and for a product never on sale. Delete and restore count as off and on
+  sale, in bulk too.
+- **Never of a mistake put right:** what is saved under `product.news.untold` tells nobody.
 
-- **Never of a mistake put right:** what is saved under `product.news.untold` (the undo of
-  an import) tells nobody.
-
-Every case below is a test
-(`tests/integration/product/pricing/test_price_message_table.py`, which reads
-the names from this table). VAT is 24%; the product starts on sale at 10.00
-before VAT, **12.40** to the customer; "half off" is an automatic promotion of
-50% on it. A product is off sale when it is not active or is deleted.
+Each case below is a test (`tests/integration/product/pricing/test_price_message_table.py`, which reads the
+names from this table). VAT is 24%; the product starts on sale at 10.00 before VAT, **12.40** to the
+customer; "half off" is an automatic 50% on it. Off sale means not active, or deleted.
 
 | Case | What happens | Customers are told |
 |---|---|---|
@@ -304,81 +246,41 @@ before VAT, **12.40** to the customer; "half off" is an automatic promotion of
 | `back-returning-save-restocks-in-stock-before` | in stock; off sale, stock to 0; one save sets 4 and puts it back | nothing |
 | `never-on-sale` | made off sale, price to 8.00, stock 0 to 4, on sale | nothing |
 
-**A price that includes a promotion says so.** The merchant's own lower price
-stays; a promotion ends. When the price named is below the product's own, the
+**A message whose price includes a promotion says so.** When the price named is below the product's own, the
 message adds that it includes an offer that runs now and can end.
 
-**The old price in a message is `prior_price`, or none.** A message that
-announces a reduction states the prior price, the lowest of the 30 days before
-it (Directive 98/6/EC, art. 6a), never the price that was replaced.
-`Product.announced_prior_price` is the one rule: `prior_price`, when a whole
-percent may be announced. The favourites notification then says "dropped from
-... to ...", and the alert email names it as the lowest price of the 30 days
-before the reduction. Without one (a lower net price, a product offered for
-under 30 days, a price above the lowest of those days), both name the new
-price alone and do not call it a drop. The alert email's subject never does.
-The newsletter's product cards follow the same property. Both tasks read it
-from the product when they run, and leave it out if the price has changed
-again since the save.
+**The old price in a message is `prior_price`, or none** (Directive 98/6/EC, art. 6a), never the price that
+was replaced. `Product.announced_prior_price` is the one rule: `prior_price`, when a whole percent may be
+announced.
 
-Only a product save sends a message. A promotion that starts, an edit of a
-`Vat` rate and the nightly sweep record the new price through
-`sync_product_prices` and message nobody; a lower rate edited while a product
-is off sale is told when it returns, since that price stays.
+- With it, the favourites notification says "dropped from ... to ..." and the alert email names it as the
+  lowest price of the 30 days before the reduction.
+- Without it (a lower net price, under 30 days offered, a price above the lowest of those days), both name the
+  new price alone and do not call it a drop. The alert email's subject never does.
+- The newsletter's product cards follow the same property. Both tasks read it when they run, and leave it out
+  if the price changed again since the save.
 
-## The price per unit
-
-The price of a kilogram, a litre or a metre beside every price above, the earlier
-one included, is worked out from it: [`price-per-unit.md`](price-per-unit.md).
+Only a product save sends a message. A starting promotion, a VAT rate edit and the nightly sweep record the
+new price and tell nobody. A lower rate edited while a product is off sale is told when it returns.
 
 ## Records are kept
 
-Spells are legal records. `clean_old_history` only touches simple-history
-tables, and nothing deletes a spell. A price the product had while it was off
-sale stays on record too, marked `on_sale = false`; the admin's price record
-shows it, and the public price history leaves it out (a gap between two
-spells). The lower offered prices are in a tab of their own on the product's admin
-page, and not in the public price history.
+Price records are legal records. `clean_old_history` only touches simple-history tables, and nothing deletes a
+spell. A price held while off sale stays on record with `on_sale = false`: the admin's price record shows it
+and the public price history leaves it out. Lower offered prices have their own tab on the product's admin
+page, and are not in the public history. Records older than the migrations that created them were replayed
+from `HistoricalProduct`, which keeps a year.
 
-## The backfill
+`GET /api/v1/product/{id}/price-history` serves the on-sale spells, oldest first.
 
-`product` migration `0050_backfill_price_spells` replays `HistoricalProduct`
-(at most 365 days) through the same evaluation function, per schema, so a
-product whose markdown started before the records existed has its reference
-immediately when its history still shows the earlier price. It is idempotent (a product with spells is skipped) and loads no
-live model code. What it cannot know:
+## The price in the admin
 
-- prices older than the oldest surviving history row: a product with no
-  history gets one spell from `created_at`, and any long-running markdown on
-  it announces nothing;
-- the VAT rate of each historical row (history keeps the VAT id): the current
-  rate is applied;
-- automatic promotions (`Promotion` has no history): one already running is
-  picked up by the next nightly sweep, with its start recorded then.
-
-A release that changes which promotions a price counts records every product's
-price again by itself: its migration (`tenant.migration_helpers.queue_price_run`,
-used by `promotion` `0010_price_run` and `0011_price_run`) leaves one
-`reevaluate_price_episodes` per store in `DeferredDispatch`, due 15 minutes later.
-
-`product` `0091_spells_off_sale` marks the time off sale in the spells written
-before they recorded it (0090 adds the column): it cuts a spell where
-`HistoricalProduct` says the product went on or off sale, so the parts cover
-the spell they came from, and replays a reduction such a product announces
-through `evaluate_reduction`. The time before the oldest history row takes the
-state of that row, and with no row left the state the product has today, so a
-price nobody may have been offered is not named. It locks the products in pk
-order until it commits. For the products whose announcement it corrects it
-leaves one `sync_price_records` in `DeferredDispatch`
-([`docs/deferred-dispatch.md`](deferred-dispatch.md)), due 15 minutes later:
-the release then serving reindexes them and purges their pages.
-`0094_spells_sold_out` does the same with the time sold out, from the `stock`
-every history row holds, and also leaves a price run: the release still serving
-records no sell-out. Both are `src/product/migration_helpers.py:
-mark_time_off_sale`. The history keeps a year. What is older takes the state of
-the oldest row left, as above: a product whose oldest row has no stock has its
-whole earlier record marked as not offered. A spell already marked off sale
-stays so.
+`Product.price` is without VAT, and its label says so ("Price without VAT"). Beside it the product's page shows
+what the customer pays (`pricing.service.price_paid`): `product/admin/customer_price.py` answers each time the
+price, VAT, discount or category changes, and the page does no arithmetic. It names the VAT rate, whether a
+discount or promotion is taken off, and, in a store with wholesale prices, that approved wholesale customers
+pay their group's price. While a value is missing or one a save refuses (`Product.clean`), it says so instead.
+The product list shows `effective_price`, with the price without VAT under it.
 
 ## API
 
@@ -398,129 +300,57 @@ stays so.
 | `?minEffectivePrice=` / `?maxEffectivePrice=` / `?ordering=effectivePrice` | `ProductFilter`, `ProductViewSet.ordering_fields` | list price filter and sort on `effective_price`, a stored column |
 | search `price_min` / `price_max` / `sort=effectivePrice` / `facets=effective_price` | `src/search/views/product.py`, Meilisearch `effective_price` (filterable, sortable, displayed) | price filter, sort and the price-range slider stats on the same price |
 
-Price filter and price sort follow what the customer pays, not the list
-price: a product under a 20% automatic category promotion is found by a price
-filter at its promoted price and sorts there, while a conditional promotion
-(minimum quantity or subtotal, first order, per-customer limit) changes neither,
-because the cart only honours it for a basket that meets the condition. B2B
-group prices are not in the index or the filter either.
-
-The price before promotions (`finalPrice`) is a field of the product and of
-every search hit: the cart and orders read it, and the storefront's product card
-falls back to it for a hit whose `effectivePrice` is not recorded yet. It has no
-filter, facet or sort surface: price filters, the price-range facet and price
-sorts all use the effective price (`price_min` / `price_max` compare with
-`effective_price`; expand/contract for API contracts, `docs/migrations.md`). An
-unknown `facets` or `sort` value is ignored by the search view, so a client
-asking for `final_price` gets no stats, or the default order, rather than an
-error. The Meilisearch `final_price` document field and displayed attribute
-stay for as long as a hit's `finalPrice` is read.
-
-**Known recording lag.** The price is recorded when the offer queue or the
-5-minute window sweep notices a promotion, then the product is reindexed, so a
-promotion's effect on filter, sort and index lands within about five minutes of
-its `starts_at` / `ends_at` (seconds for an edit, through the queue). In that
-window the listing, the filter and the cart can disagree. A product whose
-`effective_price` is not recorded yet (null) is absent from the price filter
-and sorts last until the nightly reconciliation fills it.
-
-`GET /api/v1/product/{id}/price-history` serves the spells the product was on
-sale, oldest first.
-
-Every price field above reads a stored column, so a list costs no query per row.
-`discountPercent`, `discountValue` and `priceSavePercent` are the merchant's
-markdown, not an announcement, so they are not in the product and search-hit
-payloads (nor `discount_percent` in the Meilisearch displayed attributes): a
-client that strikes a price through must use the fields above. The merchant's
-input is `Product.discount_percent` (the admin form, the product write API, the
-`minDiscountPercent` / `maxDiscountPercent` filters, the `discountPercent`
-ordering, and the indexed `discount_percent` that the
-`stock:desc, discount_percent:desc` ranking rule and the on-offer flag use).
-
-The deploy's PreSync hook applies the new displayed, filterable and sortable fields
-(`prior_price`, `announced_discount_percent`, `effective_price`) with
-`meilisearch_apply_settings --all-tenants`. Documents indexed before such a
-field existed only gain it when they are rebuilt, so a release that adds one
-is followed by
-`manage.py meilisearch_sync_index product.ProductTranslation --all-tenants`;
-without `--all-tenants` the command runs in the public schema, which holds no
-products. Taking an attribute out of the filterable list needs only the settings step:
-the documents keep the field, so no reindex.
-
-## The demo store's price history
-
-The demo catalogue is seeded already marked down, so left alone its products
-have no full-price spell older than 30 days and the rule above announces
-nothing. The `price-history` step of `manage.py seed_demo_store`
-(`src/devtools/demo_price_history.py`) therefore records, for every marked-down
-demo product, a full-price spell that began before the look-back window and
-ends where the reduction starts, a fixed point inside the 60-day progressive
-window. Only that full-price spell is written by the seed; the reduction's
-spell and `effective_price` / `prior_price` / `reduction_started_at` come from
-`sync_product_prices`, the same path the app uses. It is demo-only because it
-deletes and back-dates spells, which the platform never does: it touches only
-the seed's own `demo-` products. Re-running changes nothing while a product's
-history is already what the seed writes.
-
-The nightly demo reset (`src/devtools/demo_account/reset.py: reset_demo_account`) runs
-the same step, so a history that a price change broke, or one that was never
-seeded, is repaired by the next night, and the store's caches are purged when
-anything was rebuilt. To repair one at once, run
-`manage.py seed_demo_store --schema demo --only price-history` followed by
-`manage.py seed_demo_store --schema demo --only cache-purge`.
+- Price filter and sort follow what the customer pays. A 20% automatic category promotion is found and sorted
+  at the promoted price, and a conditional promotion changes neither. B2B group prices are in neither.
+- `finalPrice` (before promotions) is on the product and every search hit: the cart and orders read it, and the
+  storefront's card falls back to it while `effectivePrice` is not recorded. It has no filter, facet or sort. An
+  unknown `facets` or `sort` value is ignored, so a client asking for `final_price` gets no stats rather than an
+  error. The Meilisearch `final_price` field stays while a hit's `finalPrice` is read.
+- **Recording lag:** a promotion reaches filter, sort and index within about five minutes of `starts_at` or
+  `ends_at` (seconds for an edit). Meanwhile the listing, filter and cart can disagree. A product whose
+  `effective_price` is null is absent from the price filter and sorts last until the nightly run fills it.
+- Every price field reads a stored column, so a list costs no query per row.
+- `discountPercent`, `discountValue` and `priceSavePercent` are the merchant's markdown, not an announcement, so
+  they are not in product or search-hit payloads. A client that strikes a price through uses the fields
+  above. The merchant's input is `Product.discount_percent`: the admin form, the write API, the
+  `minDiscountPercent` and `maxDiscountPercent` filters, the `discountPercent` ordering, and the indexed
+  `discount_percent` of the `discount_percent:desc` ranking rule and the on-offer flag.
+- A release that adds a document field is followed by a reindex
+  ([management commands](search/management-commands.md)).
 
 ## The markdown formula
 
-The markdown reduces the NET price and VAT is charged on what is left:
-`final_price = price * (1 - p) * (1 + vat)`, so a 10% markdown takes 10% off
-what the shopper pays (30.00 net at 24% VAT: 37.20 list, 33.48 with 10% off).
-`Product.discount_value` is the markdown on the net price, `Product.vat_value`
-is the VAT of the price actually charged, and
-`final_price == price - discount_value + vat_value`. The SQL twins in
-`src/product/managers/product.py` follow the same definition. Spells keep the
-prices customers were actually charged: `0051_reprice_discounted_products`
-recorded the move to this formula as an ordinary price drop (the spell closed, a
-new one opened at the new price, the episode re-evaluated by
-`evaluate_reduction`). A product whose current spell did not hold the old
-formula's price carries a promotion; the migration left it to the nightly
-sweep, which re-prices it the same way.
+The markdown reduces the NET price, and VAT is charged on what is left:
+`final_price = price * (1 - p) * (1 + vat)`, so a 10% markdown takes 10% off what the shopper pays (30.00 net at
+24%: 37.20 list, 33.48 with 10% off). `Product.discount_value` is the markdown on the net price,
+`Product.vat_value` is the VAT of the price charged, and `final_price == price - discount_value + vat_value`.
+`product/managers/product.py` has the SQL twins.
 
 ## A product always has a VAT rate
 
-A product without a rate is priced, indexed, snapshotted onto its order lines
-and invoiced at 0%: a wrong Greek invoice. So `Product.vat` is required on every
-write path and its rate cannot be deleted:
+A product without a rate would be priced, indexed, copied onto order lines and invoiced at 0%: a wrong Greek
+invoice.
 
-- **Deleting a `Vat` row in use is refused** (`on_delete=PROTECT`): the model
-  raises `ProtectedError`, and the admin's delete page and its "delete
-  selected" action list the products and offer no confirm button. Move the
-  products to another rate first. There is no API that deletes a rate.
-- **Both product serializers require `vat`** (`ProductSerializer` and
-  `ProductWriteSerializer`; a PATCH may leave it out, never clear it) and the
-  admin form requires it (`blank=False`). The schema's `vat` is required on
-  write and not nullable on read.
-- **The standard rate** is `vat.constants.STANDARD_VAT_RATE` (24%, myDATA
-  category 1): a `Vat` row has only a `value`, so the value is what names the
-  standard row. The demo-store seed uses it and refuses to run without it;
-  `vat` 0007 seeds the row for every store.
-- **`product` 0068 backfills** every product without a rate to the standard
-  row, per store schema, and fails (naming the schema) when a store has such
-  products and no standard row. The products' gross price rises by the rate;
-  the rows are updated in place, so the price records and search documents
-  catch up in the nightly `reevaluate_price_episodes` sweep.
-- **`Product.vat` is NOT NULL in the database** (`product` 0070, the contract
-  step of 0069: `contract_of = [("product", "0069_product_vat_required")]`). It
-  REFUSES to run while any product in the schema (soft-deleted ones included)
-  holds a NULL, with an error naming the schema and the count, before it
-  alters anything; it never fills or guesses a rate. So `Product.vat_percent`
-  is `self.vat.value`, `with_vat_value_annotation` has no NULL case, and
-  `mydata_readiness` does not count NULLs: no code path handles a product
-  without a rate, because none can exist.
-- **`Vat.value` is unique** (`vat` 0010, `vat_value_unique`). A store holding
-  two rows of one rate makes the migration abort with an `IntegrityError`
-  naming the duplicated values and the schema, before anything is built: which
-  row stays is a person's call (move the products of one to the other in the
-  admin, delete the empty row, migrate again). The Vat admin form shows a
-  repeated rate as a form error. This is what makes "the standard row" a
-  lookup (`Vat.objects.get(value=STANDARD_VAT_RATE)` in the demo-store seed)
-  instead of a guess.
+- `Product.vat` is required on every write path and **NOT NULL in the database**.
+- A `Vat` row in use cannot be deleted (`PROTECT`); the admin lists the products and offers no confirm button.
+  There is no API that deletes a rate.
+- Both product serializers require `vat` (a PATCH may leave it out, never clear it), and the admin form does.
+- `Vat.value` is unique, and the admin form shows a repeated rate as an error. The standard rate is
+  `vat.constants.STANDARD_VAT_RATE` (24%, myDATA category 1), and every store has its row, because a `Vat` row
+  has only a value.
+
+## The demo store's price history
+
+The demo catalogue is seeded already marked down, so the rule above would announce nothing. The
+`price-history` step of `manage.py seed_demo_store` (`devtools/demo_price_history.py`) records, for every
+marked-down demo product, a full-price spell from before the look-back window to where the reduction starts.
+The rest comes from `sync_product_prices`, as in the app.
+
+- It is demo-only: it deletes and back-dates spells, which the platform never does, and touches only `demo-`
+  products. Running it again changes nothing.
+- The nightly demo reset (`devtools/demo_account/reset.py`) runs it too. To repair at once:
+
+```bash
+uv run python manage.py seed_demo_store --schema demo --only price-history
+uv run python manage.py seed_demo_store --schema demo --only cache-purge
+```

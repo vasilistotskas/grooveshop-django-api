@@ -61,6 +61,7 @@ from order.exceptions import (
     OrderCancellationError,
     PaymentInProgressError,
     PaymentStatusUnavailableError,
+    PaymentUnreadableError,
 )
 from order.inventory.stock import StockManager
 from order.lifecycle.cancel import OrderCancellation
@@ -85,7 +86,8 @@ logger = logging.getLogger(__name__)
 MAX_ROUNDS = 3
 
 #: How long all the provider calls of one creation may take together, while
-#: its shopper waits. Out of time is "could not be read".
+#: its shopper waits (or staff, ``order.lifecycle.pay_way_change``). Out of
+#: time is "could not be read".
 PROVIDER_SECONDS = 20
 
 #: Why the earlier order was canceled, as its cancellation records it.
@@ -136,9 +138,9 @@ def orders_to_replace(
     Raises ``PaymentInProgressError`` when money was taken for one or is
     being taken, and :class:`AnotherRoundError` when one has a payment that
     is not in *ended*, or the orders to replace are not the ones the quote
-    left out. Runs under the cart row lock, which every settlement and every
-    creation takes first; the order's own lock holds off a cancel or a new
-    payment link.
+    left out. Runs under the cart row lock, which every settlement, every
+    creation and every change of a pay way takes first; the order's own lock
+    holds off a cancel or a new payment link.
     """
 
     found = list(unpaid_orders_of_cart(cart).values_list("pk", flat=True))
@@ -176,8 +178,9 @@ def orders_to_replace(
 def end_payments(
     order_ids: Collection[int], *, budget: CallBudget
 ) -> dict[int, OpenPayment]:
-    """End the payments of the earlier orders *order_ids* at their
-    providers, and return the ones that were ended, by order.
+    """End the payments of the orders *order_ids* at their providers, and
+    return the ones that were ended, by order: for a changed checkout the
+    cart's earlier orders, for a changed pay way the order itself.
 
     Every payment is read before the first one is ended, so an order that
     was paid leaves the links of the others working. One the buyer
@@ -186,8 +189,8 @@ def end_payments(
 
     Raises ``PaymentInProgressError`` when a provider does not confirm that
     nobody can pay an order any more: it was paid, a payment is on its way,
-    or the provider could not be read inside *budget*. No order is canceled
-    then. Nothing was ended either when that shows as the payments are read;
+    or the provider could not be read inside *budget*
+    (``PaymentUnreadableError``). No order is canceled then. Nothing was ended either when that shows as the payments are read;
     when one of several could not be ended, those before it stay ended with
     their hold over, and the next try reads them as ended.
 
@@ -266,7 +269,7 @@ def _read(order: Order, budget: CallBudget) -> PaymentReading:
         try:
             reading = provider.read_payment(order)
         except PaymentStatusUnavailableError as e:
-            raise PaymentInProgressError(
+            raise PaymentUnreadableError(
                 f"the payment of order {order.pk} could not be read"
             ) from e
     if reading.standing == PaymentStanding.IN_PROGRESS:
@@ -285,7 +288,7 @@ def _end(
     try:
         return provider.end_payment(order, reading.payable)
     except PaymentStatusUnavailableError as e:
-        raise PaymentInProgressError(
+        raise PaymentUnreadableError(
             f"the payment of order {order.pk} could not be ended"
         ) from e
 

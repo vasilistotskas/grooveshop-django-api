@@ -793,6 +793,11 @@ class Order(
             self.placed_settlement = self.pay_way.settlement
 
     @property
+    def offline_payment_id(self) -> str:
+        """The ``payment_id`` of an order no provider takes the money of."""
+        return f"offline_{self.uuid}"
+
+    @property
     def placed_offline(self) -> bool:
         """The order was placed to be settled outside an online checkout
         payment: cash on delivery, a carrier-collected payment or a bank

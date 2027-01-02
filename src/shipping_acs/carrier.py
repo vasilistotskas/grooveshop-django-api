@@ -691,6 +691,17 @@ class AcsCarrier(ShippingCarrierInterface):
             order, kind=kind, payload=payload, items=items
         )
 
+    def follow_pay_way(self, shipment: Any, order: Order) -> None:
+        shipment._change_reason = "Payment method of the order changed"
+        shipment.save(
+            update_fields=[
+                *shipment_rows.set_cash(
+                    shipment, taken=shipment_rows.takes_cash(order)
+                ),
+                "updated_at",
+            ]
+        )
+
     def dispatch_create_shipment_task(
         self, order: Order, *, schema_name: str | None = None
     ) -> None:

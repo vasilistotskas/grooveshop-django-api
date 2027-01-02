@@ -225,7 +225,7 @@ class OrderAdmin(
         "Search by order ID, UUID, customer email/name/phone, city, "
         "tracking number, payment ID, ACS or BoxNow voucher, or locker ID."
     )
-    autocomplete_fields = ["country", "region", "pay_way"]
+    autocomplete_fields = ["country", "region"]
     readonly_fields = (
         "uuid",
         # Who the order belongs to is the customer's: set at checkout, or
@@ -248,6 +248,11 @@ class OrderAdmin(
         "payment_status",
         "payment_id",
         "payment_method",
+        # Changed by its own button only (``order.lifecycle.pay_way_change``),
+        # which asks the provider of the old one first, with nothing locked: a
+        # form save left the page the customer had open payable, and the
+        # order unannounced.
+        "pay_way",
         # Kept by the payment ledger (``Overcharge.sync_overcharge``).
         "overcharged_at",
         # Kept by ``order.lifecycle.kept_goods``.
@@ -440,6 +445,7 @@ class OrderAdmin(
         # too (``next_steps.cash_to_confirm``).
         "confirm_offline_payment",
         "complete_order",
+        "change_pay_way",
         "put_sale_back",
         "refund_payment",
         "record_refund_outcome",

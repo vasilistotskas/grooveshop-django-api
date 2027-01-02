@@ -54,6 +54,7 @@ from promotion.factories import PromotionFactory
 from region.factories import RegionFactory
 from tests.utils.checkout import priced, quoted_body
 from tests.utils.concurrency import in_thread, race
+from tests.utils.fake_stripe import FakeStripeClient
 from tests.utils.guest_checkout import STOCK, GuestCheckout
 from tests.utils.legal import shown_legal_documents
 from tests.utils.viva import FakeVivaApi, verified_payment
@@ -520,51 +521,6 @@ class TestNoLinkIsCanceledForAnOrderThatIsRefused:
         assert _unpaid() == [earlier.pk]
 
 
-class _FakeStripe:
-    """``stripe.StripeClient`` over one session and one intent. Expiring
-    or canceling changes them, or answers with *refusal*."""
-
-    def __init__(self, *, session="", unpaid=True, intent="", refusal=None):
-        self.session = session
-        self.unpaid = unpaid
-        self.intent = intent
-        self.refusal = refusal
-        self.ended: list[str] = []
-        self.v1 = SimpleNamespace(
-            checkout=SimpleNamespace(
-                sessions=SimpleNamespace(
-                    retrieve=self._session, expire=self._expire
-                )
-            ),
-            payment_intents=SimpleNamespace(
-                retrieve=self._intent, cancel=self._cancel
-            ),
-        )
-
-    def _session(self, _reference, params):
-        assert params == {"expand": ["payment_intent"]}
-        return SimpleNamespace(
-            status=self.session,
-            payment_status="unpaid" if self.unpaid else "paid",
-            payment_intent=SimpleNamespace(status=self.intent),
-        )
-
-    def _intent(self, _reference):
-        return SimpleNamespace(status=self.intent)
-
-    def _expire(self, reference):
-        self.ended.append(reference)
-        if self.refusal is not None:
-            raise self.refusal
-        self.session = "expired"
-
-    def _cancel(self, reference, params):
-        self.ended.append(reference)
-        if self.refusal is not None:
-            raise self.refusal
-        self.intent = "canceled"
-
-
 class TestStripe:
     @pytest.fixture(autouse=True)
     def _credentials(self):
@@ -579,7 +535,9 @@ class TestStripe:
         ):
             yield
 
-    def _replace(self, fake: _FakeStripe, *, payment_id="", session="cs_1"):
+    def _replace(
+        self, fake: FakeStripeClient, *, payment_id="", session="cs_1"
+    ):
         """Order again with something changed; the new order, or None when
         it was refused, beside the earlier one."""
         checkout = GuestCheckout()
@@ -604,7 +562,7 @@ class TestStripe:
         return new
 
     def test_an_open_session_is_expired(self):
-        fake = _FakeStripe(session="open")
+        fake = FakeStripeClient(session="open")
 
         assert self._replace(fake) is not None
         assert fake.ended == ["cs_1"]
@@ -612,10 +570,10 @@ class TestStripe:
     @pytest.mark.parametrize(
         ("fake", "replaced"),
         [
-            (_FakeStripe(session="expired"), True),
-            (_FakeStripe(session="complete", unpaid=False), False),
+            (FakeStripeClient(session="expired"), True),
+            (FakeStripeClient(session="complete", unpaid=False), False),
             (
-                _FakeStripe(
+                FakeStripeClient(
                     session="complete", intent="requires_payment_method"
                 ),
                 True,
@@ -630,14 +588,14 @@ class TestStripe:
     def test_a_session_stripe_will_not_expire_keeps_the_order(self):
         refusal = stripe.InvalidRequestError("not open", None)
 
-        fake = _FakeStripe(session="open", refusal=refusal)
+        fake = FakeStripeClient(session="open", refusal=refusal)
 
         assert self._replace(fake) is None
 
     def test_stripe_out_of_reach(self):
         refusal = stripe.APIConnectionError("down")
 
-        fake = _FakeStripe(session="open", refusal=refusal)
+        fake = FakeStripeClient(session="open", refusal=refusal)
 
         assert self._replace(fake) is None
 
@@ -646,7 +604,7 @@ class TestStripe:
         [("requires_payment_method", True), ("processing", False)],
     )
     def test_the_orders_own_intent(self, intent, replaced):
-        fake = _FakeStripe(intent=intent)
+        fake = FakeStripeClient(intent=intent)
 
         new = self._replace(fake, payment_id="pi_1", session="")
 

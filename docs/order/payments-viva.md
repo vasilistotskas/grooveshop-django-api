@@ -53,7 +53,8 @@ Differences from the Stripe path that are easy to miss:
   order (``OrderLifecycleService.confirm``, ``Order.confirmed_at`` claimed
   once), and ``order_confirmed`` queues the payment-confirmed email, the
   staff "New order" email and the payment-confirmed toast. A 1798 records
-  the failure and tells no one.
+  the failure and tells no one; for an order that staff changed to cash or a
+  transfer since, it changes nothing ([§4.5](pay-way-change.md)).
 - **The charge is recorded on the payment ledger** ([§7.3](payment-ledger.md))
   once the
   transaction is verified (it belongs to the order, the currency and

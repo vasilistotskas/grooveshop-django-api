@@ -1,0 +1,107 @@
+# Order system: staff change how an order is paid
+
+> Part of [Order / Payment / Shipping / Notification System](index.md), which maps every topic to its file
+> and says which file holds each § number used here.
+
+Source: `src/order/lifecycle/pay_way_change.py` (the step),
+`src/order/admin/change_pay_way_form.py` and `OrderAdmin.change_pay_way` (the
+dialog). Tests: `tests/integration/order/pay_way_change/`,
+`tests/integration/shipping/test_voucher_follows_the_pay_way.py` and
+`test_no_cash_on_a_paid_order.py` beside it.
+
+A card is declined, or a customer asks for it, and staff send the order for
+cash, or the other way round. **"Change payment method"** on the order's page is
+the one way to do it: `change_pay_way(order_id, pay_way_id, by=...)`.
+
+**The change leaves the order as one that was placed with the new pay way, and
+nobody can pay it the old way any more.** Until #1565 the admin's form wrote the
+field and no more: the payment page the customer had open still worked, the
+voucher asked for the whole sum at the door all the same, and the order was
+never announced (#1566).
+
+## The step
+
+1. **With nothing locked**, the payment the order has open is ended at the
+   provider of its OLD pay way, by the code a changed checkout ends one with
+   (`supersede.end_payments`, [§3.2](creation-repeats.md), *Ending a payment*;
+   20 seconds for all its calls). One the provider took is settled as its
+   webhook would (`order.payments.settlement`), and the change is refused.
+2. **Under the locks of the cart, the order and its shipments**, in that order,
+   everything is judged again and written only if the order still records what
+   step 1 read (`OpenPayment`, which holds the pay way too).
+3. **In the same transaction** an order that waits for nothing online is
+   confirmed (`OrderLifecycleService.confirm`, once per order) and its voucher is
+   asked for.
+
+What the order costs is a record and stays: no pay way's fee is added or taken
+off. The dialog says so.
+
+## When it can change
+
+| The order | Answer |
+|---|---|
+| paid, in full or with a part given back | refused: its payment is recorded |
+| its payment went back in full | refused: nothing is due |
+| canceled, returned | refused: closed |
+| a charge of another amount waits for review, or is held | refused: that payment is decided first |
+| unpaid otherwise | the pay ways below are offered |
+
+| The new pay way | Offered |
+|---|---|
+| any | when the order's courier can perform it (`supported_settlements`): no cash at a BOX NOW locker, no payment at a locker for ACS. One switched off at checkout is offered too, and marked: staff agree on a transfer that shoppers are not shown |
+| online | when the customer could open a payment page: the order is PENDING, its payment window still fits one (an hour from its creation by default, and 31 minutes for Stripe), the store holds the provider's credentials. Later, the next sweep would cancel the order before the customer heard of it |
+| one that collects on delivery where the old one does not, or the reverse | not once a voucher was made or asked for (`has_live_voucher`): the parcel carries the old sum. Staff cancel the voucher first |
+
+## The old payment
+
+| At its provider | The change | What becomes of it |
+|---|---|---|
+| never opened | made | nobody is asked |
+| a page that works, its card declined or not | made | ended, and read back |
+| being paid, or its end not confirmed | refused, try again in minutes | as it was |
+| a bank debit that takes days | refused | noted on the order (`record_payment_submitted`) |
+| paid, its webhook late or lost | refused | settled: the order is paid, confirmed and shipped |
+| paid another amount | refused | booked and flagged for review |
+| no answer, or none in time | refused, try again in minutes | as it was |
+| the store's credentials were taken out | refused until the hold and the grace are over, then made | it ends by its own expiry |
+| its pay way was deleted, or taken off without this step | the same, when a hold runs | the same |
+| paid, or another page opened, between the answer and the save | refused | its webhook settles it, or the next try ends it |
+
+A request for a payment page that began before the save records nothing
+(`PaymentStartService.open_hosted_checkout`): its session is ended and the buyer
+gets 409 `order_changed_during_payment`.
+
+Viva does not document what its cancel does while a bank still decides. A
+payment that lands all the same is settled on the order, whatever its pay way
+is: a voucher not made yet then asks for no cash, and the cash of one already
+made raises the overcharge alert ([§7.3](payment-ledger.md)).
+
+## What the order has then
+
+| | paid later (cash, at the locker, transfer) | online |
+|---|---|---|
+| `payment_status` | PENDING: nothing was tried with the new pay way | PENDING |
+| `payment_id` | `Order.offline_payment_id` | none |
+| `payment_hold_expires_at` | none | `payment_hold.deadline`: staff tell the customer until when they can pay |
+| announced | now, if it never was: the customer's and the team's email and the in-app note | when it is paid |
+| cart | the order's lines leave it, if it was not announced before | kept |
+| voucher | asked for, if the order waited for an online payment or was not announced | refused until it is paid |
+| sweep ([§7.1.1](cancel.md)) | never cancels it | cancels it unpaid |
+
+The note on the order's history says who changed it, from what to what. An
+order announced before is not announced again, and no email tells its customer
+of the change: the dialog says so.
+
+**The voucher.** What a courier collects was fixed at checkout. The change
+writes it again on a shipment with no live voucher
+(`ShippingCarrierInterface.follow_pay_way`): the COD product of ACS, the
+`paymentMode` of BOX NOW, and the sum to nothing, because it is written as the
+voucher is requested.
+
+## Who else could change it
+
+Nobody: the field is read-only on the admin's form, in no list action, in no
+write serializer (`OrderWriteSerializer.read_only_fields`) and in no action of an
+AI app, and no command or task writes it on a placed order. Deleting a pay way
+empties it on its orders (`SET_NULL`): such an order counts as one paid offline,
+what its customer still pays is settled, and its voucher asks for no cash.

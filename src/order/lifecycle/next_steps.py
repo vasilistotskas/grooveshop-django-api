@@ -14,7 +14,11 @@ from django_stubs_ext import StrOrPromise
 from loyalty.services import LoyaltyService
 from order.accounting.mydata import config as mydata_config
 from order.enum.document_type import OrderDocumentTypeEnum
-from order.enum.status import OrderStatus, PaymentStatus
+from order.enum.status import (
+    SETTLED_PAYMENT_STATUSES,
+    OrderStatus,
+    PaymentStatus,
+)
 from order.lifecycle.confirmation import payment_went_through
 from order.lifecycle.service import ALLOWED_TRANSITIONS
 from order.models.order import Order
@@ -101,8 +105,10 @@ def payment_note(order: Order) -> StrOrPromise:
         )
     if order.payment_status == PaymentStatus.REFUNDED:
         return _("Its payment went back to the customer.")
+    # A card that was refused before the order was sent for cash says nothing
+    # of the cash.
     if (
-        order.payment_status == PaymentStatus.PENDING
+        order.payment_status not in SETTLED_PAYMENT_STATUSES
         and order.pay_way is not None
         and order.pay_way.is_collected_on_delivery
     ):

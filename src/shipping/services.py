@@ -199,6 +199,16 @@ class ShippingService:
         )
 
     @classmethod
+    def follow_pay_way(cls, order: Order) -> None:
+        """Make the vouchers still to be requested for *order* collect what
+        its pay way says now (:meth:`ShippingCarrierInterface.follow_pay_way`).
+        The caller holds the order and its shipments locked
+        (``shipping.locks.lock_order_and_shipments``)."""
+        for adapter, shipment in cls._stored_shipments(order):
+            if not adapter.has_live_voucher(shipment):
+                adapter.follow_pay_way(shipment, order)
+
+    @classmethod
     def dispatch_create_shipment_task(cls, order: Order) -> None:
         """Fire the provider's create-shipment Celery task.
 

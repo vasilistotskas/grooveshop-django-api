@@ -299,7 +299,8 @@ def failed_payment_orders() -> QuerySet[Order]:
     """PENDING orders with a failed online payment or a missing pay way.
 
     A missing pay way can be a deleted online method. With an explicit
-    offline method the store still expects payment outside checkout.
+    offline method the store still expects payment outside checkout: staff
+    changed it (``order.lifecycle.pay_way_change``).
 
     The sweep's second bucket: a failed attempt does not end the payment
     (another card on the same PaymentIntent, a retry on the same Viva

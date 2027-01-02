@@ -22,6 +22,7 @@ is `payment-ledger.md`. Read the file for what you are changing, then
 | 3.4 to 3.7 | [`creation-records.md`](creation-records.md) | what an order stores when it is placed: acquisition source, VAT rate per line, legal acceptance, the line's name and SKU |
 | 4 | [`payments.md`](payments.md) | Stripe or cash on delivery, and what every provider shares: per-tenant credentials, webhooks, fees, provider refunds, disputes |
 | 4.3 | [`payments-viva.md`](payments-viva.md) | Viva Wallet: settlement and its checks, the webhook events (payment, refund, failure, fee), the return page, a lost webhook read back from Viva |
+| 4.5 | [`pay-way-change.md`](pay-way-change.md) | staff change how a placed order is paid: when they can, what becomes of the old payment, of the voucher and of the announcement: the tables of cases |
 | 5, 5.0, 5.3, 5.4 | [`shipping.md`](shipping.md) | the rules every carrier shares (the lock order included), shipping prices (`ShippingRate`), adding a carrier, operational alert emails |
 | 5.1 | [`shipping-acs.md`](shipping-acs.md) | `src/shipping_acs/`: vouchers, the voucher hold, pickup lists, tracking polls, COD payouts, the concurrency cap |
 | 5.2 | [`shipping-boxnow.md`](shipping-boxnow.md) | `src/shipping_boxnow/`: parcels, the webhook, the cancel rule, compartment sizes |
@@ -50,7 +51,8 @@ Keep each file well under 40,000 characters and its lines short: wrap
 prose, and put a paragraph under its table, never in a cell. A file that
 outgrows the limit is split on a subject, and this table gains a row.
 
-Last refresh: 2026-12-28 (staff record the cash another courier company
+Last refresh: 2027-01-02 (one step changes how a placed order is paid,
+[§4.5](pay-way-change.md)). Before that, 2026-12-28 (staff record the cash another courier company
 collected, [its file](other-couriers-cash.md); a receipt is not canceled in myDATA while a credit of it is in
 force, and staff issue another after it, [§7.4](fiscal-receipt-canceled.md)). Before that,
 2026-12-27 (an order goes by the parcel it follows, and only a

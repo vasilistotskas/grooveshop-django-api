@@ -237,9 +237,9 @@ locks stock.
   or toast, [§6](emails-and-notifications.md)) while its stock and holds are
   released. A `PENDING` order whose payment FAILED is swept only if its
   current pay way is online or missing (a deleted pay way may have been
-  online). After a switch to courier cash, carrier collection or bank
-  transfer the store still expects payment ([§4.4](payments.md)), so the
-  sweep leaves the order open. A failure qualifies for the sweep
+  online). One that staff changed to courier cash, carrier collection or a bank
+  transfer ([§4.5](pay-way-change.md)) still expects its payment
+  ([§4.4](payments.md)), so the sweep leaves the order open. A failure qualifies for the sweep
   `ORDER_AUTO_CANCEL_FAILED_PAYMENT_MINUTES`
   (default 30) after the failure: a failed attempt does not end the payment,
   the shopper may confirm the same PaymentIntent with another card or retry the
@@ -274,7 +274,8 @@ locks stock.
   counts `skipped_open`. The cancel itself is decided on the payment the order
   recorded before the provider was read (`OpenPayment`): under the row lock it
   is refused when another link or intent was recorded meanwhile, and the next
-  run reads that one.
+  run reads that one. It is refused too when staff changed the order's pay way
+  meanwhile: a run reads its orders once and can take minutes.
 - **What a client reads.** The order detail (`OrderDetailSerializer`:
   the owner's and staff's `GET /order/{id}`, the guest route
   `GET /order/uuid/{uuid}`, the agent gateway's

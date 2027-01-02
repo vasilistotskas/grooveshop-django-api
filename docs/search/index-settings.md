@@ -118,7 +118,9 @@ in the project uses it. To use it:
    Without this the engine rejects the filter: no free-text field is filterable.
 
 ```python
-ProductTranslation.meilisearch.filter(name__contains="laptop", language_code="en")
+ProductTranslation.meilisearch.filter(
+    name__contains="laptop", language_code="en"
+)
 # name CONTAINS "laptop"
 ```
 

@@ -6,44 +6,151 @@ paths:
 
 # Domain patterns
 
-- **Order / payment / shipping / notification system**: the reference is [`docs/order/`](../../docs/order/index.md), one file per subject — state machines, creation paths, payments, each carrier, email + WS dedup, cancel and refund, the payment ledger, myDATA, critical invariants, common-task playbook. `docs/order/index.md` says which file to read for which change; read that file and `docs/order/invariants.md` first before changing anything in `src/order/`, `src/shipping_acs/`, `src/shipping_boxnow/`, or `src/pay_way/`.
-- **ACS debugging**: see [`docs/acs-debugging.md`](../../docs/acs-debugging.md) — every ACS call is logged once (`acs_alias`, `outcome`, `duration_ms`, `http_status`, `error_message`, the voucher/pickup identifiers) and written to `AcsApiCall` by `AcsClient._call`; every pickup-list attempt leaves an `AcsPickupListRun`; the shipment admin has a Diagnostics timeline. Read it before debugging an ACS incident; credentials never reach either record.
-- **Turnover report**: see [`docs/turnover-report.md`](../../docs/turnover-report.md) — the legal κύκλος εργασιών: goods, shipping and fees net of VAT, an order counted when it left the store (`Order.shipped_at`), less returns in the month they happened; quarter/month/week/day buckets, year-over-year, breakdowns, CSV and XLSX. `src/order/reporting/turnover.py` holds the one definition and the SQL, `OrderVatLine` (written at checkout by `order.vat_snapshot` from the receipt's own `order_vat_lines`) is what it reads, `Sales -> Turnover` shows it behind `order.view_turnover_report` (store ADMIN/OWNER) and the store dashboard's revenue reads the same module. `src/order/reporting/month_edges.py` names the receipts and credit documents myDATA has in another month. Read it before adding another sales figure so the two cannot disagree.
-- **Management profit report**: see [`docs/profit-report.md`](../../docs/profit-report.md) — net revenue (turnover) less the cost of goods sold (`OrderItem.unit_cost`, copied from `Product.cost_price` at sale), provider fees (`PaymentTransaction.fee`: Stripe balance transaction, Viva event 1799) and `Expense` rows; never an estimate, with cost and fee coverage shown. `src/order/reporting/profit.py` holds the definition; the profit report, the expenses and the cost price are the store OWNER's alone (`tenant.role_scopes.OWNER_ONLY_PERMISSIONS`). Read it before adding a cost or a fee input.
-- **Product recommendations**: see [`docs/recommendations-engine.md`](../../docs/recommendations-engine.md) — typed `ProductRelation`, the strategy registry (`is_available` declines rather than returning noise), two-stage retrieval into `RecommendationCandidate`, the Greek embedding measurements and the TEI-vs-in-process decision, plan tiers, and the playbook for adding a strategy/surface/preset. Read it before touching `src/recommendation/`, `src/product/models/relation.py`, or the `cart` surface.
-- **Blog related posts**: see [`docs/blog-related-posts.md`](../../docs/blog-related-posts.md) — the strategy chain (`RELATED_POSTS_STRATEGIES`: shared title words, then the category's newest, then tags), how the weighted chain merges ids in order, and why shared words are ranked in Postgres. Read it before touching `src/blog/strategies/`.
-- **The YouTube videos a store's texts embed (`src/videos/`)**: see [`docs/youtube-videos.md`](../../docs/youtube-videos.md) — YouTube's developer policies bind every page that embeds a video, so `videos.texts` finds them in every rich text (a new `RichTextField` is covered by itself), one platform key (`YOUTUBE_DATA_API_KEY`) looks them up, a daily refresh and a purge keep inside YouTube's 30-day limit, and a serializer whose `translations` carry a rich text mixes in `EmbeddedVideosMixin` (`embeddedVideos`: `madeForKids`, null when not known, never no; a test fails for one that does not). `src/core/utils/embeds.py` is the one reading of a YouTube embed, kept equal to the storefront's `parseYouTubeEmbed`. Read it before touching either.
-- **Product pricing and the EU Omnibus prior price**: see [`docs/product-pricing.md`](../../docs/product-pricing.md) — price spells, the frozen reduction episode on `Product`, every path that records a price change, the lower price everybody was offered ([`docs/offered-prices.md`](../../docs/offered-prices.md): amounts given once, published codes, and the price and earlier price on an offer's row of the product page), the backfill, and the `priorPrice` / `announcedDiscountPercent` API fields. Read it before touching `Product.save`, `final_price`, VAT rates, or what a promotion does to a listed price; a price field must never change through `queryset.update()`. The price per kilogram or litre the law asks for beside a price is worked out from that price ([`docs/price-per-unit.md`](../../docs/price-per-unit.md)).
-- **The store's answer to a review (`src/product/review_answers.py`)**: see [`docs/review-answers.md`](../../docs/review-answers.md) — the only writer of `ReviewAnswer`, what an answer may not hold (`core.utils.links.first_link`, `core.utils.redaction.first_contact_detail`), when shoppers see it, the one notice to a customer who asked for it, and why its history goes with the review. Read it before adding another way to write one.
-- **What several promotions take off a cart (`src/promotion/engine/`)**: see [`docs/promotions.md`](../../docs/promotions.md) — promotions that do not combine compete per line of the cart, `src/promotion/engine/lines.py` decides who holds each line (pure, held against a brute-force reference), and no line gets less than its product page shows. Read it before changing a benefit, a condition or `stackable`; the case table there is the test.
-- **IndexNow (`src/indexnow/`)**: see [`docs/indexnow.md`](../../docs/indexnow.md) — the per-store `INDEXNOW_ENABLED` switch (off by default), the key on `Tenant.indexnow_key` served as `indexnowKey` on `tenant/resolve` for the storefront's `/<key>.txt`, the queue the signals fill and the 30-minute task that sends one POST per store, and the protocol facts it was built from. Read it before touching how a product, post, category or builder page is announced.
-- **Catalogue files (`src/product/catalogue/`)**: see [`docs/catalogue-files.md`](../../docs/catalogue-files.md) — one list of columns (`columns.py`) for the export, the import and the file's instructions; `jobs.py` writes exports and `imports.py` imports; another shop's export becomes rows of our columns in `sources.py` and its adapter (`woocommerce/`, [`docs/catalogue-woocommerce.md`](../../docs/catalogue-woocommerce.md)), and what it does not say is asked, never guessed; nothing changes a product before Apply on the preview, and `changes.save_changes` and `changes.create_product` are the one writer; `undoing.py` takes an import back (a foreign key to `Product` that is a part of it, not a use, goes in `uses._OWN`); `fetching.py` fetches the pictures after the rows, only through `safe_fetch`, and never says why an address was refused; `names.py` says what a name in a file means (`#12` is a row by its id); the cost price is in a file only for a holder of `product.manage_cost_price`.
-- **Redirects (`src/redirects/`)**: see [`docs/redirects.md`](../../docs/redirects.md) — a redirect answers only where the storefront would answer 404, the source and target forms are shared with the storefront (`tests/fixtures/redirects/redirect-cases.json`), a target stays on the store, and `src/redirects/services.py` keeps the active ones free of loops and chains. Read it before touching either side.
-- **Staging refresh anonymisation**: `manage.py staging_anonymise` (`src/devtools/anonymise/`) replaces every customer identity in a database restored from production, staging only. See [`docs/staging-anonymise.md`](../../docs/staging-anonymise.md). A new model must be given a `Scrub`, a `Delete` or a `NOT_PERSONAL` entry in `src/devtools/anonymise/rules.py`, and a new e-mail/phone/IP field a rule or a `NOT_PERSONAL_FIELDS` reason; `tests/unit/devtools/test_anonymise_covers_every_model.py` fails until you do.
-- **Store settings (`src/core/store_settings.py`)**: read every django-extra-settings value through `store_setting(name)` / `store_settings(names)` (one `get_many` for all the names, so a payload of 28 settings is one Redis round trip), never `Setting.get` with a literal default. A missing row reads as its value in `settings.EXTRA_SETTINGS_DEFAULTS`, the one place a default lives, and an undeclared name raises. Validate a setting where it is saved (a `"validator"` path on its declaration, synced to every store on migrate by `src/tenant/settings_metadata.py`) instead of replacing a bad value at the read. A setting with structure is a serializer in `src/core/store_setting_shapes.py` (`STRUCTURED_SETTINGS`): the same class validates the save and describes the typed value `GET /settings/public` serves, so never hand-write a validator or a client parser for one (`docs/store-features.md`). What an owner reads about a setting (name, text, subject, unit, in Greek and English) is declared beside it, written from the code that reads it, and never stored in a store's row (`src/admin/setting_texts.py`). Tests patch `extra_settings.models.Setting.get` or write rows, never a module's own reader.
-- **Referral rewards (`src/loyalty/referrals.py`)**: see [`docs/loyalty-referrals.md`](../../docs/loyalty-referrals.md) — two store settings, off by default; the code kept at signup from the `X-Referral-Code` header; the one decision per friend when their first order completes, its refusals, and how a refund takes both rewards back. Read it before touching `process_order_points`, `reverse_order_points` or what an account's deletion leaves.
-- **Store features (`src/tenant/features.py`)**: see [`docs/store-features.md`](../../docs/store-features.md) — the one table behind `TenantConfig.features` and the 404 gates, the classification of every `*_ENABLED` setting, and the checklist for adding a feature, plus how the store admin shows a feature (`src/admin/features.py`: one rule, setup vs record pages, `Gate`, `FeatureInline`; a new feature-owned admin page or inline is declared there). Read it before adding a switch a client has to honour.
-- **Store-editable texts (`src/texts/`)**: see [`docs/store-texts.md`](../../docs/store-texts.md) — the storefront owns the catalogue and the message syntax, Django asks it (`src/texts/storefront.py`) and refuses a save it cannot check; `src/texts/services.py` is the only writer; a save moves the cache generation and the `store_texts` surface. Read it before touching `src/texts/` or adding a text surface (emails).
-- **Image uploads (`src/core/uploads.py`)**: see [`docs/image-uploads.md`](../../docs/image-uploads.md) — every image upload passes `validate_servable_image`: the media service's own per-format byte caps and pixel limit, vendored from its `contract/image-limits.json` (pinned, drift-checked by `.github/scripts/sync_upstream_sources.py`), never written down a second time. `ImageAndSvgField` (admin form and, through `CoreConfig.ready`, every `ModelSerializer`), TinyMCE and the builder's media library all call it; `FILE_UPLOAD_MAX_MEMORY_SIZE` is a memory threshold, not a size policy. A photo over its cap or the pixel budget is shrunk (`src/core/image_normalise.py`) rather than refused, and GPS is stripped from every raster. Read it before adding an upload path or a size limit.
-- **Uploaded files nothing uses (`src/core/unreferenced_files.py`)**: see [`docs/unreferenced-files.md`](../../docs/unreferenced-files.md) — one weekly sweep for every public upload; a file goes once every weekly check for 60 days has found no text column naming it, and only where the store setting is on. Never delete a replaced file by hand in a view or a signal: rows share files. Profile photos are the one exception: erasure owes their removal, so `UserAccount.save` and the account's deletion record them for `src/user/services/photo_removal.py` ([`docs/gdpr-erasure.md`](../../docs/gdpr-erasure.md)). A new public file field uploads below `uploads/`; a document that must be kept uses a private storage. A column of a new database type stops the sweep until it is classified there.
-- **Fetching a URL someone else chose (`src/core/net/safe_fetch.py`)**: never `requests.get` a provider- or merchant-supplied URL; use `safe_fetch(url, max_bytes=...)` (public addresses only, connection pinned to the checked IP, 3 redirects re-checked, 5/15/30 s, a streamed byte cap). See [`docs/safe-fetch.md`](../../docs/safe-fetch.md) for the rules and which errors retry.
-- **Storefront page builder (`src/builder/`)**: see [`docs/builder/index.md`](../../docs/builder/index.md) — documents with drafts, immutable versions and releases (a publish is one release, a rollback another), validated against the storefront's block catalogue (`src/builder/storefront.py`; no catalogue, no save), `src/builder/services/` the only writer, a release moves the cache generation and the `builder` surface, the public read is cached per release. Read it before touching `src/builder/` or adding a block rule.
-- **The forms a store makes in the page builder (`src/builder/forms.py`, `src/forms/`)**: see [`docs/builder/forms.md`](../../docs/builder/forms.md) — the block types and setting names Django reads are the contract with the storefront; an answer is checked against the form as it was RELEASED (`published.released_document`), kept with its questions as they were asked, never with an address of the visitor's connection; `src/forms/answering.py` is the only writer. Read it before adding a field, a limit or a place an answer is sent to.
-- **allauth headless OpenAPI (`allauth-schema.yml`)**: see [`docs/allauth-schema.md`](../../docs/allauth-schema.md) — the storefront generates its all-auth parsers from it; `manage.py allauth_schema` writes it from allauth's own specification adapted to our adapter and settings, CI and the API-contract workflow check it, and `tests/integration/user/test_allauth_response_contract.py` holds our real endpoints to it. Regenerate it after touching `TenantHeadlessAdapter`, `ACCOUNT_SIGNUP_FIELDS`, the signup form or an allauth bump.
-- **API error contract (`src/core/api/exception_handler.py`)**: see [`docs/error-contract.md`](../../docs/error-contract.md) — every raised error carries a stable `code` (and validation errors a per-field `fields`), codes are passed as `code=` and never through `_()`, and which modules are coded so far. Read it before adding a `ValidationError`/`APIException` a client has to react to.
-- **Platform-wide documentation** lives in the sibling `grooveshop-docs/` repository (published at `docs.grooveshop.space`): architecture, multi-tenancy, end-to-end flows and operations under `src/dev/`, the bilingual tenant-admin guide under `src/admin/`. The files in this repo's `docs/` folder are copied into that site at build time, so keep editing them here. A behaviour change that a docs page describes ships with the doc change.
-- **Client IP and throttle identity (`src/core/client_ip.py`)**: never read `REMOTE_ADDR`, `X-Forwarded-For` or `X-Real-IP` directly to identify a caller; use `edge_client_ip(request)` or `client_ip_or_peer(request)`. Read [`docs/client-ip.md`](../../docs/client-ip.md) before touching throttles or anything keyed on an address.
-- **Transactional email rendering (`src/core/templates/emails/**`)**: admin-authored WYSIWYG/HTML model fields (e.g. `PayWay.instructions` and `PayWay.confirmation_note` — a `core.fields.rich_text.RichTextField`, a `tinymce.models.HTMLField` that `BaseModelAdmin.formfield_overrides` gives the `AdminTinyMCE` editor, so it holds HTML) must render as `{{ field|safe }}` in `.html` templates, after `core.utils.sanitize.resolve_relative_urls` in the context (a link is stored as typed, and an email has no address to resolve a path against; `docs/rich-text.md`), and `{{ field_text }}` in `.txt` templates, where `field_text` is pre-built with the context (`order.emails.customer._pay_way_rich_text` for a pay way's fields) via `unescape(strip_tags(field))`. A `.txt` body is rendered with autoescaping off (`emails.render.render_template`), so plain text reaches the customer as typed ("A & B", not "A &amp; B"); the `.html` part keeps Django's autoescaping. Escaping such a field (e.g. `|linebreaksbr`) renders literal `<div>` tags to the customer.
-- **Rich text (`src/core/fields/rich_text.py`)**: every admin-authored HTML column is a `RichTextField`; its `pre_save` refuses content the policy would lose, sanitises, drops headings that show nothing, and records each uploaded image's real size as `data-natural-width`/`data-natural-height` (never in `width`/`height`, which are the author's layout). `manage.py normalise_rich_text` backfills. See [`docs/rich-text.md`](../../docs/rich-text.md).
-- **Order emails (`src/order/emails/`)**: each order email is an `EmailType` declared there (`customer.py`, staff payment and refund alerts in `ops.py`), with its `build_context` and `sample`; the sending task calls `send_email` and the admin email preview (`src/emails/preview.py`) calls `emails.render.render` for the same type, so a task never builds its own message. What keeps one from going out twice is `order.communications.email_claim.EmailClaim` ([`docs/order/email-claim.md`](../../docs/order/email-claim.md)), never a flag of the task's own; staff send one again through `order.communications.send_again` ([`docs/order/email-again.md`](../../docs/order/email-again.md)). A subject is a msgid on the type, nowhere else. Read lines and other translated rows inside the builder's `translation.override` (parler fixes a model's language when it is created). Marketing mail (re-engagement, abandoned cart, product alerts, the review reminder `order.review_request` sent `REVIEW_REQUEST_DELAY_DAYS` days after delivery) is a `Kind.MARKETING` type, and `EmailOptOut` is its one opt-out gate: `send_email` reads it, no task filters on `UserAccount.marketing_opted_out_at` (account state only). Each marketing type states its `basis` (`MarketingBasis`): a refusal at the checkout (`marketingOptOut`) or the sign-up (`marketing_opt_out`) stops only the types sent without consent. A customer lifts an opt-out through `PATCH /api/v1/user/email-preferences` (`user.services.subscription.set_marketing_preferences`; with `set_address_preferences`, a guest's confirmed alert, the only lifting writers; staff only record), and an alert by a signed-in customer who opted out is a `409 email_opted_out`. A guest's alert is a double opt-in (`src/product/alerts.py`): every guest request answers the same `202`, the alert starts INACTIVE and is activated by a POST of the signed, store-scoped token in its confirmation email, which also lifts that address's opt-out of the alert's type. See `docs/order/emails-and-notifications.md` (§6) and `docs/emails/index.md`.
-- **Email pipeline (`src/emails/`)**: see [`docs/emails/index.md`](../../docs/emails/index.md) — the `EmailType` registry, `send_email` (gates, the store's switch, recipients, marketing opt-out, headers, header safety), `EmailSwitch`/`EmailOptOut`, `EmailLog` (a row for every send, skip and failure, written by `src/emails/log.py`: a keyed hash and a masked address, never an address or a body; `EMAIL_LOG_RETENTION_DAYS`), and the golden files that pin every order email as it is sent. `emails.transport` builds and sends the pipeline's messages, and `tests/unit/emails/test_only_transport_sends.py` fails for any other module that builds a message or calls `send_mail`/`mail_admins`. Every domain declares its types in `src/<app>/emails.py` (order, product, blog, giftcard, b2b, contact, user, cart, and allauth's 20 mails in `src/user/emails.py`, and the platform's own `platform.*` types, the ops alerts among them, in `src/tenant/emails.py`, sent from `public`) through `emails.declare`, each move keeping `tests/integration/emails/golden/` equal. Read it before adding or changing an email.
-- **Translation cache**: `PARLER_ENABLE_CACHING` is off: parler's Redis copy costs more than the Postgres row it copies (a prefetched translation is SET once per object on every request) and a queryset `.update()` bypasses its invalidation. Anything that lists translated rows prefetches them: `with_translations()`, and in the admin the model's own translations are prefetched by `BaseModelAdmin` while `prefetch_translations = ("product__translations",)` names related rows a column or `__str__` reads; list-filter dropdowns use `admin.filters.RelatedDropdownFilter`, never Unfold's. `tests/unit/admin/test_changelist_query_growth.py` fails for an admin that misses one.
-- **Translations**: `core.models.TranslatableModel` (django-parler's, whose deleted rows keep their texts) on Product, BlogPost, Category, LoyaltyTier, etc. A name reads a text with `safe_translation_getter(field, any_language=True)` and has words for a row without one (`tests/unit/core/test_names_of_translated_rows.py`). Languages: el (default), en. Factories create translations for all languages.
-- **Audit history**: django-simple-history on models
-- **Tree structures**: django-mptt `TreeForeignKey` for ProductCategory, BlogCategory
-- **Monetary fields**: django-money `MoneyField` for prices, totals. Default currency: EUR
-- **Stock management**: `StockReservations` with atomic `reserve_cart_stock()` (replaces the cart's own holds, so a cart never blocks itself)/`release_reservation()` using `select_for_update()` to prevent overselling under concurrent requests. `StockReservation` model with TTL (the store's `STOCK_RESERVATION_TTL_MINUTES`). `StockLog` for audit trail.
-- **Computed properties**: Models check `__dict__` for annotation values before falling back to DB queries (e.g. `likes_count`, `review_average`). A product's `likes_count`, `reviews_count` and `review_average` are correlated subqueries (`src/product/managers/product.py`), never `Count`/`Avg` joins: an aggregate join puts every other annotation into the GROUP BY, and `with_offer_kind`'s promotion subplan then runs once per joined favourite x review row. Add no aggregate join to a queryset that also carries `with_offer_kind`; `tests/unit/product/managers/test_product_count_annotations.py` fails on a `GROUP BY`.
-- **Meilisearch indexing**: Models inherit `IndexMixin` with a `MeiliMeta(IndexMixin.MeiliMeta)` class defining filterable/searchable/sortable fields, ranking rules, synonyms, typo tolerance. `meili_filter()` controls indexing eligibility. `get_additional_meili_fields()` adds computed fields.
-- **Greeklish search**: handled at *index time* (`src/search/transliteration.py`); queries reach Meilisearch verbatim and are never rewritten into variants. Read [`docs/search/greeklish.md`](../../docs/search/greeklish.md) before touching transliteration, `MeiliMeta` search settings or `src/search/views/`.
-- **Product search facets**: [`docs/search/facets.md`](../../docs/search/facets.md) — disjunctive counts (`FacetGroup`), the `sidebarFacets` ranges (`StatsBaseline`) and what counts as a search for analytics. Read it before changing how `src/search/views/product.py` builds facets.
+Find your area, read its document before you change it, and follow the rules listed under it.
+
+## Orders, payments and shipping
+
+- **Orders, payments, carriers, order emails, notifications, myDATA.** Before you change `src/order/`,
+  `src/shipping_acs/`, `src/shipping_boxnow/` or `src/pay_way/`, read [`docs/order/index.md`](../../docs/order/index.md)
+  (which file to read for which change), that file, and
+  [`docs/order/invariants.md`](../../docs/order/invariants.md).
+- **Debugging ACS:** read [`docs/acs-debugging.md`](../../docs/acs-debugging.md) first. Every call is logged and
+  written to `AcsApiCall`, every pickup-list attempt leaves an `AcsPickupListRun`, and no credential reaches either.
+- **Stock:** reserve with `StockReservations` (`reserve_cart_stock()`, `release_reservation()`), which locks with
+  `select_for_update()`. `reserve_cart_stock()` replaces the cart's own holds, so a cart never blocks itself. A hold
+  lasts `STOCK_RESERVATION_TTL_MINUTES` (store setting) and `StockLog` is the audit trail.
+
+## Sales figures
+
+- **Turnover** ([`docs/turnover-report.md`](../../docs/turnover-report.md), `src/order/reporting/turnover.py`): the one
+  definition of net sales, read by `Sales -> Turnover` and the store dashboard. Read it before you add another
+  sales figure, so two figures cannot disagree.
+- **Profit** ([`docs/profit-report.md`](../../docs/profit-report.md), `src/order/reporting/profit.py`): never an
+  estimate; the report, expenses and cost price are the store Owner's alone. Read it before you add a cost or fee
+  input.
+
+## Catalogue
+
+- **Prices** ([`docs/product-pricing.md`](../../docs/product-pricing.md), [offered prices](../../docs/offered-prices.md),
+  [price per unit](../../docs/price-per-unit.md)): read it before you touch `Product.save`, `final_price`, VAT rates
+  or what a promotion does to a listed price. **Never change a price field with `queryset.update()`.**
+- **Promotions** ([`docs/promotions.md`](../../docs/promotions.md), `src/promotion/engine/`): read it before you change
+  a benefit, condition or `stackable`. No line gets less than its product page shows.
+- **Catalogue files and imports** ([`docs/catalogue-files.md`](../../docs/catalogue-files.md),
+  [WooCommerce](../../docs/catalogue-woocommerce.md), `src/product/catalogue/`): nothing changes a product before
+  Apply, and `changes.save_changes` and `changes.create_product` are the only writers. An import never guesses what a
+  file does not say. Pictures are fetched only through `safe_fetch`, and an address's refusal reason is never shown.
+  The cost price is in a file only for a holder of `product.manage_cost_price`. A foreign key to `Product` that is a
+  part of it, not a use of it, goes in `uses._OWN`, or undoing an import counts it.
+- **Recommendations** ([`docs/recommendations-engine.md`](../../docs/recommendations-engine.md)): read it before you
+  touch `src/recommendation/`, `src/product/models/relation.py` or the `cart` surface.
+- **Review answers** ([`docs/review-answers.md`](../../docs/review-answers.md), `src/product/review_answers.py`): it is
+  the only writer of `ReviewAnswer`. Read it before you add another way to write one.
+- **Search:** Greeklish is transliterated at index time, and queries reach Meilisearch verbatim. Read
+  [`docs/search/greeklish.md`](../../docs/search/greeklish.md) before you touch transliteration, `MeiliMeta` search
+  settings or `src/search/views/`, and [`docs/search/facets.md`](../../docs/search/facets.md) before you change how
+  `src/search/views/product.py` builds facets.
+
+## Store settings and features
+
+- **Store settings:** read every django-extra-settings value with `store_setting(name)` or `store_settings(names)`
+  (`src/core/store_settings.py`), never `Setting.get` with a literal default. Defaults live only in
+  `settings.EXTRA_SETTINGS_DEFAULTS`, and an undeclared name raises.
+  - Validate on save with a `"validator"` path on the declaration, not by replacing a bad value on read.
+  - A structured setting is a serializer in `src/core/store_setting_shapes.py` (`STRUCTURED_SETTINGS`). It validates
+    the save and describes the typed value `GET /settings/public` serves, so never hand-write a validator or a
+    client parser.
+  - The Greek and English text an owner reads goes in `src/admin/setting_texts.py`, never in a store's row.
+  - Tests patch `extra_settings.models.Setting.get` or write rows, never a module's own reader.
+- **Store features** ([`docs/store-features.md`](../../docs/store-features.md), `src/tenant/features.py`): read it before
+  you add a switch a client has to honour. Declare a feature-owned admin page or inline in `src/admin/features.py`.
+- **Store texts** ([`docs/store-texts.md`](../../docs/store-texts.md)): read it before you touch `src/texts/` or add a
+  text surface such as emails. `src/texts/services.py` is the only writer.
+- **Referral rewards** ([`docs/loyalty-referrals.md`](../../docs/loyalty-referrals.md), `src/loyalty/referrals.py`): read
+  it before you touch `process_order_points`, `reverse_order_points` or what deleting an account leaves.
+
+## Content
+
+- **Page builder** ([`docs/builder/index.md`](../../docs/builder/index.md), `src/builder/`): read it before you touch it
+  or add a block rule. Without the storefront's catalogue nothing saves, and `src/builder/services/` is the only
+  writer.
+- **Forms** ([`docs/builder/forms.md`](../../docs/builder/forms.md), `src/builder/forms.py`, `src/forms/`): read it before
+  you add a field, a limit or a destination for an answer. Block types and setting names are a contract with the
+  storefront, and `src/forms/answering.py` is the only writer.
+- **Rich text** ([`docs/rich-text.md`](../../docs/rich-text.md)): every admin-authored HTML column is a `RichTextField`
+  (`src/core/fields/rich_text.py`).
+- **YouTube embeds** ([`docs/youtube-videos.md`](../../docs/youtube-videos.md), `src/videos/`): YouTube's developer
+  policies bind every page that embeds a video. A serializer whose `translations` carry rich text mixes in
+  `EmbeddedVideosMixin`, and a test fails one that does not. Keep `src/core/utils/embeds.py` equal to the
+  storefront's `parseYouTubeEmbed`.
+- **Blog related posts** ([`docs/blog-related-posts.md`](../../docs/blog-related-posts.md)): read it before you touch
+  `src/blog/strategies/`.
+- **Redirects** ([`docs/redirects.md`](../../docs/redirects.md), `src/redirects/`): read it before you touch either side.
+  The source and target forms are shared with the storefront (`tests/fixtures/redirects/redirect-cases.json`).
+- **IndexNow** ([`docs/indexnow.md`](../../docs/indexnow.md), `src/indexnow/`): read it before you change how a product,
+  post, category or builder page is announced.
+
+## Email
+
+- **Pipeline** ([`docs/emails/index.md`](../../docs/emails/index.md), `src/emails/`): read it before you add or change an
+  email. Each app declares its types in `src/<app>/emails.py`, and the goldens in `tests/integration/emails/golden/`
+  stay equal. Only `emails.transport` builds and sends, and a test fails any other module.
+- **Order emails** (`src/order/emails/`): an `EmailType` with `build_context` and `sample`. The task calls
+  `send_email`, the preview calls `emails.render.render`, so no task builds its own message.
+  - What stops a second send is `EmailClaim` ([email claim](../../docs/order/email-claim.md)), never a task's own
+    flag. Staff send again through `order.communications.send_again` ([email again](../../docs/order/email-again.md)).
+  - The subject is a msgid on the type. Read translated rows inside the builder's `translation.override`: parler
+    fixes a model's language when it is created.
+- **Marketing mail** is a `Kind.MARKETING` type with a `basis` (`MarketingBasis`), and `EmailOptOut` is its one
+  opt-out gate, read by `send_email`. No task filters on `UserAccount.marketing_opted_out_at`. Only
+  `user.services.subscription` lifts an opt-out. Read
+  [`docs/order/emails-and-notifications.md`](../../docs/order/emails-and-notifications.md) §6 before you touch product
+  alerts or opt-outs.
+- **Email templates** (`src/core/templates/emails/**`): an admin-authored HTML field renders as `{{ field|safe }}` in
+  `.html`, after `core.utils.sanitize.resolve_relative_urls` in the context. In `.txt` use a `<field>_text` built in
+  the context with `unescape(strip_tags(field))` (`order.emails.customer._pay_way_rich_text`). A `.txt` body renders
+  without autoescaping. Escaping the HTML field shows literal tags to the customer.
+
+## API, security and files
+
+- **Errors** ([`docs/error-contract.md`](../../docs/error-contract.md)): read it before you add a `ValidationError` or
+  `APIException` a client reacts to. Codes go in `code=`, never through `_()`.
+- **Client IP** ([`docs/client-ip.md`](../../docs/client-ip.md)): never read `REMOTE_ADDR`, `X-Forwarded-For` or
+  `X-Real-IP` to identify a caller; use `edge_client_ip(request)` or `client_ip_or_peer(request)`. Read it before you
+  touch throttles.
+- **Someone else's URL** ([`docs/safe-fetch.md`](../../docs/safe-fetch.md)): never `requests.get` a provider- or
+  merchant-supplied URL; use `safe_fetch(url, max_bytes=...)`.
+- **Image uploads** ([`docs/image-uploads.md`](../../docs/image-uploads.md), `src/core/uploads.py`): every upload passes
+  `validate_servable_image`. The byte caps and pixel limit are the media service's, vendored and drift-checked;
+  never write them a second time. Read it before you add an upload path or a size limit.
+- **Unused files** ([`docs/unreferenced-files.md`](../../docs/unreferenced-files.md)): **never delete a replaced file by
+  hand**, because rows share files; the weekly sweep does it. Profile photos are the exception
+  (`src/user/services/photo_removal.py`, [`docs/gdpr-erasure.md`](../../docs/gdpr-erasure.md)). A new public file field
+  uploads below `uploads/`; a document to keep uses private storage.
+- **allauth schema** ([`docs/allauth-schema.md`](../../docs/allauth-schema.md)): regenerate `allauth-schema.yml` after you
+  touch `TenantHeadlessAdapter`, `ACCOUNT_SIGNUP_FIELDS`, the signup form or bump allauth.
+- **Staging anonymisation** ([`docs/staging-anonymise.md`](../../docs/staging-anonymise.md)): give a new model a `Scrub`,
+  `Delete` or `NOT_PERSONAL` entry in `src/devtools/anonymise/rules.py`, and a new email, phone or IP field a rule or a
+  `NOT_PERSONAL_FIELDS` reason. A test fails until you do.
+
+## Model and admin conventions
+
+- **Translations:** models with translated text use `core.models.TranslatableModel`; languages are `el` (default) and
+  `en`. Read a text with `safe_translation_getter(field, any_language=True)`. A `__str__` has words for a row without
+  one. Factories create all languages.
+- **Translation cache:** `PARLER_ENABLE_CACHING` is off, so prefetch every listed translated row with
+  `with_translations()`. In the admin, `BaseModelAdmin` prefetches the model's own, and `prefetch_translations` names
+  related ones. List-filter dropdowns use `admin.filters.RelatedDropdownFilter`, never Unfold's.
+- **Annotated counts:** a model property reads the annotation from `__dict__` first. Never add an aggregate join to a
+  queryset that carries `with_offer_kind`: the promotion subplan then runs once per joined row. Count with
+  correlated subqueries (`src/product/managers/product.py`).
+- **Search index:** a model inherits `IndexMixin` with `MeiliMeta(IndexMixin.MeiliMeta)`. `meili_filter()` decides what
+  is indexed, `get_additional_meili_fields()` adds computed fields.
+- **Others:** audit history is django-simple-history; category trees are django-mptt; money is django-money
+  `MoneyField`, EUR by default.
+
+## Platform documentation
+
+Architecture, multi-tenancy, flows and operations are in `grooveshop-docs/src/dev/`, and the admin guide in
+`grooveshop-docs/src/admin/`. This repository's `docs/` is copied into that site at build time, so edit it here.
+A behaviour change that a docs page describes ships with that change.

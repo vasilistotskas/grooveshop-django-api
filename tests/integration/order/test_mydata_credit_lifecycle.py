@@ -54,6 +54,7 @@ from tests.utils.mydata_lifecycle import (
     paid_receipt_order,
     registered_receipt_of,
 )
+from tests.utils.store_settings import set_store_setting_int
 from tests.utils.stripe_refunds import FakeStripeRefunds, refund_event
 from tests.utils.viva import (
     REVERSAL_CREATED_EVENT,
@@ -360,6 +361,7 @@ class TestOrderClosedWithoutASale:
         card's share. The rest (returned to the gift card) is credited by
         the settlement, so the credits add up to the receipt."""
         order = paid_receipt_order(lines=(("24", "105.00"),), paid_online=True)
+        set_store_setting_int("MYDATA_GIFT_CARD_PAYMENT_TYPE", 5)
         # 5.00 of the 105.00 was paid with a gift card: the capture is 100.
         Order.objects.filter(pk=order.pk).update(gift_card_amount=eur("5.00"))
         charge = order.payment_transactions.get()
@@ -375,6 +377,15 @@ class TestOrderClosedWithoutASale:
         assert sorted(c.gross for c in aade.credits) == [
             Decimal("5.00"),
             Decimal("100.00"),
+        ]
+        [receipt] = aade.receipts
+        assert receipt.payments == [
+            (5, Decimal("5.00")),
+            (7, Decimal("100.00")),
+        ]
+        assert sorted(c.payments for c in aade.credits) == [
+            [(5, Decimal("5.00"))],
+            [(7, Decimal("100.00"))],
         ]
         assert sum(c.gross for c in aade.credits) == invoice.total.amount
         assert sum(c.net for c in aade.credits) == invoice.subtotal.amount

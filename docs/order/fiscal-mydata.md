@@ -177,10 +177,13 @@ for all four too. There is no separate IRIS settlement in `PaySettlement`.
 | Provider charge, switched to bank transfer | 3 | 7 |
 | Carrier collection switched to bank transfer, no charge | 7 | 6 |
 | Bank transfer pay way deleted, no charge | 7 | 6 |
+| Gift card and provider charge with a provider id | G + 7 | G + 7 |
 | Gift card and bank transfer | G + 7 | G + 6 |
 | Gift card alone | G | G |
 | Settlement credit for the whole gift-card order placed with bank transfer | 3 | G |
 | Settlement credit for the whole split order | 7 | G + 6 |
+| Settlement credit for the gift-card share left after a provider refund | 7 | G |
+| Settlement credit after part of a gift card was credited on a split transfer | 7 | Remaining G + 6 |
 | Credit for bank transfer | 7 | 6 |
 | Credit after a provider charge was fully refunded, now courier cash | 3 | 7 |
 | Credit for value returned to a gift card on a split bank transfer order | 7 | G |

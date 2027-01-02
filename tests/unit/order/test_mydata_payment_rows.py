@@ -11,6 +11,11 @@ from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus
 from order.factories.payment_transaction import PaymentTransactionFactory
 from order.models.invoice import Invoice
+from order.models.refund_attempt import (
+    RefundAttempt,
+    RefundAttemptKind,
+    RefundAttemptStatus,
+)
 from order.models.retail_credit import CreditReason, RetailCredit
 from order.payments.offline_settlement import OfflineSettlementService
 from order.payments.viva_provider import VivaWalletPaymentProvider
@@ -143,10 +148,33 @@ class TestPaymentRows:
     def test_credit_for_a_gift_card_refund_uses_its_own_type(self):
         order = self._gift_order(2)
         set_store_setting_int("MYDATA_GIFT_CARD_PAYMENT_TYPE", 5)
-        credit = RetailCredit(
+        invoice = _receipt(order)
+        invoice.invoice_number = "INV-2027-000001"
+        invoice.save()
+        returned = Money(1, "EUR")
+        attempt = RefundAttempt.objects.create(
             order=order,
-            total=order.gift_card_amount,
-            refund_attempt_id=1,
+            kind=RefundAttemptKind.STORED_VALUE,
+            amount=returned,
+            status=RefundAttemptStatus.SETTLED,
+        )
+        credit = RetailCredit.objects.create(
+            order=order,
+            invoice=invoice,
+            credit_number="CRD-2027-000001",
+            total=returned,
+            refund_attempt=attempt,
             reason=CreditReason.REFUND,
         )
-        assert _credit_payment_rows(credit) == [(5, Decimal(2))]
+        assert _credit_payment_rows(credit) == [(5, Decimal(1))]
+
+        settlement = RetailCredit(
+            order=order,
+            invoice=invoice,
+            total=invoice.total - returned,
+            reason=CreditReason.SETTLEMENT,
+        )
+        assert _credit_payment_rows(settlement) == [
+            (5, Decimal(1)),
+            (6, order.amount_due.amount),
+        ]

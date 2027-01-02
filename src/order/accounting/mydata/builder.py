@@ -92,6 +92,7 @@ from order.accounting.mydata.types import (
 )
 from order.accounting.mydata.uid import build_uid
 from order.accounting.taxation import ChargeKind, order_vat_lines
+from order.models.invoice import MyDataStatus
 from order.models.retail_credit import CreditReason
 from order.payments.payment_ledger import PaymentLedger
 from pay_way.enum.settlement import PaySettlement
@@ -288,28 +289,22 @@ def _gift_card_payment_type() -> int:
 
 
 def _payment_rows(invoice: Any) -> list[tuple[int, Decimal]]:
-    """One ``paymentMethodDetails`` row per settlement source.
+    """A gift card pays for goods without reducing their taxable value."""
+    return _split_payment_rows(invoice, invoice.order.gift_card_amount.amount)
 
-    AADE requires the row amounts to SUM exactly to
-    ``totalGrossValue``, so a split order (gift card + another
-    remainder) must report two rows — a single POS row for the full
-    amount would claim a card capture that never happened. Gift cards
-    are payment (multi-purpose voucher), so they settle the invoice
-    without reducing its taxable value.
-    """
-    total = Decimal(invoice.total.amount)
-    gift_card = getattr(invoice.order, "gift_card_amount", None)
-    gift_amount = (
-        min(Decimal(gift_card.amount), total)
-        if gift_card and gift_card.amount > 0
-        else Decimal(0)
-    )
+
+def _split_payment_rows(
+    document: Any, gift_amount: Decimal
+) -> list[tuple[int, Decimal]]:
+    """One row per payment source, adding up to the document's gross."""
+    total = Decimal(document.total.amount)
+    gift_amount = max(Decimal(0), min(gift_amount, total))
     rows: list[tuple[int, Decimal]] = []
     if gift_amount > 0:
         rows.append((_gift_card_payment_type(), gift_amount))
     remainder = total - gift_amount
     if remainder > 0 or not rows:
-        rows.append((_pick_payment_type(invoice), remainder))
+        rows.append((_pick_payment_type(document), remainder))
     return rows
 
 
@@ -432,22 +427,26 @@ def _credit_lines(credit: Any) -> list[_Line]:
 
 
 def _credit_payment_rows(credit: Any) -> list[tuple[int, Decimal]]:
-    """A full settlement credit reverses the receipt's payment rows.
-
-    A refund linked to a stored-value attempt credits only the gift card.
-    A money refund or chargeback credits the other payment source.
+    """A refund credits its own source. A closing settlement credits
+    what is left of the receipt after the individual credits.
     """
-    if (
-        credit.reason == CreditReason.SETTLEMENT
-        and credit.total == credit.invoice.total
-    ):
-        return _payment_rows(credit)
-    payment_type = (
-        _gift_card_payment_type()
-        if credit.refund_attempt_id is not None
-        else _pick_payment_type(credit)
-    )
-    return [(payment_type, Decimal(credit.total.amount))]
+    total = Decimal(credit.total.amount)
+    if credit.refund_attempt_id is not None:
+        # Stored-value attempts credit only the gift card. Points were
+        # a discount and never appeared in the receipt's payments.
+        return [(_gift_card_payment_type(), total)]
+    if credit.reason != CreditReason.SETTLEMENT:
+        return [(_pick_payment_type(credit), total)]
+
+    gift = credit.order.gift_card_amount.amount
+    if gift and total < credit.invoice.total.amount:
+        # A provider refund leaves the gift share intact. Only credits
+        # for stored-value attempts have already accounted for any of it.
+        credited = credit.invoice.credits.filter(
+            refund_attempt__isnull=False
+        ).exclude(mydata_status=MyDataStatus.CANCELED)
+        gift -= sum(row.total.amount for row in credited)
+    return _split_payment_rows(credit, gift)
 
 
 def build_receipt_xml(

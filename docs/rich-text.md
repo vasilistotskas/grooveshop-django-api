@@ -133,6 +133,7 @@ Documents indexed under another rule keep their old text until they are reindexe
 ```bash
 uv run python manage.py meilisearch_sync_index blog.BlogPostTranslation
 uv run python manage.py meilisearch_sync_index product.ProductTranslation
+uv run python manage.py meilisearch_sync_index page_config.ContentPageTranslation
 ```
 
 The command takes `--tenant` or `--all-tenants`.

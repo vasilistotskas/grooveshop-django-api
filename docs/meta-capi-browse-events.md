@@ -86,10 +86,11 @@ enters the sign-up code, or a provider's sign-in where the provider vouches for 
 
 ## When Meta fails
 
-A timeout, a `5xx`, `408` or `429` is retried twice. A view raises one event, so a revoked token or a Meta
-outage would otherwise page once per view. So neither a refusal nor the last failed attempt fails the task
-or logs an `ERROR`. Each writes its error on the event log row, and about one `WARNING` a minute per
-worker process says events are not being sent.
+For a browse event, a timeout, a `5xx`, `408` or `429` is retried twice (`CompleteRegistration` retries up to
+five times). A view raises one event, so a revoked token or a Meta outage would otherwise page once per view.
+So for a browse event neither a refusal nor the last failed attempt fails the task or logs an `ERROR`. Each
+writes its error on the event log row, and about one `WARNING` a minute per worker process says events are not
+being sent.
 
 ## Where the visitor's data goes
 

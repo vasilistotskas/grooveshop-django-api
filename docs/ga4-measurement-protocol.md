@@ -104,9 +104,10 @@ lost publish ([deferred-dispatch.md](deferred-dispatch.md)) send nothing.
 
 When a send runs out of retries, or fails on an error that is not retried, `OrderEventSenderTask.on_failure`
 queues `mark_order_event_log_failed`, which moves a still-`PENDING` row to `FAILED`. There is no time-window
-sweep, so a delayed retry is never cut short. Only an attempt that held the send lock fails the row. So when
-the database fails before the lock on the very last attempt, the row stays `PENDING`; the module docstring of
-`src/core/order_event_log.py` lists the other such cases.
+sweep, so a delayed retry is never cut short. Only an attempt that held the send lock fails the row, because another copy holding the lock may still be
+retrying. So when a wait for the lock runs out (`LockWaitRanOut`) or the database fails before the lock on the
+very last attempt, the row stays `PENDING`; the module docstring of `src/core/order_event_log.py` lists the
+other such cases.
 
 - The request URL holds the store's API secret. So no error, log line or row carries a `requests` message,
   which quotes the URL, and the `urllib3` logger is held at WARNING (`src/settings/logging.py`).

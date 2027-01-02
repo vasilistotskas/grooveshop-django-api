@@ -239,7 +239,7 @@ email, the candidate rebuilds and the learning read the same two through
   `ProductRelation` and `RecommendationSlot`, so a curated relation shows on the next request.
 - A save of `stock` alone purges nothing, except when a product sells out or comes back. The engine reads stock
   live, so a sold-out product never reaches a strip. Only an "only N left" line on a cached strip can lag, for
-  the handler's 300 s fresh window plus its stale window.
+  that route's fresh and stale windows below.
 - `RecommendationCandidate` is not listed, because the nightly pass rewrites it row by row;
   `recompute_all_candidates` purges once at the end.
 

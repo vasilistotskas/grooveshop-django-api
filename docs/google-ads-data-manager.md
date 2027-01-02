@@ -160,9 +160,10 @@ it `FAILED`, with Google's `http_status`, message and fields when Google answere
 
 `OrderEventSenderTask.on_failure` queues `mark_order_event_log_failed`, which moves a still-`PENDING` row to
 `FAILED` and retries database errors for about an hour. There is no time-window sweep, so a delayed retry is
-never cut short. Only an attempt that held the send lock fails the row. So when the database fails before the
-lock on the very last attempt, the row stays `PENDING` (the module docstring of
-`src/core/order_event_log.py` lists the other cases).
+never cut short. Only an attempt that held the send lock fails the row, because another copy holding the lock may still be
+retrying. So when a wait for the lock runs out (`LockWaitRanOut`) or the database fails before the lock on the
+very last attempt, the row stays `PENDING` (the module docstring of `src/core/order_event_log.py` lists the
+other cases).
 
 ### What the row keeps
 

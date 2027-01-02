@@ -380,9 +380,9 @@ The first four are how a lost note can leave an earlier price too high.
   reduction: both begin with that note, so the reduction does not count the offer.
 - An offer that stopped and came back on the same terms, when both notes were lost and no save or run came
   between: it seems to have gone on.
-- Rows changed by hand in the database, until the next run.
 - An offer whose beginning was not noted and that ended before the next change, save or run: nothing says
   what it offered.
+- Rows changed by hand in the database, until the next run.
 - An offer that ended before the VAT rate changed or the product's category was deleted, with no run or save
   between.
 - The end of an offer on a deleted category: the product is no longer in it when the run comes, so the price

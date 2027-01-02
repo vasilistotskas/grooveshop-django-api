@@ -809,6 +809,7 @@ class TestHandleStripeCheckoutCompleted:
             num_order_items=0,
             status=OrderStatus.PENDING,
             payment_status=PaymentStatus.PROCESSING,
+            pay_way=PayWayFactory.create_online_payment("stripe"),
             metadata={"stripe_checkout_session_id": "cs_test_1"},
         )
 

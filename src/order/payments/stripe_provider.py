@@ -93,6 +93,16 @@ class StripePaymentProvider(PaymentProvider):
     def recorded_checkout_session(cls, metadata: dict[str, Any]) -> str | None:
         return metadata.get("stripe_checkout_session_id") or None
 
+    @classmethod
+    def issued_references(cls, order: Order) -> list[str]:
+        """The session, and the intent an older order holds."""
+        session_id = cls.recorded_checkout_session(order.metadata or {})
+        intent_id = order.payment_id or ""
+        return [
+            *([session_id] if session_id else []),
+            *([intent_id] if intent_id.startswith("pi_") else []),
+        ]
+
     def live_checkout_session(self, order: Order) -> LiveCheckoutSession | None:
         """The order's Checkout Session while it is ``open``. A
         ``complete`` one was paid (or its payment is being processed)

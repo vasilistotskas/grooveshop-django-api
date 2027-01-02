@@ -57,7 +57,7 @@ from order.models import (
 )
 from order.payments import payment_hold, settlement
 from order.payments.payment import get_payment_provider_class
-from order.payments.provider import OpenPayment
+from order.payments.provider import OpenPayment, PaymentProvider
 from order.refunds import refund_reconciliation
 from order.tasks.receipts import generate_order_invoice
 from tenant.celery import dispatch_on_commit
@@ -246,14 +246,16 @@ def auto_cancel_stuck_pending_orders() -> dict[str, int]:
     """Auto-cancel PENDING orders that will never be paid.
 
     Two buckets:
-    - Orders with FAILED payment older than
-      ORDER_AUTO_CANCEL_FAILED_PAYMENT_MINUTES (default 30). A failed
+    - Orders of an online pay way, or of a deleted one, with FAILED payment
+      older than ORDER_AUTO_CANCEL_FAILED_PAYMENT_MINUTES (default 30). An
+      order that staff changed to cash or a transfer waits for that money
+      (``order.lifecycle.pay_way_change``). A failed
       attempt leaves a Viva payment order payable until its expiry and a
       Stripe PaymentIntent open for another card, so the provider is asked
       to close the payment first, like the next bucket.
-    - Orders with PENDING payment whose hold has ended: the payment link
-      or session stopped being payable (``Order.payment_hold_expires_at``,
-      ORDER_ONLINE_PAYMENT_HOLD_MINUTES) plus
+    - Orders of an online pay way with PENDING payment whose hold has ended:
+      the payment link or session stopped being payable
+      (``Order.payment_hold_expires_at``, ORDER_ONLINE_PAYMENT_HOLD_MINUTES) plus
       ORDER_ONLINE_PAYMENT_GRACE_MINUTES for a confirmation still on its
       way. The stock is released only when the payment can no longer
       succeed, so a late payment cannot book money for goods nobody
@@ -290,9 +292,9 @@ def auto_cancel_stuck_pending_orders() -> dict[str, int]:
     # Only auto-cancel online-payment orders — offline methods (COD,
     # bank transfer) are expected to sit PENDING until the customer
     # pays, sometimes for days (measured ACS lag ~4 days), so cancelling
-    # them would kill live orders. ``expired_unpaid_online_orders``
-    # selects the online ones; an order with no pay_way at all (NULL) is
-    # treated as offline-equivalent.
+    # them would kill live orders. Both querysets leave them out. An order
+    # with no pay way at all (its row was deleted) is canceled only after a
+    # failed payment: that one was online.
     pending_qs = (
         payment_hold.expired_unpaid_online_orders(now)
         .filter(pk__in=swept)
@@ -316,9 +318,6 @@ def auto_cancel_stuck_pending_orders() -> dict[str, int]:
     settled = 0
     errors = 0
 
-    def _as_read(_locked) -> bool:
-        return True
-
     def _payment_state(
         order,
     ) -> tuple[Literal["closed", "open", "settled"], Callable[[Order], bool]]:
@@ -329,27 +328,32 @@ def auto_cancel_stuck_pending_orders() -> dict[str, int]:
         # read or close the payment either, but the payment may still land
         # (a Viva payment order stays payable until it expires), so it
         # waits for the stored hold like any payment that could not be
-        # closed. Nothing opens a payment on any of those three: checkout
-        # offers only a configured provider (``is_provider_configured``).
+        # closed.
         #
-        # Otherwise the payment the order records is read before the
-        # provider is, and the second value tells, under the row lock,
-        # whether the order still records it: the cancel is decided on
-        # that payment, and one recorded meanwhile was never read.
-        if order.pay_way is None:
-            return "closed", _as_read
-        provider_class = get_payment_provider_class(order.pay_way.provider_code)
+        # What the order records as its payment is read before the provider
+        # is, and the second value tells, under the row lock, whether the
+        # order still records it: the cancel is decided on that payment. One
+        # recorded meanwhile was never read, and an order that staff gave
+        # another pay way meanwhile (the run reads its orders once, and can
+        # take minutes) is no longer the sweep's to cancel.
+        provider_class = (
+            None
+            if order.pay_way is None
+            else get_payment_provider_class(order.pay_way.provider_code)
+        )
+        reads = provider_class or PaymentProvider
+        observed = OpenPayment.of(order, reads)
+
+        def still_as_read(locked) -> bool:
+            return OpenPayment.of(locked, reads) == observed
+
         if provider_class is None:
-            return "closed", _as_read
+            return "closed", still_as_read
         try:
             provider = provider_class()
         except ImproperlyConfigured:
             closed = payment_hold.hold_ended(order)
-            return _closed_or_open(order, closed), _as_read
-        observed = OpenPayment.of(order, provider)
-
-        def still_as_read(locked) -> bool:
-            return OpenPayment.of(locked, provider) == observed
+            return _closed_or_open(order, closed), still_as_read
 
         # The webhook that marks an order paid can be lost: what the
         # provider took is settled now, never canceled unpaid.
@@ -384,7 +388,7 @@ def auto_cancel_stuck_pending_orders() -> dict[str, int]:
             )
         return "closed" if closed else "open"
 
-    def _cancel_with_lock(order, reason, still_as_read):
+    def _cancel_with_lock(order, reason, *still_due: Callable[[Order], bool]):
         # Re-fetch under row lock so concurrent beat workers can't both
         # cancel the same order. skip_locked means the losing worker
         # bails out cleanly instead of blocking.
@@ -396,10 +400,10 @@ def auto_cancel_stuck_pending_orders() -> dict[str, int]:
             )
             if locked is None:
                 return False
-            if not still_as_read(locked):
+            if not all(holds(locked) for holds in still_due):
                 logger.warning(
-                    "Auto-cancel skipped order %s: a payment was recorded "
-                    "after its provider was read",
+                    "Auto-cancel skipped order %s: its payment, its pay way "
+                    "or its time to pay changed after they were read",
                     order.id,
                 )
                 return False
@@ -449,6 +453,9 @@ def auto_cancel_stuck_pending_orders() -> dict[str, int]:
                 order,
                 "Auto-canceled: payment never completed",
                 still_as_read,
+                # Staff who changed the pay way and back left the payment as
+                # it was read, with a new time to pay.
+                payment_hold.hold_ended,
             ):
                 canceled_pending += 1
         except Exception:

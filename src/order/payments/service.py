@@ -52,6 +52,7 @@ from order.payments.payment_ledger import (
     PAYMENT_AMOUNT_TOLERANCE,
 )
 from order.payments.payment_review import PaymentReviewService
+from order.payments.retired_payments import is_retired
 from order.payments.stripe_provider import StripePaymentProvider
 from shipping.interfaces import order_detail_prefetches
 from shipping.services import ShippingService
@@ -439,7 +440,8 @@ class PaymentSettlementService:
 
         Only while the order still holds that session: a late answer about
         an older one says nothing of the link opened since, which can still
-        be paid. Returns whether the order's own session was meant.
+        be paid. Nor does one about a session that ended when staff changed
+        the pay way (``order.payments.retired_payments``). Returns whether the order's own session was meant.
 
         The order stays PENDING: its webhook settles it, and the sweep
         reads it until then and cancels it if the payment fails. Its lines
@@ -448,7 +450,7 @@ class PaymentSettlementService:
         (``unpaid_orders.left_alone``). Recording it again changes nothing.
         """
         held = StripePaymentProvider.recorded_checkout_session(order.metadata)
-        if held is None or held != session_id:
+        if held is None or held != session_id or is_retired(order, session_id):
             logger.info(
                 "Checkout session %s of order %s is not its current one: "
                 "its slow payment is not recorded",

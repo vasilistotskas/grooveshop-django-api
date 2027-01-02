@@ -286,7 +286,8 @@ class PaymentStartService:
         """End the session this request opened, which nobody was given,
         and answer with the one a concurrent request recorded. When what
         changed meanwhile is not a session (an intent was opened, the
-        order was paid or canceled), no link is the answer.
+        order was paid, canceled or given another pay way), no link is the
+        answer.
 
         Runs after the locking transaction committed, outside any
         transaction: it calls the provider.
@@ -306,6 +307,7 @@ class PaymentStartService:
             current.payment_id != observed.payment_id
             or current.status != observed.status
             or current.payment_status != observed.payment_status
+            or current.pay_way_id != observed.pay_way_id
         ):
             logger.warning(
                 "Payment not opened: order=%s changed during the provider call",

@@ -24,7 +24,9 @@ from order.models.order import Order
 from order.tasks.shipping_email import (
     SHIPPING_NOTIFICATION_EMAIL_SENT_FLAG,
 )
+from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
+from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.factories import AcsShipmentFactory
 from tests.integration.order.next_step.support import (
     CASH,
@@ -47,6 +49,15 @@ from tests.utils.mydata import mydata_enabled
 
 pytestmark = pytest.mark.django_db
 
+WENT_BACK = (
+    "This order is not to be sent: its payment went back to the customer in "
+    "full."
+)
+CANCEL_THE_VOUCHER = (
+    "The order has a courier voucher, or one was just asked for. Cancel it on "
+    "the order's courier shipment, so that no parcel leaves and no courier "
+    "asks the customer for cash."
+)
 STEPS = {
     "start_processing",
     "ship_order",
@@ -131,8 +142,13 @@ def test_the_next_step_is_the_first_button_of_the_page(client, status, steps):
         (OrderStatus.SHIPPED, [("record_delivered", "primary")]),
     ],
 )
-def test_an_order_paid_back_in_full_is_not_shipped(client, status, steps):
-    order = paid_back(status)
+@pytest.mark.parametrize(
+    "settlement", [PaySettlement.ONLINE, PaySettlement.COURIER_CASH]
+)
+def test_an_order_paid_back_in_full_is_not_shipped(
+    client, settlement, status, steps
+):
+    order = paid_back(status, settlement)
 
     assert _steps_shown(client, order) == steps
 
@@ -369,16 +385,17 @@ def test_a_page_left_open_says_that_the_order_moved(client):
 
 
 @pytest.mark.parametrize(
-    ("payment", "why"),
+    ("settlement", "payment", "why"),
     [
         (
+            PaySettlement.ONLINE,
             PaymentStatus.REFUNDED,
-            (
-                "This order is not to be sent: its online payment went back to "
-                "the customer in full."
-            ),
+            WENT_BACK,
         ),
+        (PaySettlement.COURIER_CASH, PaymentStatus.REFUNDED, WENT_BACK),
+        (PaySettlement.OFFLINE_TRANSFER, PaymentStatus.REFUNDED, WENT_BACK),
         (
+            PaySettlement.ONLINE,
             PaymentStatus.CANCELED,
             (
                 "This order is not to be sent: its online payment was canceled "
@@ -387,11 +404,13 @@ def test_a_page_left_open_says_that_the_order_moved(client):
         ),
     ],
 )
-def test_the_page_says_why_an_order_is_not_sent(client, payment, why):
+def test_the_page_says_why_an_order_is_not_sent(
+    client, settlement, payment, why
+):
     order = an_order(
         OrderStatus.PROCESSING,
         payment,
-        pay_way=PayWayFactory.create_online_payment("viva_wallet"),
+        pay_way=PayWayFactory(settlement=settlement),
     )
 
     assert page_of(client, order).context["order_warnings"] == [why]
@@ -411,6 +430,44 @@ def test_the_page_says_why_an_order_is_not_sent(client, payment, why):
         f"Order {order.pk} skipped: {why}"
     ]
     assert stored(order)[0] == OrderStatus.PROCESSING
+
+
+@pytest.mark.parametrize("status", [OrderStatus.PENDING, OrderStatus.SHIPPED])
+@pytest.mark.parametrize(
+    ("payment", "voucher", "asked"),
+    [
+        (PaymentStatus.REFUNDED, {"with_voucher": True}, True),
+        (
+            PaymentStatus.REFUNDED,
+            {"voucher_request_unknown_at": "2027-01-02T10:00:00Z"},
+            True,
+        ),
+        (PaymentStatus.REFUNDED, {}, False),
+        (
+            PaymentStatus.REFUNDED,
+            {
+                "with_voucher": True,
+                "shipment_state": AcsShipmentState.CANCELED,
+            },
+            False,
+        ),
+        (PaymentStatus.PENDING, {"with_voucher": True}, False),
+    ],
+    ids=["voucher", "request", "none", "canceled", "still to be paid"],
+)
+def test_the_page_asks_for_the_voucher_of_one_not_sent_to_be_canceled(
+    client, status, payment, voucher, asked
+):
+    """Nothing cancels it by itself. One that left is its courier's."""
+    order = an_order(status, payment, shipping_provider=acs())
+    AcsShipmentFactory(order=order, **voucher)
+
+    refunded = payment == PaymentStatus.REFUNDED
+    waits = status == OrderStatus.PENDING
+    assert page_of(client, order).context["order_warnings"] == [
+        *([WENT_BACK] if refunded and waits else []),
+        *([CANCEL_THE_VOUCHER] if asked and waits else []),
+    ]
 
 
 def test_an_order_that_is_not_there_is_not_found(client):

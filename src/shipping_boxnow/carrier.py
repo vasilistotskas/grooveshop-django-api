@@ -759,53 +759,78 @@ class BoxNowCarrier(ShippingCarrierInterface):
             else None
         )
 
-        # Derive paymentMode from the order's SETTLEMENT, not from a
-        # broad "is this offline?" boolean.
-        #
-        # BoxNow's wire enum has only ``prepaid`` and ``cod``, where
-        # ``cod`` means "collect at the locker" — the terminal takes a
-        # card. So ``cod`` IS the right wire value for PAY ON THE GO;
-        # the historical defect was never the enum, it was that two
-        # different commercial products both routed to it.
-        #
-        # Only ``CARRIER_TERMINAL`` may collect here. ``COURIER_CASH``
-        # cannot: no POS on a locker round, no cash accepted. It is
-        # filtered out of the checkout by ``supported_settlements``, so
-        # reaching this branch means the pay-way bypassed that gate —
-        # raise rather than quietly minting a voucher that charges a
-        # cash-handling fee for a courier who is not involved.
-        # ``OFFLINE_TRANSFER`` ships PREPAID: the shopper pays us
-        # directly, so BoxNow must collect nothing or it double-charges.
-        #
         # ``amountToBeCollected`` is set lazily in
         # ``BoxNowShipmentCreation.create_shipment_for_order`` (Phase 1) once the
         # order's items + shipping_price + fees are fully persisted —
         # ``order.total_price`` is 0 here because items are saved AFTER
         # this row.
-        pay_way = getattr(order, "pay_way", None)
-        settlement = (
-            PaySettlement(pay_way.settlement) if pay_way is not None else None
-        )
-
-        if settlement == PaySettlement.COURIER_CASH:
-            raise BoxNowUnsupportedSettlementError(
-                order_id=order.id,
-                settlement=settlement.value,
-            )
-
-        payment_mode = (
-            BoxNowPaymentMode.COD
-            if settlement == PaySettlement.CARRIER_TERMINAL
-            else BoxNowPaymentMode.PREPAID
-        )
-
         BoxNowShipment.objects.create(
             order=order,
             locker_external_id=locker_id,
             locker=locker,
             compartment_size=compartment_size,
             weight_grams=weight_grams,
-            payment_mode=payment_mode,
+            payment_mode=self._payment_mode(order),
+        )
+
+    @staticmethod
+    def _payment_mode(order: Order) -> BoxNowPaymentMode:
+        """BoxNow's ``paymentMode`` for what the order's pay way says.
+
+        Derived from the order's SETTLEMENT, not from a broad "is this
+        offline?" boolean.
+
+        BoxNow's wire enum has only ``prepaid`` and ``cod``, where
+        ``cod`` means "collect at the locker" — the terminal takes a
+        card. So ``cod`` IS the right wire value for PAY ON THE GO;
+        the historical defect was never the enum, it was that two
+        different commercial products both routed to it.
+
+        Only ``CARRIER_TERMINAL`` may collect here. ``COURIER_CASH``
+        cannot: no POS on a locker round, no cash accepted. It is
+        filtered out of the checkout, and of what staff may change a pay
+        way to, by ``supported_settlements``, so reaching this branch means
+        the pay-way bypassed that gate — raise rather than quietly minting a
+        voucher that charges a cash-handling fee for a courier who is not
+        involved. ``OFFLINE_TRANSFER`` ships PREPAID: the shopper pays us
+        directly, so BoxNow must collect nothing or it double-charges.
+        """
+        pay_way = order.pay_way
+        settlement = (
+            PaySettlement(pay_way.settlement) if pay_way is not None else None
+        )
+        if settlement == PaySettlement.COURIER_CASH:
+            raise BoxNowUnsupportedSettlementError(
+                order_id=order.id,
+                settlement=settlement.value,
+            )
+        return (
+            BoxNowPaymentMode.COD
+            if settlement == PaySettlement.CARRIER_TERMINAL
+            else BoxNowPaymentMode.PREPAID
+        )
+
+    def follow_pay_way(self, shipment: Any, order: Order) -> None:
+        if (
+            order.pay_way is not None
+            and order.pay_way.settlement == PaySettlement.COURIER_CASH
+            and getattr(order.shipping_provider, "code", None) != self.code
+        ):
+            # The order moved to a courier that takes cash, and no parcel is
+            # asked of BOX NOW for it.
+            return
+        shipment.payment_mode = self._payment_mode(order)
+        # Written as the parcel is requested, like the mode of a new order.
+        shipment.amount_to_be_collected = Money(
+            0, shipment.amount_to_be_collected.currency
+        )
+        shipment.save(
+            update_fields=[
+                "payment_mode",
+                "amount_to_be_collected",
+                "amount_to_be_collected_currency",
+                "updated_at",
+            ]
         )
 
     def dispatch_create_shipment_task(

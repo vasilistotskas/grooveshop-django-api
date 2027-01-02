@@ -73,3 +73,48 @@ def fake_stripe():
         ),
     ):
         yield stripe
+
+
+class FakeStripeClient:
+    """``stripe.StripeClient`` over one session and one intent. Expiring
+    or canceling changes them, or answers with *refusal*."""
+
+    def __init__(self, *, session="", unpaid=True, intent="", refusal=None):
+        self.session = session
+        self.unpaid = unpaid
+        self.intent = intent
+        self.refusal = refusal
+        self.ended: list[str] = []
+        self.v1 = SimpleNamespace(
+            checkout=SimpleNamespace(
+                sessions=SimpleNamespace(
+                    retrieve=self._session, expire=self._expire
+                )
+            ),
+            payment_intents=SimpleNamespace(
+                retrieve=self._intent, cancel=self._cancel
+            ),
+        )
+
+    def _session(self, _reference, params):
+        assert params == {"expand": ["payment_intent"]}
+        return SimpleNamespace(
+            status=self.session,
+            payment_status="unpaid" if self.unpaid else "paid",
+            payment_intent=SimpleNamespace(status=self.intent),
+        )
+
+    def _intent(self, _reference):
+        return SimpleNamespace(status=self.intent)
+
+    def _expire(self, reference):
+        self.ended.append(reference)
+        if self.refusal is not None:
+            raise self.refusal
+        self.session = "expired"
+
+    def _cancel(self, reference, params):
+        self.ended.append(reference)
+        if self.refusal is not None:
+            raise self.refusal
+        self.intent = "canceled"

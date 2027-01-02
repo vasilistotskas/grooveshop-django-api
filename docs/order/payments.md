@@ -93,8 +93,8 @@ One payable instrument per order is enforced where every newly opened
 hosted session is written: `OpenPayment.lock_unchanged` (`src/order/payments/
 provider.py`), under the order's row lock (`PaymentStartService.open_hosted_checkout`). Each
 request reads `OpenPayment`
-(status, payment status, `payment_id`, the recorded session) before its
-provider call; when anything of it changed meanwhile, it records nothing.
+(status, payment status, pay way, `payment_id`, the recorded session) before
+its provider call; when anything of it changed meanwhile, it records nothing.
 Two concurrent link requests: the second records nothing of its own, leaves
 the hold alone and answers with the first one's link. A link request that
 loses to another change of the order's payment meanwhile (a
@@ -104,10 +104,9 @@ live session closes an open intent first, as minting does. Its own
 link reached nobody; a Stripe one is expired (`discard_checkout_session`),
 a Viva one is left to its own timeout.
 
-**Ending a payment** before its own expiry (`PaymentProvider.read_payment`,
-`end_payment`) is for a changed checkout alone:
-[`creation-repeats.md`](creation-repeats.md). The sweep and a new link keep
-`close_payment`, which waits.
+**Ending a payment** early (`PaymentProvider.read_payment`, `end_payment`) is
+for a changed checkout ([§3.2](creation-repeats.md)) and a changed pay way
+([§4.5](pay-way-change.md)). The sweep and a new link wait (`close_payment`).
 
 ### 4.1 Stripe online (`payment_intent.succeeded`)
 

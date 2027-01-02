@@ -116,10 +116,10 @@ PAYMENT_STATUSES_KEEPING_NOTHING: frozenset[str] = frozenset(
     {PaymentStatus.REFUNDED, PaymentStatus.CANCELED}
 )
 """The payment states in which the store keeps nothing of the payment: all
-of it went back, or none was ever collected. An order in one of them ships
-nothing, whatever its own status: a full refund does not move the order
-(``PaymentLedger.refund_status``), so a refunded order can still read
-PROCESSING. ``Order.ships_nothing``."""
+of it went back, or none was ever collected. Whatever the order's own status:
+a full refund does not move the order (``PaymentLedger.refund_status``), so a
+refunded one can still read PROCESSING. Which of them ship nothing:
+``Order.ships_nothing``."""
 
 SETTLED_PAYMENT_STATUSES: frozenset[str] = frozenset(
     {

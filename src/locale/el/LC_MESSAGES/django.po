@@ -901,6 +901,10 @@ msgid "%(outcome)s (chargeback %(chargeback)s)"
 msgstr "%(outcome)s (chargeback %(chargeback)s)"
 
 #, python-format
+msgid "%(pay_way)s (switched off at checkout)"
+msgstr "%(pay_way)s (ανενεργός στο ταμείο)"
+
+#, python-format
 msgid "%(pay_way)s blocked on %(provider)s/%(kind)s"
 msgstr "Αποκλεισμός %(pay_way)s για %(provider)s/%(kind)s"
 
@@ -1547,6 +1551,9 @@ msgstr "Μια διαδρομή του καταστήματός σας, όπως
 
 msgid "A payment for this order was received and is being confirmed. Do not pay again."
 msgstr "Μια πληρωμή για αυτή την παραγγελία ελήφθη και επιβεβαιώνεται. Μην πληρώσετε ξανά."
+
+msgid "A payment that is not this order's total arrived for it, so its payment method does not change any more. Keep the order and settle the difference with the customer, or give the money back, cancel the order and ask the customer to place it again."
+msgstr "Ήρθε για αυτή την παραγγελία πληρωμή με ποσό διαφορετικό από το σύνολό της, οπότε ο τρόπος πληρωμής της δεν αλλάζει πια. Κρατήστε την παραγγελία και τακτοποιήστε τη διαφορά με τον πελάτη, ή επιστρέψτε τα χρήματα, ακυρώστε την και ζητήστε από τον πελάτη να παραγγείλει ξανά."
 
 msgid "A person decides this in the store admin, not an AI app."
 msgstr "Αυτό το αποφασίζει ένας άνθρωπος στο διαχειριστικό του καταστήματος, όχι μια εφαρμογή AI."
@@ -4689,6 +4696,10 @@ msgstr "Αλλαγή δημοσιευμένου άρθρου blog"
 msgid "Change an order's status and add its tracking, each after you confirm it in the store admin (the customer is emailed)"
 msgstr "Αλλαγή της κατάστασης μιας παραγγελίας και προσθήκη της αποστολής της, κάθε φορά αφού το επιβεβαιώσετε στο διαχειριστικό του καταστήματος (ο πελάτης λαμβάνει email)"
 
+#
+msgid "Change how this order is paid"
+msgstr "Αλλαγή του τρόπου πληρωμής αυτής της παραγγελίας"
+
 msgid "Change in quantity (positive for increment, negative for decrement)"
 msgstr "Μεταβολή ποσότητας (θετική για αύξηση, αρνητική για μείωση)"
 
@@ -4697,6 +4708,10 @@ msgstr "Αλλαγή του κωδικού μου"
 
 msgid "Change password"
 msgstr "Αλλαγή συνθηματικού"
+
+#
+msgid "Change payment method"
+msgstr "Αλλαγή τρόπου πληρωμής"
 
 msgid "Change the products you have and create new ones: prices, stock, texts, codes, categories, brands, attributes, variations, tags and pictures. First you see what the file would do. Nothing changes until you apply it."
 msgstr "Αλλάξτε τα προϊόντα που έχετε και δημιουργήστε νέα: τιμές, απόθεμα, κείμενα, κωδικούς, κατηγορίες, μάρκες, χαρακτηριστικά, παραλλαγές, ετικέτες και εικόνες. Πρώτα βλέπετε τι θα έκανε το αρχείο. Τίποτα δεν αλλάζει μέχρι να το εφαρμόσετε."
@@ -12854,6 +12869,10 @@ msgstr "Νέα παραγγελία — #%(order_id)s"
 msgid "New order — #{order_id}"
 msgstr "Νέα παραγγελία — #{order_id}"
 
+#
+msgid "New payment method"
+msgstr "Νέος τρόπος πληρωμής"
+
 msgid "New price"
 msgstr "Νέα τιμή"
 
@@ -13118,6 +13137,9 @@ msgstr "Καμία παραγγελία σε αυτή την περίοδο"
 
 msgid "No orders yet"
 msgstr "Δεν υπάρχουν παραγγελίες ακόμα"
+
+msgid "No other payment method of your store fits this order as it is now. The order's courier must take it, and an online payment needs a pending order without a voucher and with time left to pay."
+msgstr "Κανένας άλλος τρόπος πληρωμής του καταστήματός σας δεν ταιριάζει σε αυτή την παραγγελία όπως είναι τώρα. Πρέπει να τον δέχεται η μεταφορική της, και μια online πληρωμή θέλει εκκρεμή παραγγελία χωρίς voucher, που ο πελάτης προλαβαίνει ακόμη να πληρώσει."
 
 #, python-format
 msgid "No other receipt is issued. %(why)s"
@@ -13510,8 +13532,32 @@ msgstr "Τίποτα προς έκδοση"
 msgid "Nothing was changed: order %(order_id)s is not as it was when you opened it. It is now “%(status)s” and its payment “%(payment)s”."
 msgstr "Δεν άλλαξε τίποτα: η παραγγελία %(order_id)s δεν είναι όπως ήταν όταν την ανοίξατε. Τώρα είναι σε κατάσταση «%(status)s» και η πληρωμή της «%(payment)s»."
 
+msgid "Nothing was changed: the customer has paid this order online. The payment is recorded and the order goes on as paid."
+msgstr "Δεν άλλαξε τίποτα: ο πελάτης έχει πληρώσει online αυτή την παραγγελία. Η πληρωμή καταγράφηκε και η παραγγελία συνεχίζει ως πληρωμένη."
+
+#
+msgid "Nothing was changed: the customer may be paying online right now. Try again in a few minutes."
+msgstr "Δεν άλλαξε τίποτα: ο πελάτης μπορεί να πληρώνει online αυτή τη στιγμή. Δοκιμάστε ξανά σε λίγα λεπτά."
+
+#, python-format
+msgid "Nothing was changed: the customer may still pay on the payment page they opened, and your store has no connection to its provider any more to end it. Try again after %(time)s, when the page no longer works."
+msgstr "Δεν άλλαξε τίποτα: ο πελάτης μπορεί ακόμη να πληρώσει στη σελίδα πληρωμής που άνοιξε, και το κατάστημά σας δεν συνδέεται πια με τον πάροχό της για να τη σταματήσει. Δοκιμάστε ξανά μετά τις %(time)s, όταν η σελίδα δεν θα λειτουργεί πια."
+
+msgid "Nothing was changed: the customer submitted an online payment that takes days to be confirmed. The order waits for its result."
+msgstr "Δεν άλλαξε τίποτα: ο πελάτης υπέβαλε online πληρωμή που χρειάζεται μέρες για να επιβεβαιωθεί. Η παραγγελία περιμένει το αποτέλεσμά της."
+
+#
+msgid "Nothing was changed: the order changed while its payment was being checked. Look at it as it is now and try again."
+msgstr "Δεν άλλαξε τίποτα: η παραγγελία άλλαξε όσο γινόταν ο έλεγχος της πληρωμής της. Δείτε την όπως είναι τώρα και δοκιμάστε ξανά."
+
 msgid "Nothing was changed: the order is not as it was when you opened the window. Open it again."
 msgstr "Δεν άλλαξε τίποτα: η παραγγελία δεν είναι όπως ήταν όταν ανοίξατε το παράθυρο. Ανοίξτε το ξανά."
+
+msgid "Nothing was changed: the payment provider did not answer, so it is not known whether the customer has paid. Try again in a few minutes."
+msgstr "Δεν άλλαξε τίποτα: ο πάροχος πληρωμών δεν απάντησε, οπότε δεν είναι γνωστό αν ο πελάτης έχει πληρώσει. Δοκιμάστε ξανά σε λίγα λεπτά."
+
+msgid "Nothing was changed: this payment method does not fit the order as it is now. Open the dialog again and choose one of those it shows."
+msgstr "Δεν άλλαξε τίποτα: αυτός ο τρόπος πληρωμής δεν ταιριάζει στην παραγγελία όπως είναι τώρα. Ανοίξτε ξανά το παράθυρο και επιλέξτε έναν από όσους δείχνει."
 
 #, python-format
 msgid "Nothing was done: the order has receipt %(receipt)s now, and had none when the window was opened. Open it again."
@@ -14248,6 +14294,18 @@ msgstr "Παραγγελία %(order)s - %(product)s × %(quantity)s"
 #, python-format
 msgid "Order %(order_id)s is marked paid."
 msgstr "Η παραγγελία %(order_id)s επισημάνθηκε ως πληρωμένη."
+
+#, python-format
+msgid "Order %(order_id)s is now paid with “%(pay_way)s” and confirmed. The customer and your team get its emails."
+msgstr "Η παραγγελία %(order_id)s πληρώνεται πλέον με «%(pay_way)s» και επιβεβαιώθηκε. Ο πελάτης και η ομάδα σας λαμβάνουν τα email της."
+
+#, python-format
+msgid "Order %(order_id)s is now paid with “%(pay_way)s”. Tell the customer to pay it from the order's page until %(time)s."
+msgstr "Η παραγγελία %(order_id)s πληρώνεται πλέον με «%(pay_way)s». Πείτε στον πελάτη να την πληρώσει από τη σελίδα της παραγγελίας έως τις %(time)s."
+
+#, python-format
+msgid "Order %(order_id)s is now paid with “%(pay_way)s”. Tell the customer: no email is sent about it."
+msgstr "Η παραγγελία %(order_id)s πληρώνεται πλέον με «%(pay_way)s». Ενημερώστε τον πελάτη: δεν στέλνεται email για αυτό."
 
 #, python-format
 msgid "Order %(order_id)s marked as canceled"
@@ -21075,6 +21133,10 @@ msgstr "Ο πελάτης δεν είναι επιλέξιμος για αυτή
 msgid "The customer is not emailed that it shipped until a tracking number is added."
 msgstr "Ο πελάτης δεν λαμβάνει email για την αποστολή ώσπου να προστεθεί αριθμός παρακολούθησης."
 
+#
+msgid "The customer is not told of the change: tell them yourself."
+msgstr "Ο πελάτης δεν ενημερώνεται για την αλλαγή: ενημερώστε τον εσείς."
+
 msgid "The customer is not told of this step."
 msgstr "Ο πελάτης δεν ενημερώνεται για αυτό το βήμα."
 
@@ -21103,6 +21165,9 @@ msgstr "Ο πελάτης πληρώνει"
 
 msgid "The customer sees the name and the number, without a link to the parcel's page."
 msgstr "Ο πελάτης βλέπει το όνομα και τον αριθμό, χωρίς σύνδεσμο προς τη σελίδα του δέματος."
+
+msgid "The customer submitted an online payment that takes days to be confirmed, and your store cannot ask its provider any more how it ended, so the payment method does not change. Look for it in the provider's own dashboard. If nothing was paid, cancel the order and ask the customer to place it again."
+msgstr "Ο πελάτης υπέβαλε online πληρωμή που χρειάζεται μέρες για να επιβεβαιωθεί, και το κατάστημά σας δεν μπορεί πια να ρωτήσει τον πάροχό της πώς κατέληξε, οπότε ο τρόπος πληρωμής δεν αλλάζει. Αναζητήστε την στον πίνακα του παρόχου. Αν δεν πληρώθηκε τίποτα, ακυρώστε την παραγγελία και ζητήστε από τον πελάτη να παραγγείλει ξανά."
 
 msgid "The customer this code was assigned to deleted their account. Assign it again before you switch it on."
 msgstr "Ο πελάτης στον οποίο είχε ανατεθεί ο κωδικός διέγραψε τον λογαριασμό του. Αναθέστε τον ξανά πριν τον ενεργοποιήσετε."
@@ -21934,6 +21999,9 @@ msgstr "Οι παλιές εικόνες ενός προϊόντος φεύγο�
 msgid "The online feature asks for purchase number %(number)s and the email address of this receipt."
 msgstr "Η ηλεκτρονική λειτουργία ζητά τον αριθμό αγοράς %(number)s και τη διεύθυνση email αυτής της επιβεβαίωσης."
 
+msgid "The online payment the customer may have opened is ended first, so that they cannot pay twice. If they have paid, or are paying now, nothing changes and you read why."
+msgstr "Πρώτα σταματά η online πληρωμή που ίσως έχει ανοίξει ο πελάτης, ώστε να μην μπορεί να πληρώσει δύο φορές. Αν έχει πληρώσει, ή πληρώνει τώρα, δεν αλλάζει τίποτα και διαβάζετε γιατί."
+
 msgid "The order already has a tracking number, so no voucher is requested for it. If that number is wrong and the parcel is still here, clear the number on the order, then ask for the voucher on the order's courier shipment."
 msgstr "Η παραγγελία έχει ήδη αριθμό παρακολούθησης, οπότε δεν ζητείται voucher για αυτήν. Αν ο αριθμός είναι λάθος και το δέμα είναι ακόμη εδώ, σβήστε τον αριθμό στην παραγγελία και μετά ζητήστε το voucher από την αποστολή courier της."
 
@@ -21955,6 +22023,13 @@ msgstr "Δεν ήταν δυνατή η δημιουργία της παραγγ
 
 msgid "The order counts as delivered and paid from now on, and its sale counts in this month's turnover."
 msgstr "Από εδώ και πέρα η παραγγελία μετράει ως παραδομένη και πληρωμένη, και η πώλησή της μετράει στον τζίρο αυτού του μήνα."
+
+#
+msgid "The order has a courier voucher, or one was just asked for, that collects what its payment method says now. Cancel the voucher first, then change the payment method."
+msgstr "Η παραγγελία έχει voucher μεταφορικής, ή μόλις ζητήθηκε ένα, που εισπράττει ό,τι ορίζει ο τωρινός τρόπος πληρωμής της. Ακυρώστε πρώτα το voucher και μετά αλλάξτε τον τρόπο πληρωμής."
+
+msgid "The order has a courier voucher, or one was just asked for. Cancel it on the order's courier shipment, so that no parcel leaves and no courier asks the customer for cash."
+msgstr "Η παραγγελία έχει voucher μεταφορικής, ή μόλις ζητήθηκε ένα. Ακυρώστε το στην αποστολή courier της παραγγελίας, ώστε να μη φύγει δέμα και να μη ζητήσει κανένας courier μετρητά από τον πελάτη."
 
 msgid "The order has a courier voucher, so it takes no other tracking number. If the parcel goes another way, cancel the voucher first."
 msgstr "Η παραγγελία έχει voucher courier, οπότε δεν γράφεται άλλος αριθμός παρακολούθησης. Αν το δέμα φεύγει με άλλον τρόπο, ακυρώστε πρώτα το voucher."
@@ -22134,8 +22209,16 @@ msgstr "Η πληρωμή αμφισβητείται, οπότε μην κάνε
 msgid "The payment method is free once the products, after discounts and excluding shipping, reach this amount. Free shipping is judged on the same value."
 msgstr "Η μέθοδος πληρωμής είναι δωρεάν όταν τα προϊόντα, μετά τις εκπτώσεις και χωρίς τα μεταφορικά, φτάσουν αυτό το ποσό. Τα δωρεάν μεταφορικά κρίνονται με την ίδια αξία."
 
+#
+msgid "The payment of this order is already recorded, so its payment method does not change any more."
+msgstr "Η πληρωμή αυτής της παραγγελίας έχει ήδη καταγραφεί, οπότε ο τρόπος πληρωμής της δεν αλλάζει πια."
+
 msgid "The payment of this order is already recorded. If a second courier company collected cash for it too, the customer paid twice: give that amount back to them."
 msgstr "Η πληρωμή αυτής της παραγγελίας έχει ήδη καταγραφεί. Αν εισέπραξε αντικαταβολή και δεύτερη εταιρεία courier, ο πελάτης πλήρωσε δύο φορές: επιστρέψτε του αυτό το ποσό."
+
+#
+msgid "The payment of this order went back to the customer, so nothing is due for it."
+msgstr "Η πληρωμή αυτής της παραγγελίας επιστράφηκε στον πελάτη, οπότε δεν οφείλεται τίποτα για αυτή."
 
 msgid "The payment of this order went back to the customer, so nothing is due for it. If a courier company that does not report to the platform collected cash for it since, that cash is not recorded here. Give it back to them, or, if they kept the goods, issue a receipt for it yourself."
 msgstr "Η πληρωμή αυτής της παραγγελίας επιστράφηκε στον πελάτη, επομένως δεν οφείλεται τίποτα γι' αυτήν. Αν εταιρεία courier που δεν ενημερώνει την πλατφόρμα εισέπραξε αντικαταβολή για αυτήν στη συνέχεια, η είσπραξη δεν καταγράφεται εδώ. Επιστρέψτε την στον πελάτη ή, αν κράτησε τα προϊόντα, εκδώστε εσείς απόδειξη για αυτήν."
@@ -23636,6 +23719,10 @@ msgstr "Αυτή η παραγγελία δεν έχει πληρωθεί ακό
 msgid "This order is %(current)s and can move to: %(allowed)s."
 msgstr "Η παραγγελία είναι %(current)s και μπορεί να περάσει σε: %(allowed)s."
 
+#
+msgid "This order is closed, so its payment method does not change."
+msgstr "Αυτή η παραγγελία έχει κλείσει, οπότε ο τρόπος πληρωμής της δεν αλλάζει."
+
 msgid "This order is no longer open for payment."
 msgstr "Αυτή η παραγγελία δεν δέχεται πλέον πληρωμή."
 
@@ -23645,8 +23732,8 @@ msgstr "Αυτή η παραγγελία δεν είναι διαμορφωμέ�
 msgid "This order is not to be sent: its online payment was canceled and nothing was collected."
 msgstr "Αυτή η παραγγελία δεν στέλνεται: η ηλεκτρονική πληρωμή της ακυρώθηκε και δεν εισπράχθηκε τίποτα."
 
-msgid "This order is not to be sent: its online payment went back to the customer in full."
-msgstr "Αυτή η παραγγελία δεν στέλνεται: η ηλεκτρονική πληρωμή της επιστράφηκε ολόκληρη στον πελάτη."
+msgid "This order is not to be sent: its payment went back to the customer in full."
+msgstr "Αυτή η παραγγελία δεν στέλνεται: η πληρωμή της επιστράφηκε ολόκληρη στον πελάτη."
 
 msgid "This order is not waiting for a payment."
 msgstr "Αυτή η παραγγελία δεν περιμένει πληρωμή."
@@ -25677,6 +25764,9 @@ msgstr "Τι άλλο θα δημιουργούσε ή θα μετονόμαζε
 msgid "What the offer is for one piece of this product in a cart of its own, and so what a client may say of it. PRICE: that cart gets it, and ``price`` says what the piece costs. OUTDONE: another offer gives that cart as much or more, and the checkout refuses this one. UNAVAILABLE: the product cannot be bought now. TERMS: it asks for more than one piece, takes nothing off one, or is no price of a product. Only with TERMS may a client say the offer's own percentage, amount or name, which can claim one."
 msgstr "Τι είναι η προσφορά για ένα τεμάχιο αυτού του προϊόντος μόνο του στο καλάθι, και επομένως τι μπορεί να πει μια εφαρμογή για αυτήν. PRICE: το καλάθι την παίρνει και το ``price`` λέει πόσο κοστίζει το τεμάχιο. OUTDONE: μια άλλη προσφορά δίνει στο καλάθι το ίδιο ή περισσότερο και η ολοκλήρωση αγοράς απορρίπτει αυτή. UNAVAILABLE: το προϊόν δεν μπορεί να αγοραστεί τώρα. TERMS: ζητά περισσότερα από ένα τεμάχιο, δεν αφαιρεί τίποτα από ένα, ή δεν είναι τιμή προϊόντος. Μόνο με TERMS μπορεί μια εφαρμογή να πει το ποσοστό, το ποσό ή το όνομα της ίδιας της προσφοράς, που μπορεί να δηλώνει μείωση."
 
+msgid "What the order costs stays as it is: no fee of a payment method is added or taken off."
+msgstr "Το κόστος της παραγγελίας μένει όπως είναι: καμία χρέωση τρόπου πληρωμής δεν προστίθεται ούτε αφαιρείται."
+
 msgid "What the owner can still withdraw from an order"
 msgstr "Από τι μπορεί ακόμη να υπαναχωρήσει ο κάτοχος μιας παραγγελίας"
 
@@ -26279,6 +26369,14 @@ msgstr "Με κόμμα ανάμεσά τους."
 
 msgid "With a courier and a tracking number, the customer is emailed both, unless your store turned that email off."
 msgstr "Με εταιρεία courier και αριθμό παρακολούθησης, ο πελάτης λαμβάνει email με αυτά, εκτός αν το κατάστημά σας έχει κλείσει αυτό το email."
+
+#
+msgid "With a payment on delivery or a bank transfer, the order is confirmed at once: the customer gets the email that you received it, and your team the email of a new order. If it goes with a courier, its voucher is asked for."
+msgstr "Με πληρωμή κατά την παράδοση ή τραπεζική μεταφορά, η παραγγελία επιβεβαιώνεται αμέσως: ο πελάτης λαμβάνει το email ότι τη λάβατε και η ομάδα σας το email της νέας παραγγελίας. Αν φεύγει με μεταφορική, ζητείται και το voucher της."
+
+#, python-format
+msgid "With an online payment, the customer pays from the order's page until %(time)s. After that, an unpaid order is canceled. No email tells them: tell them yourself."
+msgstr "Με online πληρωμή, ο πελάτης πληρώνει από τη σελίδα της παραγγελίας έως τις %(time)s. Μετά, αν μείνει απλήρωτη, η παραγγελία ακυρώνεται. Δεν στέλνεται email στον πελάτη: ενημερώστε τον εσείς."
 
 msgid "With errors"
 msgstr "Με σφάλματα"

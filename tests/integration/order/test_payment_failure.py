@@ -11,9 +11,12 @@ from order.enum.status import (
 from order.factories.order import OrderFactory
 from order.inventory.reservations import StockReservations
 from order.inventory.stock import StockManager
+from order.lifecycle.cancel import OrderCancellation
 from order.models.order import Order
 from order.payments.service import PaymentSettlementService
 from order.tasks.periodic import auto_cancel_stuck_pending_orders
+from pay_way.enum.settlement import PaySettlement
+from pay_way.factories import PayWayFactory
 from product.factories import ProductFactory
 
 
@@ -34,7 +37,7 @@ class TestPaymentFailureKeepsStockDuringRetryWindow:
     already handed back to another shopper — a real oversell.
 
     The terminal release path is ``order.tasks.auto_cancel_stuck_pending_
-    orders``, which cancels PENDING orders whose payment has been FAILED
+    orders``, which cancels PENDING online orders whose payment has failed
     for longer than ``ORDER_AUTO_CANCEL_FAILED_PAYMENT_MINUTES`` (default
     30 minutes) via ``OrderCancellation.cancel_order`` — see
     ``TestAutoCancelReleasesStockAfterGracePeriod`` below.
@@ -254,22 +257,24 @@ class TestPaymentFailureKeepsStockDuringRetryWindow:
 @pytest.mark.django_db
 class TestAutoCancelReleasesStockAfterGracePeriod:
     """
-    ``order.tasks.auto_cancel_stuck_pending_orders`` is the ONLY place a
-    failed-payment order's stock gets released. It cancels PENDING
-    orders whose payment has been FAILED for longer than
+    ``order.tasks.auto_cancel_stuck_pending_orders`` releases stock on
+    PENDING orders with an online or missing pay way once FAILED for over
     ``ORDER_AUTO_CANCEL_FAILED_PAYMENT_MINUTES`` (default 30 minutes) via
     ``OrderCancellation.cancel_order``, which restores stock through
     ``StockManager.increment_stock`` on each order item and releases any
     reservation still linked via ``metadata['stock_reservation_ids']``.
     """
 
-    def _create_stuck_order(self, *, product, quantity, minutes_old):
+    def _create_stuck_order(
+        self, *, product, quantity, minutes_old, pay_way=None
+    ):
         payment_id = f"pi_test_stuck_{product.id}_{minutes_old}"
         order = Order.objects.create(
             user=None,
             status=OrderStatus.PENDING,
             payment_status=PaymentStatus.FAILED,
             payment_id=payment_id,
+            pay_way=pay_way,
             email="stuck@example.com",
             first_name="Stuck",
             last_name="Order",
@@ -318,6 +323,34 @@ class TestAutoCancelReleasesStockAfterGracePeriod:
         assert product.stock == 100, (
             "stock restored exactly once via cancel_order"
         )
+
+    def test_switch_to_courier_cash_keeps_stock_until_staff_cancel(self):
+        product = ProductFactory(stock=100)
+        order = self._create_stuck_order(
+            product=product,
+            quantity=10,
+            minutes_old=31,
+            pay_way=PayWayFactory.create_online_payment(),
+        )
+        cash = PayWayFactory.create_offline_payment(
+            "cash", settlement=PaySettlement.COURIER_CASH
+        )
+        # Keep the backdated timestamp so the retry window has elapsed.
+        Order.objects.filter(pk=order.pk).update(pay_way=cash)
+
+        auto_cancel_stuck_pending_orders()
+
+        order.refresh_from_db()
+        product.refresh_from_db()
+        assert order.status == OrderStatus.PENDING
+        assert order.payment_status == PaymentStatus.FAILED
+        assert product.stock == 90
+
+        OrderCancellation.cancel_order(order, customer_initiated=False)
+        order.refresh_from_db()
+        product.refresh_from_db()
+        assert order.status == OrderStatus.CANCELED
+        assert product.stock == 100
 
     def test_running_task_twice_does_not_double_restore_stock(self):
         product = ProductFactory(stock=100)

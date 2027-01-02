@@ -47,7 +47,6 @@ from order.enum.status import (
     DISPATCHED_STATUSES,
     ORDER_STATUSES_SHIPPING_NOTHING,
     PAYMENT_CLOSING_STATUSES,
-    PAYMENT_STATUSES_KEEPING_NOTHING,
     SETTLED_PAYMENT_STATUSES,
     OrderStatus,
     PaymentStatus,
@@ -111,6 +110,12 @@ PAID_BEFORE_CANCEL_KEY = "paid_before_cancel"
 # is the one the order holds, and when. Taken off when a new payment link is
 # opened. The order stays PENDING, so the sweep keeps reading it.
 PAYMENT_SUBMITTED_KEY = "payment_submitted"
+
+# ``Order.metadata`` key holding the provider's references (Stripe sessions and
+# intents, Viva order codes) of the payments that ended when staff changed the
+# pay way: a late event of one is told from one of the payment the order waits
+# for now (``order.payments.retired_payments``).
+RETIRED_PAYMENTS_KEY = "retired_payments"
 
 # ``Order.metadata`` key set once the order's lines were taken out of its
 # cart before it was paid, so its settlement does not take them again from
@@ -791,6 +796,11 @@ class Order(
         )
         if self.pay_way_id is not None:
             self.placed_settlement = self.pay_way.settlement
+
+    @property
+    def offline_payment_id(self) -> str:
+        """The ``payment_id`` of an order no provider takes the money of."""
+        return f"offline_{self.uuid}"
 
     @property
     def placed_offline(self) -> bool:
@@ -1498,18 +1508,21 @@ class Order(
     @property
     def ships_nothing(self) -> bool:
         """True when no parcel is to leave for this order: it was canceled
-        or refunded as an order, or it was paid online and the store keeps
-        nothing of the payment (a full refund leaves the order's own status
-        where it was). The carriers refuse to create a shipment for it, and
-        their admin buttons say why. The one-row form of
+        or refunded as an order, its payment went back whole (which leaves
+        the order's own status where it was), or its online payment was
+        canceled with nothing collected. The carriers refuse to create a
+        shipment for it, and their admin buttons say why. The one-row form of
         ``order.managers.order.ships_nothing_q``."""
-        if self.status in ORDER_STATUSES_SHIPPING_NOTHING:
+        if (
+            self.status in ORDER_STATUSES_SHIPPING_NOTHING
+            or self.payment_status == PaymentStatus.REFUNDED
+        ):
             return True
         pay_way = self.pay_way
         return (
             pay_way is not None
             and PaySettlement(pay_way.settlement) == PaySettlement.ONLINE
-            and self.payment_status in PAYMENT_STATUSES_KEEPING_NOTHING
+            and self.payment_status == PaymentStatus.CANCELED
         )
 
     @property

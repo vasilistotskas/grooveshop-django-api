@@ -47,11 +47,11 @@ def an_order(status, payment_status=PaymentStatus.PENDING, **kwargs):
     )
 
 
-def paid_back(status):
+def paid_back(status, settlement=PaySettlement.ONLINE):
     return an_order(
         status,
         PaymentStatus.REFUNDED,
-        pay_way=PayWayFactory.create_online_payment("viva_wallet"),
+        pay_way=PayWayFactory(settlement=settlement),
     )
 
 

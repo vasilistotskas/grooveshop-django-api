@@ -321,7 +321,8 @@ and says which file holds each § number used here.
 (`PaymentStanding`): `ENDED`, `PAYABLE` with the provider's references of what
 can be paid, `IN_PROGRESS` (paid or being paid, the answer due in minutes) or
 `SUBMITTED` (a slow payment). `end_payment` ends those references and reads the
-provider again; only `ENDED` lets the order be canceled.
+provider again; only `ENDED` lets the order be canceled. Staff who change how an
+order is paid end its payment the same way ([§4.5](pay-way-change.md)).
 
 - **Viva** (`src/order/payments/viva_payment_orders.py`). Retrieve order must
   read no code as Paid, and the codes' transactions

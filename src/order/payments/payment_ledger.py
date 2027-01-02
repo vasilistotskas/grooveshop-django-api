@@ -102,6 +102,16 @@ def is_cash_collection(row: PaymentTransaction) -> bool:
 
 class PaymentLedger:
     @staticmethod
+    def has_provider_charge(order: Order) -> bool:
+        """Whether a provider ever charged this order, even if refunded.
+
+        Staff confirmations and courier collections have their own kinds.
+        """
+        return PaymentTransaction.objects.filter(
+            order=order, kind=PaymentTransactionKind.CHARGE
+        ).exists()
+
+    @staticmethod
     def captured(order: Order) -> Decimal:
         """What was received for *order*: what providers captured and what
         couriers collected in cash."""

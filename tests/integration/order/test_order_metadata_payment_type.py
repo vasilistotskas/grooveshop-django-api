@@ -7,7 +7,7 @@ the ``is_online_payment`` guard a few lines above governed only
 provider payment id.
 
 Nothing consumes the key (myDATA's ``_pick_payment_type`` derives from
-the invoice's ``payment_id`` and ``pay_way``), so no logic was wrong.
+the ledger and the settlement), so no logic was wrong.
 What was wrong is the audit trail: anyone opening order metadata to work
 out how a payment was taken was told "offline" for a card charge.
 """

@@ -44,7 +44,9 @@ from tests.utils.shipping import enable_rate
 from user.factories.account import UserAccountFactory
 
 
-def checkout_order(settlement: PaySettlement) -> Order:
+def checkout_order(
+    settlement: PaySettlement, *, gift_card_codes: list[str] | None = None
+) -> Order:
     """An order a guest places through ``CheckoutService`` with a free pay way
     that settles as ``settlement``: the writer every shopper's order goes
     through."""
@@ -65,6 +67,7 @@ def checkout_order(settlement: PaySettlement) -> Order:
     return CheckoutService.create_order_from_cart(
         **priced(
             legal_acceptance=checkout_acceptance(),
+            gift_card_codes=gift_card_codes,
             cart=cart,
             shipping_address={
                 "first_name": "Maria",

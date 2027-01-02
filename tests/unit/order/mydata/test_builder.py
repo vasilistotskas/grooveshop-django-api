@@ -27,9 +27,11 @@ from order.accounting.invoicing import (
 from order.accounting.mydata.builder import _vat_category, build_receipt_xml
 from order.factories.item import OrderItemFactory
 from order.factories.order import OrderFactory
+from order.factories.payment_transaction import PaymentTransactionFactory
 from pay_way.enum.settlement import PaySettlement
 from product.factories.product import ProductFactory
 from tests.utils.mydata import issuable, mydata_enabled
+from tests.utils.orders import checkout_order, switch_pay_way
 from tests.utils.xml_elements import element_text, find_element
 from vat.factories import VatFactory
 
@@ -53,6 +55,9 @@ class BuildInvoiceXmlTestCase(TestCase):
             price=Money(Decimal("12.40"), "EUR"),
             quantity=2,
         )
+        return self._issue(order)
+
+    def _issue(self, order):
         with (
             mydata_enabled(auto_submit=False),
             patch(
@@ -218,64 +223,25 @@ class BuildInvoiceXmlTestCase(TestCase):
         )
         self.assertEqual(line_total, summary_amount)
 
-    def test_payment_type_card_online_is_pos_code(self):
-        """Regression: payment codes in types.py were shifted by 1.
-        Online-paid orders (payment_id set) must emit type=7
-        (POS / e-POS), NOT type=3 (cash)."""
-        invoice = self._issued_invoice()
-        invoice.order.payment_id = "stripe_ch_abc123"
-        invoice.order.save(update_fields=["payment_id"])
-        built = self._build(invoice)
-        root = fromstring(built.xml_bytes)
-        pay_type = element_text(
+    def _payment_type(self, order):
+        root = fromstring(self._build(self._issue(order)).xml_bytes)
+        return element_text(
             root, _localise("invoice/paymentMethods/paymentMethodDetails/type")
         )
-        self.assertEqual(pay_type, "7")
+
+    def test_payment_type_card_online_is_pos_code(self):
+        order = checkout_order(PaySettlement.ONLINE)
+        PaymentTransactionFactory(order=order, amount=order.amount_due)
+        switch_pay_way(order, PaySettlement.COURIER_CASH)
+        self.assertEqual(self._payment_type(order), "7")
 
     def test_payment_type_cod_is_cash_code(self):
-        """Regression: COD orders (no payment_id, no online pay_way)
-        must emit type=3 (cash) — not type=7 which would claim
-        a card capture happened."""
-        invoice = self._issued_invoice()
-        invoice.order.payment_id = ""
-        invoice.order.save(update_fields=["payment_id"])
-        if invoice.order.pay_way is not None:
-            # Courier cash-on-delivery is what "COD" means for a myDATA
-            # cash payment method.
-            invoice.order.pay_way.settlement = PaySettlement.COURIER_CASH
-            invoice.order.pay_way.save(update_fields=["settlement"])
-        built = self._build(invoice)
-        root = fromstring(built.xml_bytes)
-        pay_type = element_text(
-            root, _localise("invoice/paymentMethods/paymentMethodDetails/type")
-        )
-        self.assertEqual(pay_type, "3")
+        order = checkout_order(PaySettlement.COURIER_CASH)
+        self.assertEqual(self._payment_type(order), "3")
 
-    def test_payment_type_online_without_a_charge_id_is_web_banking(self):
-        """The branch that was one column-drop away from filing wrong.
-
-        An ONLINE pay way with no ``payment_id`` is an anomaly (probably
-        mid-flow) and is filed as Web Banking (6), never Cash (3).
-
-        It used to read ``getattr(pay_way, "is_online_payment", False)``,
-        a mirror of ``settlement`` that has since been removed. Once the
-        field went, that ``False`` default would have flipped every order
-        on this branch to Cash and submitted the wrong classification to
-        AADE with no error anywhere.
-        """
-        invoice = self._issued_invoice()
-        invoice.order.payment_id = ""
-        invoice.order.save(update_fields=["payment_id"])
-        self.assertIsNotNone(invoice.order.pay_way)
-        invoice.order.pay_way.settlement = PaySettlement.ONLINE
-        invoice.order.pay_way.save(update_fields=["settlement"])
-
-        built = self._build(invoice)
-        root = fromstring(built.xml_bytes)
-        pay_type = element_text(
-            root, _localise("invoice/paymentMethods/paymentMethodDetails/type")
-        )
-        self.assertEqual(pay_type, "6")
+    def test_payment_type_online_without_a_charge_is_pos(self):
+        order = checkout_order(PaySettlement.ONLINE)
+        self.assertEqual(self._payment_type(order), "7")
 
     def test_unknown_vat_rate_raises_not_silently_remapped(self):
         """Regression: silent fallback to category 7 (0%) on unknown

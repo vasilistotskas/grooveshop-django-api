@@ -28,11 +28,9 @@ INVOICE_TYPE_RETURN_RECEIPT = "10.2"  # Δελτίο Ποσοτικής Παρα
 
 # ── paymentMethodDetails.type ────────────────────────────────────
 #
-# Strictly per AADE v1.0.10 annex 8.12 (PDF lines 5507–5511). Ordering
-# here MUST match the spec numbering — an earlier version of this
-# module had every code shifted by one, which silently sent
-# "Μετρητά" (cash) for every card payment and "POS" for every COD
-# order. The spec table is the only source of truth.
+# AADE payment codes. The builder uses 7 for provider charges, online
+# checkout and carrier collection before pickup, 3 for courier cash and
+# 6 for bank transfers. Gift cards have their own store setting.
 PAYMENT_METHOD_CASH = 3  # Μετρητά — cash / cash on delivery
 PAYMENT_METHOD_WEB_BANKING = 6  # Web Banking
 PAYMENT_METHOD_POS_CARD = 7  # POS / e-POS — card online & terminals

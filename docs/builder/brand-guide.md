@@ -51,7 +51,8 @@ field, so one history entry (`HistoricalBrandGuide`) versions the whole guide an
 
 ## Staff API
 
-All routes are under `/api/v1/builder/`. Staff and AI apps on `/mcp/admin` reach them.
+All routes are under `/api/v1/builder/`. Staff and AI apps on `/mcp/admin` reach them, and
+`StoreStaffModelPermissions` enforces `builder.*_brandguide`.
 
 | Route | What it does |
 |---|---|

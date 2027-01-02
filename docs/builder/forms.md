@@ -244,7 +244,8 @@ What is full, and who it stops (`tests/integration/forms/test_budgets.py` is thi
   store's inboxes (`team.form_answers_nearly_full`). The one that fills it mails
   `team.form_answers_full`.
 - Each is sent again only after the count has fallen below its mark and passed it again, at most once
-  in 7 days. One that comes due sooner goes with the first answer or refusal after that.
+  in 7 days. One that comes due sooner goes with the first answer or refusal after that
+  (`FormAnswersNotice`, claimed under the lock).
 - Spam fills no part of it.
 
 ## What is kept

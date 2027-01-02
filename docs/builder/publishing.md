@@ -416,7 +416,9 @@ are `409 schedule_not_pending`.
 
 - After the failure commits, store staff get the email `ops.builder_schedule_failed`
   (`src/builder/emails.py`, switchable on the Emails page, Greek and English) with the pages, the time in the
-  store's timezone and the problems in plain words. A mail that cannot go out never undoes the failure.
+  store's timezone and the problems in plain words. The problem sentences are re-read from the stored code and
+  params in the email's language (`errors.message_for`). A mail that cannot go out never undoes the
+  failure.
 - The dashboard shows a danger alert to anyone who may publish until it is acknowledged:
   `POST schedules/<id>/acknowledge`, or **Acknowledge the failure** in the read-only admin under Content, Page
   builder, Scheduled publishes. Acknowledging a schedule that did not fail is `400 schedule_not_failed`.

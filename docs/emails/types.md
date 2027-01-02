@@ -51,7 +51,7 @@ exist. Read it before adding or changing a type. Sending rules are in [`sending.
 | `basis` | Every marketing type, and no other: why the store may send it (see below) |
 | `required` | Legally or functionally required: never switchable, never marketing |
 | `templates` | `emails/order/order_shipped`, with `.html` and `.txt` beside it |
-| `subject` | A `gettext_noop` msgid with plain named fields only (see below) |
+| `subject` | A `gettext_noop` msgid with plain named fields only, such as `{order_id}` (see below) |
 | `build_context(obj, env)` | The one reader of the domain, for the sent mail and the preview. Runs under the recipient's language |
 | `sample(env)` | What the preview renders, never saved. It may hold saved rows of the store (the checkout reminder shows the store's products) |
 | `recipients(obj)` | The `Recipient`s |

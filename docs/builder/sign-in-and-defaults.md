@@ -10,7 +10,7 @@ identities, and a storefront session is a customer's. So the admin hands over a 
 and the storefront trades it for a short-lived staff token (`src/builder/staff_session.py`).
 
 1. In the store admin, **Content -> Edit storefront** (`admin:edit-storefront`,
-   `src/builder/admin_views.py`) is for anyone with `builder.view_builderdocument`. It stores the staff
+   `src/builder/admin_views.py`, never cached) is for anyone with `builder.view_builderdocument`. It stores the staff
    id and admin session in Redis under a random key for `BUILDER_STAFF_TICKET_TTL_SECONDS` (60), then
    redirects to `https://<store>/_builder?ticket=<ticket>`.
 2. The storefront's **server** posts `{ticket}` to `POST /api/v1/builder/staff-session`. The answer is

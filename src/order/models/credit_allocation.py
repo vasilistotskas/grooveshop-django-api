@@ -40,25 +40,29 @@ from order.models.refund_attempt import RefundAttemptStatus
 class CreditAllocationQuerySet(models.QuerySet["CreditAllocation"]):
     def _live(self) -> Self:
 
-        return (
-            self.filter(sold_again_at__isnull=True)
-            .exclude(refund_attempt__status=RefundAttemptStatus.DECLINED)
-            .exclude(decision__goods_returned=False)
-        )
+        return self.exclude(
+            refund_attempt__status=RefundAttemptStatus.DECLINED
+        ).exclude(decision__goods_returned=False)
+
+    def once_counting(self) -> Self:
+        """:meth:`counting`, and the rows that did until their goods were sold
+        again: what counted in a month that is over."""
+        return self.filter(amount__gt=0)._live()
 
     def counting(self) -> Self:
         """Rows that hold room on the receipt: those of a source that was
         not declined, and of a decision that the goods came back, whose goods
         were not sold again since. The ``points`` part of a row is no room
         (:meth:`holding`)."""
-        return self.filter(amount__gt=0)._live()
+        return self.once_counting().filter(sold_again_at__isnull=True)
 
     def holding(self) -> Self:
         """Rows that hold their line's value: :meth:`counting`, plus the
         rows of a refund by lines that are only points (a discount the
         receipt never held, so no room, but value the line has had back)."""
         return self.filter(
-            models.Q(amount__gt=0) | models.Q(points__gt=0)
+            models.Q(amount__gt=0) | models.Q(points__gt=0),
+            sold_again_at__isnull=True,
         )._live()
 
 
@@ -66,6 +70,9 @@ class CreditAllocationManager(
     models.Manager["CreditAllocation", CreditAllocationQuerySet]
 ):
     _queryset_class = CreditAllocationQuerySet
+
+    def once_counting(self) -> CreditAllocationQuerySet:
+        return self.get_queryset().once_counting()
 
     def counting(self) -> CreditAllocationQuerySet:
         return self.get_queryset().counting()
@@ -99,10 +106,10 @@ class CreditAllocation(models.Model):
     credits took it (which the order's history says once). A zero row holds
     no room (:meth:`CreditAllocationQuerySet.counting`).
 
-    ``sold_again_at``: all that was paid had gone back, the customer kept the
-    goods and paid for them again (``order.lifecycle.kept_goods``). The row
-    stays, because the months it was counted in are over; the order's sale is
-    a new one and owes nothing for it.
+    ``sold_again_at``: the customer kept the goods and paid for them in cash
+    (``order.lifecycle.kept_goods``), and this row gave back another payment.
+    It stays, because the months it was counted in are over; the order's sale
+    is a new one and owes nothing for it.
     """
 
     id = models.BigAutoField(primary_key=True)

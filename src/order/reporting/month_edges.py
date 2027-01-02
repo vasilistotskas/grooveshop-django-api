@@ -83,6 +83,7 @@ from order.models import (
     PaymentTransaction,
     RetailCredit,
 )
+from order.models.credit_allocation import CreditAllocationQuerySet
 from order.models.invoice import MyDataStatus
 from order.models.retail_credit import CreditReason
 from order.payments.ledger_sums import RECEIPT_KINDS
@@ -298,13 +299,12 @@ def _receipts_dated_in(days: _Range) -> _Found:
         )
 
 
-def _allocated(**moved: Any) -> Coalesce:
-    """What of an order's sale went back, by the allocations a receipt is
+def _allocated(allocations: CreditAllocationQuerySet, **moved: Any) -> Coalesce:
+    """What of an order's sale went back, by the *allocations* a receipt is
     netted by, in the time that *moved* says (lookups on ``moved_at``, and
     ``moved_month``)."""
     amounts = (
-        CreditAllocation.objects.counting()
-        .annotate(moved_month=_month("moved_at"))
+        allocations.annotate(moved_month=_month("moved_at"))
         .filter(order=OuterRef("pk"), **moved)
         .order_by()
         .values("order")
@@ -485,13 +485,19 @@ def _parcels_that_left_in(days: _Range, issuing: _Range) -> _Found:
         )
         .annotate(
             returned=_allocated(
+                CreditAllocation.objects.once_counting(),
                 moved_at__gte=days.first,
                 moved_at__lt=_returns_end(days),
                 moved_month=OuterRef("counted_month"),
             )
         )
         .exclude(
-            receipt_date__isnull=True,
+            # A receipt for the sale put back later is none it left on.
+            Q(receipt_date__isnull=True)
+            | Q(
+                sale_restored_at__isnull=False,
+                receipt_created__gte=F("sale_restored_at"),
+            ),
             returned__gt=0,
             returned__gte=_whole_sale(days),
         )
@@ -536,8 +542,12 @@ def _sales_put_back_in(days: _Range, issuing: _Range) -> _Found:
             receipts=receipts,
         )
         .annotate(
-            gone=_allocated(moved_at__lt=OuterRef("sale_restored_at")),
+            gone=_allocated(
+                CreditAllocation.objects.counting(),
+                moved_at__lt=OuterRef("sale_restored_at"),
+            ),
             returned=_allocated(
+                CreditAllocation.objects.counting(),
                 moved_at__gte=OuterRef("sale_restored_at"),
                 moved_at__lt=_returns_end(days),
                 moved_month=OuterRef("counted_month"),

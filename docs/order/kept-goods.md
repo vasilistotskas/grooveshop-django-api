@@ -37,7 +37,7 @@ step nor is named as the courier's. Refused, with the reason said, while:
 | # | The order | Why |
 |---|---|---|
 | R1 | holds none of that cash: never collected, or all of it paid back, whatever else it holds | nothing says that the goods were sold |
-| R2 | has a refund whose result is not known, or a dispute | what the sale was worth is not known yet |
+| R2 | has a refund whose result is not known, an open dispute, or a lost one whose goods nobody judged ("Settle chargeback (goods)") | what the sale was worth is not known yet |
 | R3 | has a return receipt (10.2) that AADE holds, or may hold | the store declared to AADE that the goods came back. If that was wrong, cancel it in myDATA first |
 | R4 | has a receipt set aside to be canceled in myDATA (`Invoice.cancel_requested_at`) | AADE has not answered whether the receipt stands |
 | R5 | was put back already | done once: a second press changes nothing |
@@ -113,6 +113,7 @@ It is for the consideration the store keeps, as every receipt is
 | V4 | 84 in cash and 40 by gift card, the 40 given back at the return | 84 | that the customer has the goods and the 40: it is not taken from the card again |
 | V5 | 114 in cash after 10 off for points, the points given back | 114: points are a discount, on no receipt | that the customer has the goods and the points |
 | V6 | 20 of the lines refunded and credited before the close, 104 credited by it | 104 | the amount |
+| V7 | 124 in cash; before or after it a card payment that came after the close, given back or lost to a dispute, in whole or in part | 124, less what was paid back of the cash: the cash paid for the goods, and the card payment for none. What is left of it is too much | the amount |
 
 **V5 ends as V4 does**: PARTIALLY_REFUNDED and COMPLETED, and no new points are
 earned (`loyalty.services.reversal_due`). The points were part of the price, and
@@ -150,6 +151,7 @@ moment of the step; `closed_unpaid_at` stays as it was.
 | T1 | shipped, then returned | + the sale | - the sale | + the sale, less what was given back up to now |
 | T2 | the same, all in one month | the sale once: + - + | | |
 | T3 | canceled before it was marked as shipped | nothing | nothing | + the sale (it is shipped now), less what was given back |
+| T3a | T3, with cash or a gift card given back in a month before the step | nothing in that month | nothing | as T3: it counts with the sale |
 | T4 | any, with a refund after the step | | | - that refund, in its own month, credited on the receipt in force |
 
 The new receipt is dated the day of the step, so myDATA and the report have it
@@ -200,13 +202,14 @@ lines can be refunded again, and the payment reads COMPLETED. An example of 124 
 | B2 | its receipt was credited by the refunds, in full | a new receipt for 124 beside it, as D1; the first and its credits stay |
 | B3 | 24 of the cash was paid back before the step | a receipt for 100, PARTIALLY_REFUNDED, as V2 |
 | B4 | 84 by card and 40 by gift card, all given back | a receipt for 84, as V4: the customer has the 40 and the goods |
-| B5 | the same, the 40 not given back, with a receipt | refused: the first receipt still stands for the 40, and a new one would document them twice. The store issues the receipt for the cash itself, and the order stays on the list. Known limit |
+| B5 | the same, the 40 not given back, with a receipt | refused: the first receipt still stands for the 40, and a new one would document them twice. The store issues a receipt for the 84 that were credited itself, and the order stays on the list. Known limit |
 | B6 | a refund whose credit is not registered, or not issued | refused: "Issue credit documents (myDATA)" first |
 | B7 | a receipt that no credit was issued on, every refund after it (a store that issues by hand) | the first receipt stands, as D3, and no credit follows |
 | B8 | 24 of the card payment had gone back, the rest had not | not offered: the sale stands for the rest, and staff refund what is too much |
 | B9 | the card payment is still held | not offered: the cash is a second payment |
 | B10 | paid in cash, paid back, and another courier collected again | as B1 |
-| B11 | the rest of the card payment was lost to a dispute | refused until staff say whether its goods came back ("Settle chargeback (goods)"). If they did, as B1 |
+| B11 | the rest of the card payment was lost to a dispute | refused until staff say whether its goods came back ("Settle chargeback (goods)"). If they did, as B1, and as B3 when some of the cash was paid back before they said so |
+| B21 | B11, the customer had kept those goods, with a receipt | refused: the receipt stands for the goods of the dispute, whose payment the cash replaced. Only what was credited needs a receipt, which the store issues itself, never one for the whole cash. Known limit |
 | B20 | all of the card payment was lost to a dispute, not judged yet, or the customer had kept the goods | not offered, and nothing is too much: the sale was not undone, and the cash took the payment's place |
 | B12 | R2, R3, R4, R7, R8, R9 | refused, as an order that closed unpaid |
 | B13 | a refund after the step | credited on the receipt in force, in its own month |
@@ -225,11 +228,17 @@ lines can be refunded again, and the payment reads COMPLETED. An example of 124 
   which described a return that never was. The one thing the order's note adds is of B1
   when the parcel left in an earlier month than the new receipt: the VAT belongs to the
   period the parcel left (ν.5144/2024 art. 21 par. 1, below).
-- **The months.** Out when it went back, in again with the step, and a past month never
-  moves ([turnover-report.md](../turnover-report.md)).
+- **Another courier company's cash. Known limit:** staff cannot record it for an order
+  whose payment went back ([row 9a](other-couriers-cash.md)), so the step is not
+  reached. They issue the receipt themselves, and the sale stays out of the turnover.
+- **The months.** Out when it went back, in again with the step, less what was given back
+  of the cash until then, in whatever month that was. Of an order that had not left
+  before the step, a gift card given back earlier counts with the step too. So a past
+  month never moves ([turnover-report.md](../turnover-report.md)).
 
-Every row is a test in `tests/integration/order/test_kept_goods_after_a_refund.py`, and
-B17 in `test_money_that_never_paid.py`.
+Every row is a test in `tests/integration/order/test_kept_goods_after_a_refund.py`,
+B17 and V7 in `test_money_that_never_paid.py`. What each month says before the step
+and after it is `test_kept_goods_past_months.py`.
 
 ### Why, from the texts
 

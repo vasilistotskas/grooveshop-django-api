@@ -403,6 +403,131 @@ def test_a_dispute_of_it_judged_before_the_order_was_paid(order):
     assert _net() == NET
 
 
+def _kept(order: Order) -> None:
+    decide_chargebacks(order.pk, goods_returned=False, user=None)
+
+
+def _returned(order: Order) -> None:
+    decide_chargebacks(order.pk, goods_returned=True, user=None)
+
+
+@pytest.mark.parametrize("judged", [None, _kept], ids=["not judged", "kept"])
+@pytest.mark.parametrize(
+    "amounts", [("20.00",), ("5.00", "15.00")], ids=["whole", "in two parts"]
+)
+def test_a_refund_of_the_sale_after_a_dispute_of_it(order, judged, amounts):
+    """A32: what the dispute took had bought nothing, so it is no part of what
+    the cash paid for, and all that goes back is goods."""
+    charge("12.00")(order)
+    _disputed(order)
+    if judged:
+        judged(order)
+    with mydata_enabled(), FakeAade():
+        cash(order)
+        _sent(order)
+        registered_receipt_of(_now(order))
+        for number, amount in enumerate(amounts):
+            RefundService.refund_order(
+                _now(order),
+                amount=eur(amount),
+                repayment_reference=f"TRX-{number}",
+            )
+        create_pending_credits(order.pk)
+
+    assert _goods(order) == [Decimal(amount) for amount in amounts]
+    assert _now(order).payment_status == REFUNDED
+    assert _too_much(order) == 0
+    assert _net() == 0
+    assert [
+        credit.total.amount
+        for credit in RetailCredit.objects.filter(order=order).order_by("pk")
+    ] == [Decimal(amount) for amount in amounts]
+
+
+def test_two_disputes_of_it_judged_after_the_sale_went_back(order):
+    """Each took what had bought nothing: no goods, and no loss of the store."""
+    charge("12.00")(order)
+    charge("5.00", "pi_2")(order)
+    _disputed(order)
+    LedgerEntries.record_chargeback(
+        _now(order),
+        charge=_row(order, "pi_2"),
+        amount=eur("5.00"),
+        reference="dp_2",
+    )
+    cash(order)
+    _sent(order)
+    RefundService.refund_order(
+        _now(order), amount=eur("20.00"), repayment_reference="TRX-1"
+    )
+    _returned(order)
+
+    assert _goods(order) == [PRICE, ZERO, ZERO]
+    assert not CreditAllocation.objects.filter(
+        order=order, uncovered__gt=0
+    ).exists()
+    assert _net() == 0
+
+
+def test_a_dispute_after_the_refund_does_not_change_it(order):
+    """The card's 12 was still held above the sale when the 5 went back, and a
+    refund gives that back first. The step judges it again, at its own row."""
+    _canceled(order)
+    charge("12.00")(order)
+    cash(order)
+    RefundBooking.book_cod_refund(
+        _now(order),
+        collection=PaymentTransaction.objects.get(
+            order=order, kind=PaymentTransactionKind.COD_COLLECTION
+        ),
+        amount=eur("5.00"),
+        reference="TRX-1",
+    )
+    _disputed(order)
+    _kept(order)
+
+    customer_kept_the_goods(_now(order))
+
+    assert _goods(order) == [ZERO]
+
+
+def test_a_second_payment_given_back_after_a_dispute_of_it(order):
+    """A33: what the dispute took is counted once, by its judgment, and the
+    second payment stays above the sale in full."""
+    charge("12.00")(order)
+    _disputed(order)
+    _returned(order)
+    cash(order)
+    _sent(order)
+    charge("20.00", "pi_2")(order)
+    reported("20.00", of="pi_2")(order)
+
+    assert _goods(order) == [ZERO, ZERO]
+    assert _net() == NET
+    assert _too_much(order) == 0
+
+
+def test_a_refund_after_a_dispute_of_the_sale(order):
+    """A34: the card had paid for goods that the customer kept, so the cash
+    beside it was a second payment, and the sale stands."""
+    charge("20.00")(order)
+    LedgerEntries.record_chargeback(
+        _now(order),
+        charge=_row(order, "pi_1"),
+        amount=eur("20.00"),
+        reference="dp_1",
+    )
+    _kept(order)
+    cash(order)
+    _sent(order)
+    RefundService.refund_order(
+        _now(order), amount=eur("20.00"), repayment_reference="TRX-1"
+    )
+
+    assert _goods(order) == [ZERO]
+    assert _net() == NET
+
+
 REFUNDS_OF_A_SALE = {
     "A13 two payments that make the price": (
         (charge("12.00"), charge("8.00", "pi_2"), refund("20.00")),
@@ -688,6 +813,130 @@ def test_cash_of_any_amount_pays_for_the_goods_it_was_collected_with(order):
     customer_kept_the_goods(_now(order))
 
     assert _goods(order) == [Decimal("5.00")]
+
+
+def _canceled(order: Order) -> None:
+    canceled = _now(order)
+    canceled.status = OrderStatus.CANCELED
+    canceled.save()
+
+
+def _came_back(order: Order) -> None:
+    """Sent for cash, which was never collected."""
+    switch_pay_way(_now(order), PaySettlement.COURIER_CASH)
+    for status in (
+        OrderStatus.PROCESSING,
+        OrderStatus.SHIPPED,
+        OrderStatus.RETURNED,
+    ):
+        OrderLifecycleService.update_order_status(_now(order), status)
+
+
+GIVEN_BACK_AFTER_THE_CLOSE = {
+    "A26 in two parts": (
+        charge("12.00"),
+        _canceled,
+        refund("5.00"),
+        refund("7.00", "re_staff_2"),
+    ),
+    "A26 in two parts, of a parcel that came back": (
+        charge("12.00"),
+        _came_back,
+        refund("5.00"),
+        refund("7.00", "re_staff_2"),
+    ),
+    "A27 two payments by one refund": (
+        charge("12.00"),
+        charge("5.00", "pi_2"),
+        _canceled,
+        refund("17.00"),
+    ),
+    "A28 a wrong payment that came after the close": (
+        _canceled,
+        charge("12.00"),
+        refund("12.00"),
+    ),
+    "A29 a right one that came after it": (
+        _canceled,
+        charge("20.00"),
+        refund("20.00"),
+    ),
+    "A29 a right one in two parts": (
+        _canceled,
+        charge("20.00"),
+        refund("5.00"),
+        refund("15.00", "re_staff_2"),
+    ),
+}
+
+
+@pytest.mark.parametrize(
+    "steps",
+    GIVEN_BACK_AFTER_THE_CLOSE.values(),
+    ids=GIVEN_BACK_AFTER_THE_CLOSE,
+)
+def test_what_a_closed_order_gave_back_is_of_no_sale_put_back(order, steps):
+    """A26 to A29: the cash alone is what the customer paid for the goods."""
+    with mydata_enabled(), FakeAade():
+        for step in steps:
+            step(order)
+        closed = _now(order)
+        assert closed.closed_unpaid_at is not None
+        # All of the money went back, and nobody had paid the order.
+        assert closed.payment_status == REFUNDED
+        assert closed.paid_at is None
+        assert cash(order) is CashSettlement.AFTER_CLOSE
+
+        customer_kept_the_goods(_now(order))
+
+    now = _now(order)
+    assert now.invoice is not None
+    assert now.invoice.total.amount == PRICE
+    assert set(_goods(order)) == {ZERO}
+    assert now.payment_status == PAID
+    assert _too_much(order) == 0
+    assert _net() == NET
+
+
+def test_a_wrong_payment_pays_no_closed_order_by_its_status(order):
+    _canceled(order)
+    charge("12.00")(order)
+
+    # Recorded as received, which lets staff give it back.
+    assert _now(order).payment_status == PAID
+    assert _now(order).paid_at is None
+    assert not PaymentLedger.was_paid(order)
+
+
+def test_cash_given_back_without_a_claim_is_of_the_sale(order):
+    """Its claim had been marked as not made, and the money moved anyway."""
+    _canceled(order)
+    cash(order)
+    RefundBooking.book_cod_refund(
+        _now(order),
+        collection=PaymentTransaction.objects.get(
+            order=order, kind=PaymentTransactionKind.COD_COLLECTION
+        ),
+        amount=eur("5.00"),
+        reference="TRX-1",
+    )
+
+    customer_kept_the_goods(_now(order))
+
+    assert _goods(order) == [Decimal("5.00")]
+
+
+def test_a_late_payment_given_back_after_the_cash_is_too_much(order):
+    """A30: the cash came first, so the card was a second payment."""
+    _canceled(order)
+    charge("20.00")(order)
+    cash(order)
+    reported("5.00")(order)
+
+    customer_kept_the_goods(_now(order))
+
+    assert set(_goods(order)) == {ZERO}
+    assert _too_much(order) == Decimal("15.00")
 
 
 def test_a_receipt_is_issued_while_the_money_is_to_come(order):

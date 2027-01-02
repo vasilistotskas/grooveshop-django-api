@@ -1087,8 +1087,10 @@ class Order(
         if payment_settled:
             self.closed_unpaid_at = self.status_updated_at
         # The first time the payment went through, whatever the path that says
-        # so. An order from before the column that moves from one such state to
-        # another gets none: that is not the moment it was paid.
+        # so. Money that an order closed unpaid received is owed back, and no
+        # payment of it: its status says what became of that money. An order
+        # from before the column that moves from one such state to another gets
+        # none: that is not the moment it was paid.
         paid_stamped = (
             "payment_status" in written
             and self.payment_status in CHARGED_PAYMENT_STATUSES
@@ -1096,6 +1098,7 @@ class Order(
                 self._state.adding
                 or self._original_payment_status not in CHARGED_PAYMENT_STATUSES
             )
+            and self.closed_unpaid_at is None
             and self.paid_at is None
         )
         if paid_stamped:

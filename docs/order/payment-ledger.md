@@ -100,10 +100,18 @@ when it keeps the order and sends the goods for that money, moving it forward by
 the goods left (`Order.shipped_at`) while it was held, and no cash is collected for
 them on delivery. Once paid, always paid.
 
+Not by its status is an order paid that closed unpaid: that says what became of the
+money it received since, which is owed back, and `paid_at` stays empty.
+
+Known limit: two refused payments that add up to the price (10 and 10 for an order of
+20) count as its payment, so a refund of one of them returns goods. If cash then pays
+the whole price, the order shows that part as too much, and no step clears it.
+
 So a payment of another amount that is given back returns no goods
 (`goods_claimed` 0), owes no credit and leaves the turnover as it is, whatever it
 was, 12 or 25 for an order of 20, and whoever gave it back. Whatever pays the
-order then pays the whole of it. A refund by lines is the exception: a person
+order then pays the whole of it, and giving that back returns the goods it paid for, also
+when a dispute and not a refund took the first payment. A refund by lines is the exception: a person
 named the units. Each refund is judged at its own row, so one that waited for a
 claim is not changed by what paid the order meanwhile. Every sequence is a test
 in `tests/integration/order/test_money_that_never_paid.py`.

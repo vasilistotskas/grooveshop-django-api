@@ -10357,6 +10357,14 @@ msgstr "Idle for up to 7 days"
 msgid "Ids of images in the store's media library (find_media), added to the product's photos; the first is the main one if it has none. An image cannot be added from a web link."
 msgstr "Ids of images in the store's media library (find_media), added to the product's photos; the first is the main one if it has none. An image cannot be added from a web link."
 
+#, python-format
+msgid "If each has one, a lost dispute took back a payment whose goods the customer kept. The receipt stands for those goods, and only what was credited needs a receipt: issue one yourself for %(credited)s, not for the whole cash. The order then stays in “Orders paid twice”."
+msgstr "If each has one, a lost dispute took back a payment whose goods the customer kept. The receipt stands for those goods, and only what was credited needs a receipt: issue one yourself for %(credited)s, not for the whole cash. The order then stays in “Orders paid twice”."
+
+#, python-format
+msgid "If each has one, a part that did not go back still stands, one paid by gift card for example. Issue a receipt yourself for what was credited, %(credited)s. The order then stays in “Orders paid twice”."
+msgstr "If each has one, a part that did not go back still stands, one paid by gift card for example. Issue a receipt yourself for what was credited, %(credited)s. The order then stays in “Orders paid twice”."
+
 msgid "If it is not, the law also asks for the responsible person in the European Union: fill in their details below."
 msgstr "If it is not, the law also asks for the responsible person in the European Union: fill in their details below."
 
@@ -16625,8 +16633,8 @@ msgid "Receipt %(number)s:"
 msgstr "Receipt %(number)s:"
 
 #, python-format
-msgid "Receipt %(receipt)s still stands for %(left)s, so a new receipt beside it would document that part twice. If a refund of this order has no credit document registered in myDATA yet, press “%(action)s”, correct what myDATA refuses, and try again. If each has one (a part paid by gift card did not go back, for example), keep the cash and issue the receipt for it yourself: the order then stays in “Orders paid twice”."
-msgstr "Receipt %(receipt)s still stands for %(left)s, so a new receipt beside it would document that part twice. If a refund of this order has no credit document registered in myDATA yet, press “%(action)s”, correct what myDATA refuses, and try again. If each has one (a part paid by gift card did not go back, for example), keep the cash and issue the receipt for it yourself: the order then stays in “Orders paid twice”."
+msgid "Receipt %(receipt)s still stands for %(left)s, so a new receipt beside it would document that part twice. If a refund of this order has no credit document registered in myDATA yet, press “%(action)s”, correct what myDATA refuses, and try again."
+msgstr "Receipt %(receipt)s still stands for %(left)s, so a new receipt beside it would document that part twice. If a refund of this order has no credit document registered in myDATA yet, press “%(action)s”, correct what myDATA refuses, and try again."
 
 #, python-format
 msgid "Receipt %(receipt)s was canceled in myDATA, and staff asked for another in its place."

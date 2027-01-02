@@ -13,6 +13,7 @@ import logging
 from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import datetime
 from decimal import Decimal
 from enum import Enum
 from typing import Any
@@ -193,10 +194,8 @@ def refusal(order: Order) -> StrOrPromise | None:
             "to myDATA that its goods came back. If they did not, cancel it "
             "in myDATA first."
         )
-    closed = had_closed_unpaid(order)
     if (
-        not closed
-        and Order.objects.awaiting_chargeback_decision()
+        Order.objects.awaiting_chargeback_decision()
         .filter(pk=order.pk)
         .exists()
     ):
@@ -210,7 +209,7 @@ def refusal(order: Order) -> StrOrPromise | None:
     credits_in_force = _credits_in_force(receipt)
     if (why := open_cancel.why_wait(receipt, *credits_in_force)) is not None:
         return why
-    if not closed:
+    if not had_closed_unpaid(order):
         return _refused_by_what_went_back(order, receipt, credits_in_force)
     settlement = _credit_of_the_close(credits_in_force)
     if settlement is None:
@@ -253,19 +252,36 @@ def _refused_by_what_went_back(
         .exists()
     ):
         return None
-    return _(
+    credited = _registered(credits_in_force, receipt)
+    stands = _(
         "Receipt %(receipt)s still stands for %(left)s, so a new receipt "
         "beside it would document that part twice. If a refund of this order "
         "has no credit document registered in myDATA yet, press “%(action)s”, "
-        "correct what myDATA refuses, and try again. If each has one (a part "
-        "paid by gift card did not go back, for example), keep the cash and "
-        "issue the receipt for it yourself: the order then stays in “Orders "
-        "paid twice”."
+        "correct what myDATA refuses, and try again."
     ) % {
         "receipt": receipt.invoice_number,
-        "left": receipt.total - _registered(credits_in_force, receipt),
+        "left": receipt.total - credited,
         "action": _("Issue credit documents (myDATA)"),
     }
+    by_hand = (
+        _(
+            "If each has one, a lost dispute took back a payment whose goods "
+            "the customer kept. The receipt stands for those goods, and only "
+            "what was credited needs a receipt: issue one yourself for "
+            "%(credited)s, not for the whole cash. The order then stays in "
+            "“Orders paid twice”."
+        )
+        if ChargebackDecision.objects.filter(
+            chargeback__order=order, goods_returned=False
+        ).exists()
+        else _(
+            "If each has one, a part that did not go back still stands, one "
+            "paid by gift card for example. Issue a receipt yourself for what "
+            "was credited, %(credited)s. The order then stays in “Orders paid "
+            "twice”."
+        )
+    ) % {"credited": credited}
+    return f"{stands} {by_hand}"
 
 
 def _registered(
@@ -297,6 +313,22 @@ def _of_the_sale_before(
         | Q(decision__isnull=True, moved_at__lt=before.moment),
         order=order,
     ).exclude(refund_attempt__kind=RefundAttemptKind.STORED_VALUE)
+
+
+def _of_other_money(
+    order: Order, closed_at: datetime
+) -> QuerySet[CreditAllocation]:
+    """What gave back, since *order* closed unpaid at *closed_at*, money that no
+    courier collected for it: the late payments that the sale was not put back
+    for. Not what went onto gift cards."""
+    return (
+        CreditAllocation.objects.filter(order=order, moved_at__gte=closed_at)
+        .exclude(refund_attempt__kind=RefundAttemptKind.STORED_VALUE)
+        .exclude(
+            refund_attempt__charge__kind=PaymentTransactionKind.COD_COLLECTION
+        )
+        .exclude(refund__charge__kind=PaymentTransactionKind.COD_COLLECTION)
+    )
 
 
 def _may_be_held(credit: RetailCredit) -> bool:
@@ -422,11 +454,13 @@ def customer_kept_the_goods(
         )
     withdrawn = _withdraw_the_credit_aade_never_had(order)
     undone = _supersede_the_receipt(order)
-    if order.closed_unpaid_at is None:
-        # The goods it paid back were sold to the customer again.
-        _of_the_sale_before(order, Cut.at(collection)).update(
-            sold_again_at=order.sale_restored_at
-        )
+    # What gave another payment back says nothing of the sale that the cash
+    # paid.
+    (
+        _of_the_sale_before(order, Cut.at(collection))
+        if order.closed_unpaid_at is None
+        else _of_other_money(order, order.closed_unpaid_at)
+    ).update(sold_again_at=order.sale_restored_at)
     # What went back since the sale was undone owed no credit: the order was
     # for nothing. It was of a sale after all: decided again, now that no
     # receipt holds it (the new one is issued for the rest) or the first one

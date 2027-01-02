@@ -199,7 +199,8 @@ class PaymentLedger:
         It had once a payment went through for it (``Order.paid_at``), which is
         the one thing that says so of a payment of another amount that the
         store accepted. An order paid before that moment was kept has none, and
-        its payment status says that it was paid.
+        its payment status says that it was paid: not that of one that closed
+        unpaid, which says what became of the money it received since.
 
         The store also accepts one by sending the goods for it: it keeps the
         order, settles the difference with the customer and moves it forward by
@@ -215,11 +216,19 @@ class PaymentLedger:
 
         Once paid, always paid: what goes back later went back of a sale. Read
         fresh, under the order lock the callers hold."""
-        status, paid_at, shipped_at, settlement = Order.objects.values_list(
-            "payment_status", "paid_at", "shipped_at", "pay_way__settlement"
-        ).get(pk=order.pk)
+        status, paid_at, closed_at, shipped_at, settlement = (
+            Order.objects.values_list(
+                "payment_status",
+                "paid_at",
+                "closed_unpaid_at",
+                "shipped_at",
+                "pay_way__settlement",
+            ).get(pk=order.pk)
+        )
         if status in CHARGED_PAYMENT_STATUSES and (
-            before is None or paid_at is None or paid_at < before.moment
+            closed_at is None
+            if paid_at is None
+            else before is None or paid_at < before.moment
         ):
             return True
         asks = order.calculate_order_total_amount().amount
@@ -438,7 +447,9 @@ class PaymentLedger:
             current = Order.objects.values_list(
                 "payment_status", flat=True
             ).get(pk=order.pk)
-            if captured <= 0 or current != PaymentStatus.CANCELED:
+            if current not in CHARGED_PAYMENT_STATUSES and (
+                captured <= 0 or current != PaymentStatus.CANCELED
+            ):
                 return PaymentStatus(current)
         refunded = cls.refunded(order)
         stored = StoredValues.stored_value(order)

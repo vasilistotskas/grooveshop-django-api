@@ -85,7 +85,7 @@ def _now(order: Order) -> Order:
 def _paid(*, gift: Decimal = ZERO, receipt: bool = False, **fields) -> Order:
     """A sale of 124 euros paid by card, *gift* of it by gift card."""
     order = paid_receipt_order(
-        lines=(("24", str(TOTAL)),), payment_id="pi_1", **fields
+        lines=(("24", str(TOTAL)),), **{"payment_id": "pi_1", **fields}
     )
     write_vat_lines(order)
     if gift:
@@ -529,6 +529,54 @@ class TestWhenItIsNotOffered:
 
         assert kept_goods.is_offered(_now(order))
         self._refused(order, "still stands for €40.00")
+
+    def test_b21_a_receipt_that_stands_for_disputed_goods(self, aade):
+        """Only the 24 that were credited need a document: one for the whole
+        cash beside the 100 would document 224."""
+        order = _paid(receipt=True)
+        _sent(order)
+        _refund(order, "24.00")
+        create_pending_credits(order.pk)
+        LedgerEntries.record_chargeback(
+            _now(order),
+            charge=PaymentTransaction.objects.get(
+                order=order, kind=PaymentTransactionKind.CHARGE
+            ),
+            amount=eur("100.00"),
+            reference="dp_1",
+        )
+        decide_chargebacks(order.pk, goods_returned=False, user=None)
+        _cash(order)
+        assert _too_much(order) == Decimal("24.00")
+
+        self._refused(order, "still stands for €100.00")
+        why = str(kept_goods.refusal(_now(order)))
+        assert "only what was credited needs a receipt: issue one" in why
+        assert "for €24.00, not for the whole cash" in why
+        assert "gift card" not in why
+
+    def test_b11_a_closed_order_waits_for_the_decision_too(self, aade):
+        order = _paid(paid_online=False, receipt=True)
+        _sent(order)
+        OrderLifecycleService.update_order_status(
+            _now(order), OrderStatus.RETURNED
+        )
+        late, _created = LedgerEntries.record_charge(
+            _now(order), amount=eur("124.00"), provider="stripe", reference="p"
+        )
+        LedgerEntries.record_chargeback(
+            _now(order), charge=late, amount=eur("124.00"), reference="dp_1"
+        )
+        _cash(order)
+        self._refused(order, "nobody has said yet whether its goods came back")
+
+        decide_chargebacks(order.pk, goods_returned=True, user=None)
+        create_pending_credits(order.pk)
+        customer_kept_the_goods(order)
+
+        assert _too_much(order) == ZERO
+        assert _receipts(order)[-1] == (TOTAL, True, CONFIRMED)
+        assert _all_net() == Decimal("100.00")
 
     def test_b6_a_credit_mydata_has_not_registered(self, credited):
         RetailCredit.objects.filter(order=credited).update(

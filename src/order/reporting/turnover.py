@@ -479,8 +479,8 @@ def _ledger_goods(rows: QuerySet) -> QuerySet:
     moves: the allocation rows themselves are rewritten
     in place when a refund is reversed (``credit_allocation.records.scale``) and
     are never read per month. A reversal with no refund row to belong to
-    counts whole. ``sold_again``: the goods it returned were sold again
-    (:func:`_sold_again_goods`)."""
+    counts whole. ``sold_again``: it gave back a payment before the one that
+    the sale was put back for (:func:`_put_back`)."""
 
     refund_pk = Case(
         When(kind=PaymentTransactionKind.REFUND, then=F("pk")),
@@ -589,70 +589,36 @@ _LEFT_BEFORE_IT_WAS_PUT_BACK = Q(
     order__shipped_at__lt=F("order__sale_restored_at")
 )
 
-
-def _not_of_a_sale_before(when: str) -> Q:
-    """Leaves out, of the returns whose goods were sold again, those that
-    :func:`_sold_again_goods` does not bring back: what the provider reports of
-    them after the sale was put back is of a sale that is over, and nothing of
-    an order that had not left was ever counted."""
-    return Q(sold_again=False) | (
-        _LEFT_BEFORE_IT_WAS_PUT_BACK
-        & Q(**{f"{when}__lt": F("order__sale_restored_at")})
-    )
+#: The returns of payments before the cash that the sale was put back for
+#: (``order.lifecycle.kept_goods``).
+_OF_A_PAYMENT_BEFORE = Q(sold_again=True)
 
 
-def _sold_again_goods(
-    start: datetime, end: datetime, bucket: Bucket | None
-) -> list[QuerySet]:
-    """The goods that were returned and then sold to the same customer again
-    (``CreditAllocation.sold_again_at``): all that had been paid went back, and
-    the customer kept the goods and paid for them in cash
-    (``order.lifecycle.kept_goods``). What was taken off in the months it went
-    back comes in again in the one the sale was put back."""
-    when = "order__sale_restored_at"
-    then = {f"{when}__gte": start, f"{when}__lt": end}
-    return [
-        _returned(
-            _ledger_goods(
-                PaymentTransaction.objects.filter(
-                    _LEFT_BEFORE_IT_WAS_PUT_BACK,
-                    kind__in=(
-                        PaymentTransactionKind.REFUND,
-                        PaymentTransactionKind.REFUND_REVERSAL,
-                    ),
-                    created_at__lt=F(when),
-                    **then,
-                )
-            ).filter(sold_again=True),
-            amount="goods",
-            when=when,
-            bucket=bucket,
-            sign=-1,
-        ),
-        _returned(
-            _disputed_goods(**then).filter(
-                _LEFT_BEFORE_IT_WAS_PUT_BACK, sold_again=True
-            ),
-            amount="goods",
-            when=when,
-            bucket=bucket,
-            sign=-1,
-        ),
-    ]
+def _counts_by_itself(when: str, *, stays: Q) -> Q:
+    """The returns that count at their own moment, *when*.
 
+    Of an order that closed unpaid, those from before it did: closing reversed
+    the whole sale. Of any other, all, until staff say that the customer kept
+    the goods (``Order.sale_restored_at``). Of one put back, those that *stays*
+    picks, if the order had left by then: they had been counted, and a month
+    that is over never moves. All the rest had counted nothing, and count with
+    the sale as it comes in again (:func:`_put_back`).
 
-def _before_it_closed(when: str) -> Q:
-    """The returns that count by themselves: those of an order that did not
-    close unpaid, or from before it did, or from after its sale was put back.
-    Closing reversed the whole sale, and what went back until it was put back
-    is left out of what came in again then."""
+    After that moment every return counts by itself, except what a provider
+    reports of a payment before: it is of a sale that is over."""
+    put_back_later = Q(**{f"{when}__lt": F("order__sale_restored_at")})
+    never_closed = Q(order__closed_unpaid_at__isnull=True)
     return (
-        Q(order__closed_unpaid_at__isnull=True)
+        (never_closed & Q(order__sale_restored_at__isnull=True))
+        | (never_closed & put_back_later & _LEFT_BEFORE_IT_WAS_PUT_BACK & stays)
         | (
             _LEFT_BEFORE_IT_CLOSED
             & Q(**{f"{when}__lt": F("order__closed_unpaid_at")})
         )
-        | Q(**{f"{when}__gte": F("order__sale_restored_at")})
+        | (
+            Q(**{f"{when}__gte": F("order__sale_restored_at")})
+            & Q(sold_again=False)
+        )
     )
 
 
@@ -662,15 +628,31 @@ def _put_back(
     bucket: Bucket | None,
     onto_gift_cards: QuerySet,
 ) -> list[QuerySet]:
-    """The sales put back after they closed unpaid, because the customer had
-    kept the goods (``Order.sale_restored_at``): what the close reversed comes
-    in again, less everything that has gone back until then."""
+    """The sales put back because the customer had kept the goods
+    (``Order.sale_restored_at``): what had been taken off comes in again, less
+    what has gone back of the sale until then and was not taken off.
+
+    Closing unpaid had taken the whole sale off. Of an order whose payment had
+    all gone back, the refunds and disputes had, in their own months, if it had
+    left by then."""
     when = "order__sale_restored_at"
-    then = {
-        f"{when}__gte": start,
-        f"{when}__lt": end,
-        "order__closed_unpaid_at__isnull": False,
-    }
+    then = {f"{when}__gte": start, f"{when}__lt": end}
+    refunds = _ledger_goods(
+        PaymentTransaction.objects.filter(
+            kind__in=(
+                PaymentTransactionKind.REFUND,
+                PaymentTransactionKind.REFUND_REVERSAL,
+            ),
+            created_at__lt=F(when),
+            **then,
+        )
+    )
+    disputes = _disputed_goods(decision__decided_at__lt=F(when), **then)
+    taken_off = (
+        Q(order__closed_unpaid_at__isnull=True)
+        & _LEFT_BEFORE_IT_WAS_PUT_BACK
+        & _OF_A_PAYMENT_BEFORE
+    )
     return [
         by_period(
             OrderVatLine.objects.filter(_LEFT_BEFORE_IT_CLOSED, **then),
@@ -683,30 +665,25 @@ def _put_back(
             gross_sum=-Sum(F("net") + F("vat"), output_field=_MONEY),
         )
         .values_list("period", "net_sum", "gross_sum"),
+        *(
+            _returned(
+                goods.filter(which),
+                amount="goods",
+                when=when,
+                bucket=bucket,
+                sign=sign,
+            )
+            for goods in (refunds, disputes)
+            for which, sign in ((taken_off, -1), (~_OF_A_PAYMENT_BEFORE, 1))
+        ),
         _returned(
-            _ledger_goods(
-                PaymentTransaction.objects.filter(
-                    kind__in=(
-                        PaymentTransactionKind.REFUND,
-                        PaymentTransactionKind.REFUND_REVERSAL,
-                    ),
-                    created_at__lt=F(when),
-                    **then,
-                )
+            onto_gift_cards.filter(
+                Q(order__closed_unpaid_at__isnull=False)
+                | ~_LEFT_BEFORE_IT_WAS_PUT_BACK,
+                created_at__lt=F(when),
+                **then,
             ),
-            amount="goods",
-            when=when,
-            bucket=bucket,
-        ),
-        _returned(
-            onto_gift_cards.filter(created_at__lt=F(when), **then),
             amount="amount",
-            when=when,
-            bucket=bucket,
-        ),
-        _returned(
-            _disputed_goods(decision__decided_at__lt=F(when), **then),
-            amount="goods",
             when=when,
             bucket=bucket,
         ),
@@ -719,12 +696,11 @@ def _returns(
 
     onto_gift_cards = GiftCardTransaction.objects.filter(
         kind=GiftCardTransactionKind.REFUND_CREDIT, order__isnull=False
-    )
+    ).annotate(sold_again=Value(False))
     sources = [
         _returned(
             _ledger_goods(
                 PaymentTransaction.objects.filter(
-                    _before_it_closed("created_at"),
                     kind__in=(
                         PaymentTransactionKind.REFUND,
                         PaymentTransactionKind.REFUND_REVERSAL,
@@ -732,14 +708,16 @@ def _returns(
                     created_at__gte=start,
                     created_at__lt=end,
                 )
-            ).filter(_not_of_a_sale_before("created_at")),
+            ).filter(
+                _counts_by_itself("created_at", stays=_OF_A_PAYMENT_BEFORE)
+            ),
             amount="goods",
             when="created_at",
             bucket=bucket,
         ),
         _returned(
             onto_gift_cards.filter(
-                _before_it_closed("created_at"),
+                _counts_by_itself("created_at", stays=Q()),
                 created_at__gte=start,
                 created_at__lt=end,
             ),
@@ -752,8 +730,9 @@ def _returns(
                 decision__decided_at__gte=start,
                 decision__decided_at__lt=end,
             ).filter(
-                _before_it_closed("decision__decided_at"),
-                _not_of_a_sale_before("decision__decided_at"),
+                _counts_by_itself(
+                    "decision__decided_at", stays=_OF_A_PAYMENT_BEFORE
+                )
             ),
             amount="goods",
             when="decision__decided_at",
@@ -824,7 +803,6 @@ def _returns(
             sign=-1,
         ),
         *_put_back(start, end, bucket, onto_gift_cards),
-        *_sold_again_goods(start, end, bucket),
     ]
     totals: dict[date | None, tuple[Decimal, Decimal]] = {}
     # One round trip for all of them: they share one shape.

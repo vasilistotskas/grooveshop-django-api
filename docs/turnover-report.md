@@ -130,16 +130,19 @@ Money that went back, in the month it went back:
 | A shipped order that closed unpaid (`closed_unpaid_at`), whole | `closed_unpaid_at` | + |
 | Of that, the `REFUND_CREDIT` rows, the goods part of refunds (by lines, of a payment that never paid the order) and of the lost disputes decided as goods returned, from before it closed | `closed_unpaid_at` | - |
 | The sale of such an order put back, because its customer had kept the goods (`docs/order/kept-goods.md`), whole | `sale_restored_at` | - |
-| Of that, everything that had gone back until then | `sale_restored_at` | + |
-| The goods parts above that were sold to the same customer again (`CreditAllocation.sold_again_at`): all that was paid had gone back, and a courier collected cash for goods the customer kept (`docs/order/kept-goods.md`) | `sale_restored_at` | - |
+| The sale put back of an order that never closed: the goods parts of what had given its payment back (`CreditAllocation.sold_again_at`), if it had left by then | `sale_restored_at` | - |
+| Of either, what has gone back of the sale until then and had not been taken off in its own month | `sale_restored_at` | + |
 
 The first four count for an order that closed unpaid only up to that moment, and
-again from the moment its sale was put back. An order canceled before it left
-had no sale to reverse: once put back it counts as shipped from then
-(`Order.shipped_at`), so its sale comes in there and the close takes nothing off.
-The same holds for one whose payment had all gone back before it left: neither
-those returns nor their way back count. What a provider reports later of a
-refund whose goods were sold again changes nothing.
+again from the moment its sale was put back. Of one whose payment had all gone
+back (`docs/order/kept-goods.md`), what gave that payment back keeps its own
+month, and what went back of the cash before the step counts with the step: it
+had been money above the sale, and counted nothing. An order canceled before it
+left had no sale to reverse: once put back it counts as shipped from then
+(`Order.shipped_at`), so its sale comes in there, the close takes nothing off,
+and no return from before the step counts in its own month
+(`order.reporting.turnover._counts_by_itself`). What a provider reports later of
+a payment before the cash changes nothing.
 
 These are the facts the myDATA credit documents are created from
 (`order.accounting.credit_documents.create_pending_credits`). A chargeback is a return only

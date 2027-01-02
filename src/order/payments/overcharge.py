@@ -153,14 +153,18 @@ class Overcharge:
         is left out for good: a refund that fails later does not bring it
         back. A loss an earlier source was already shown with is back in the
         limit (:meth:`_goods_left`), or money that came after it would be a
-        second loss once it is paid back. With *before*, the figure as it
+        second loss once it is paid back. Nor is a payment that never paid the
+        order above its sale once a dispute took it
+        (:meth:`_lost_of_other_money`). With *before*, the figure as it
         stood at that cut, every input read there (:meth:`held`, and
         :meth:`goods_returned`, which ignores reversals booked at or after
         it)."""
         held = cls.held(order, before=before)
         disputes = cls._decided_by(before)
         price = cls._sold_for(order, before)
-        above = cls._above_the_sale(order, held, price, before, disputes)
+        above = cls._above_the_sale(
+            order, held, price, before, disputes
+        ) - cls._lost_of_other_money(order, before, disputes)
         # A money fact, not a rule: no refund can pay back more than the
         # provider still holds (what lost disputes took is gone).
         left = (
@@ -462,6 +466,41 @@ class Overcharge:
             loss += lost
             excess += amount - part
         return Returned(goods, loss), excess
+
+    @classmethod
+    def _lost_of_other_money(
+        cls, order: Order, before: Cut | None, disputes: Q
+    ) -> Decimal:
+        """What disputes lost by the cut *before* took of money that paid for
+        nothing of the sale *order* is for, which so lost none of it: while
+        nobody had paid the order (:meth:`PaymentLedger.was_paid`), of a
+        payment that came after it closed unpaid, or of the one before the cash
+        that the sale was put back for (``CreditAllocation.sold_again_at``).
+        Not what the *disputes* whose goods came back took: :meth:`_disputed`
+        counts that."""
+        decisions = ChargebackDecision.objects.filter(chargeback__order=order)
+        lost = PaymentTransaction.objects.filter(
+            order=order, kind=PaymentTransactionKind.CHARGEBACK
+        ).exclude(decision__in=decisions.filter(disputes, goods_returned=True))
+        if before is not None:
+            lost = lost.filter(before.earlier())
+        of_other_money = lost.filter(
+            Q(charge__created_at__gte=order.closed_unpaid_at)
+            if order.closed_unpaid_at is not None
+            else Q(
+                decision__in=decisions.filter(
+                    allocations__sold_again_at__isnull=False
+                )
+            )
+        )
+        return rows_total(of_other_money) + sum(
+            (
+                Decimal(row.amount.amount)
+                for row in lost.exclude(pk__in=of_other_money)
+                if not PaymentLedger.was_paid(order, before=Cut.at(row))
+            ),
+            ZERO,
+        )
 
     @classmethod
     def excess_of_dispute(

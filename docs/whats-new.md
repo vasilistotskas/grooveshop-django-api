@@ -133,7 +133,7 @@ page on the store's API host. The permissions are those of the builder's staff e
 
 | File | What it does |
 |---|---|
-| `src/releases/schema.py`, `whats_new_schema` command | Builds and writes `entry.schema.json`. `tests/unit/releases/test_schema.py` fails when it is stale |
+| `src/releases/schema.py` | Builds `entry.schema.json`. Write it with `uv run python manage.py whats_new_schema`; `tests/unit/releases/test_schema.py` fails when it is stale |
 | `src/releases/models.py` | `Release`, `WhatsNewEntry`, in `public` (`SHARED_APPS`) |
 | `src/releases/sync.py` | The sync |
 | `src/releases/visibility.py` | The one predicate |

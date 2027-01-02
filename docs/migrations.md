@@ -172,7 +172,8 @@ concurrent build is the constraint.
 
 Most schema changes take `ACCESS EXCLUSIVE`. While one waits for a transaction a serving pod holds, every later
 query on the table queues behind it, so the wait is an outage of that table. Every `migrate_schemas` run sets
-`lock_timeout` to `DB_MIGRATION_LOCK_TIMEOUT_MS` (default 3000) through `core.db.migrate_command.Command`.
+`lock_timeout` to `DB_MIGRATION_LOCK_TIMEOUT_MS` (default 3000) through `core.db.migrate_command.Command`
+(`TENANT_BASE_MIGRATE_COMMAND`).
 
 - A statement that cannot get its lock fails with "canceling statement due to lock timeout", and the migration
   rolls back. The Job runs again after a pause (`backoffLimit`) and resumes after the last committed migration.

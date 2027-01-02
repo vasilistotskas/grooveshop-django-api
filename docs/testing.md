@@ -56,7 +56,7 @@ docker compose -f infra.compose.yml rm -sfv test_db
   A run under another name drops its databases at the end, so it replays every migration
   (`tests/db_lifecycle.py`).
 - A killed run leaves its databases. Many leftovers exhaust the server's shared memory ("No space left on
-  device"). List them, then drop each once nothing is connected:
+  device", from "could not resize shared memory segment"). List them, then drop each once nothing is connected:
 
   ```bash
   docker exec grooveshop_test_db psql -U postgres -Atc "select datname from pg_database where datname like 'test\_%'"
@@ -86,7 +86,8 @@ Every test database session runs without statement or idle timeouts, with `synch
   indexes real documents with `tests/utils/meilisearch.py`.
 - `CELERY_TASK_ALWAYS_EAGER` with `EAGER_PROPAGATES`: a failing task raises into the test. Eager tasks on two
   threads (a race test) leave Celery's "inside a task" flag set, and an autouse fixture
-  (`_task_results_can_be_read`) clears it.
+  (`_task_results_can_be_read`) clears it. Without it a later `.apply().get()` fails with "Never call result.get()
+  within a task!".
 - `transaction.on_commit` runs at once in non-transactional tests, as in autocommit: an exception propagates
   unless the callback is `robust=True`. A test that means "this failure does not reach the caller" must say so
   (`pytest.raises(Retry)` in the task, a patched `apply_async`).
@@ -231,7 +232,7 @@ icon with too little contrast (WCAG 2.2, 1.4.3 and 1.4.11).
 
 `tests/conftest.py` removes multi-tenancy (`DATABASE_ROUTERS = []`, no `TenantMainMiddleware`), so it cannot see
 schema-binding bugs: cross-schema foreign keys, cache-key leaks, seed migrations that miss new stores.
-`tests_mt/` keeps the real router and middleware and provisions two stores, `mt_smoke` and `mt_smoke_b`
+`tests_mt/` keeps the real `TenantSyncRouter` and `TenantMainMiddleware` and provisions two stores, `mt_smoke` and `mt_smoke_b`
 (fixtures `mt_tenant`, `mt_tenant_b`).
 
 - Run it from the repository root, serially: `uv run pytest tests_mt -n 0`. A bare `uv run pytest` does not

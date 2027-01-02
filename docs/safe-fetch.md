@@ -31,7 +31,7 @@ fetched.content, fetched.content_type, fetched.url
 
 | Rule | Detail |
 |---|---|
-| `http` or `https`, port 80 or 443, no `user:password@` | Checked on the first URL and on every redirect target |
+| `http` or `https` (`ALLOWED_SCHEMES`), port 80 or 443 (`ALLOWED_PORTS`), no `user:password@` | Checked on the first URL and on every redirect target |
 | Every address of the host is public | One refused address refuses the host (see below) |
 | At most `MAX_REDIRECTS` (3) redirects | Each target is checked like the first URL, before any connection |
 | `CONNECT_TIMEOUT` 5 s, `READ_TIMEOUT` 15 s, `TOTAL_TIMEOUT` 30 s | The total covers DNS lookups and redirects |

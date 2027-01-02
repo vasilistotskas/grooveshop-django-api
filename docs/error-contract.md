@@ -84,7 +84,8 @@ A body the parsers refuse is a `ParseError` with its own code, not `parse_error`
 | `list_index_too_long` | A urlencoded key whose list index has more than `MAX_LIST_INDEX_DIGITS` digits. A multipart part with a header over 1,024 bytes is Django's `parse_error` |
 | `json_too_deep` | A JSON body with more than `MAX_JSON_DEPTH` objects and lists nested, the body included, as are fields kept as written (a builder `draft`) |
 
-Both are in `core.api.parsers`. A view that names a JSON parser of its own takes it from there.
+Both are in `core.api.parsers`, set in `DEFAULT_PARSER_CLASSES`. A view that names a JSON parser of its own takes
+it from there.
 
 ## Cart capacity
 

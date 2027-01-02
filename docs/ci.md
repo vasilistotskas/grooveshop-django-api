@@ -17,7 +17,8 @@ tested in its PR.
 `ci.yml` starts on every pull request to `main`, without `paths-ignore`: GitHub leaves the required checks
 of a skipped workflow "Pending", which blocks the merge forever. A docs-only pull request runs `Changes`,
 `Already tested in its PR` and the gate. The ignored paths are defined once, in
-`.github/scripts/ignored_paths.sh`, and match `on.push.paths-ignore`.
+`.github/scripts/ignored_paths.sh`, and `tests/unit/core/test_release_target_ignores.py` keeps them equal to
+`on.push.paths-ignore`.
 
 `ci.yml` has no `merge_group` trigger. Add it before you enable a merge queue, or the gate never reports.
 
@@ -36,7 +37,7 @@ A new push cancels the superseded run of a pull request. A run on `main` is neve
 
 | Job | What it does |
 |---|---|
-| Changes | Decides whether a pull request touches code |
+| Changes | Decides whether a pull request touches code (`.github/scripts/pr_touches_code.sh`) |
 | Already tested in its PR | On a push to `main`, decides whether to skip the tests ([below](#when-main-skips-its-tests)) |
 | Security Scan | Trivy filesystem scan. `HIGH` or `CRITICAL` fails. Runs on every push and PR with code |
 | Code Quality | Ruff format and lint, `ty check`, `lint-imports`, OpenAPI validation, and the committed `schema.yml` and `allauth-schema.yml` matching the code |
@@ -96,13 +97,15 @@ and GitHub rebuilds the last. Keep it the job's first step, under that name.
 A pull request can change the name only by changing the workflow, and then the push runs in full. A person
 with write access could still have a second run name a commit; a fork cannot.
 
-A failed API read, or an answer that is not an object id, stops the script and everything runs.
+`.github/scripts/tested_in_pr.sh` holds the rule. A failed API read, or an answer that is not an object id,
+stops it, and everything runs.
 `tests/unit/core/test_tested_in_pr.py` holds each refusal.
 
 ## Releases
 
 - python-semantic-release cuts the version, changelog and GitHub release on `main`, run from the locked
-  `dev` group. Its version commit carries the re-locked `uv.lock`.
+  `dev` group. Its version commit carries the re-locked `uv.lock` (`build_command` and `assets` in
+  `pyproject.toml`).
 - The published release triggers `docker.yml`. A manual dispatch builds a branch, and takes only a
   pre-release `image_tag` such as `v1.2.3-mt.1`, so it cannot overwrite a release.
 - Nothing goes to PyPI: this is an application, not a library.

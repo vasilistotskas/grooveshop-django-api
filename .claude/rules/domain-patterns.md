@@ -140,10 +140,12 @@ Find your area, read its document before you change it, and follow the rules lis
   one. Factories create all languages.
 - **Translation cache:** `PARLER_ENABLE_CACHING` is off, so prefetch every listed translated row with
   `with_translations()`. In the admin, `BaseModelAdmin` prefetches the model's own, and `prefetch_translations` names
-  related ones. List-filter dropdowns use `admin.filters.RelatedDropdownFilter`, never Unfold's.
+  related ones (`tests/unit/admin/test_changelist_query_growth.py`). A `queryset.update()` would bypass the cache's
+  invalidation. List-filter dropdowns use `admin.filters.RelatedDropdownFilter`, never Unfold's.
 - **Annotated counts:** a model property reads the annotation from `__dict__` first. Never add an aggregate join to a
   queryset that carries `with_offer_kind`: the promotion subplan then runs once per joined row. Count with
-  correlated subqueries (`src/product/managers/product.py`).
+  correlated subqueries (`src/product/managers/product.py`,
+  `tests/unit/product/managers/test_product_count_annotations.py`).
 - **Search index:** a model inherits `IndexMixin` with `MeiliMeta(IndexMixin.MeiliMeta)`. `meili_filter()` decides what
   is indexed, `get_additional_meili_fields()` adds computed fields.
 - **Others:** audit history is django-simple-history; category trees are django-mptt; money is django-money

@@ -318,16 +318,19 @@ def _of_the_sale_before(
 def _of_other_money(
     order: Order, closed_at: datetime
 ) -> QuerySet[CreditAllocation]:
-    """What gave back, since *order* closed unpaid at *closed_at*, money that no
-    courier collected for it: the late payments that the sale was not put back
-    for. Not what went onto gift cards."""
+    """What gave back, since *order* closed unpaid at *closed_at*, money that the
+    sale is not put back for: every payment but the couriers' cash that is still
+    held, in whole or in part. Not what went onto gift cards."""
+    still_held = [
+        balance.charge.pk
+        for balance in PaymentLedger.balances(order)
+        if balance.charge.kind == PaymentTransactionKind.COD_COLLECTION
+    ]
     return (
         CreditAllocation.objects.filter(order=order, moved_at__gte=closed_at)
         .exclude(refund_attempt__kind=RefundAttemptKind.STORED_VALUE)
-        .exclude(
-            refund_attempt__charge__kind=PaymentTransactionKind.COD_COLLECTION
-        )
-        .exclude(refund__charge__kind=PaymentTransactionKind.COD_COLLECTION)
+        .exclude(refund_attempt__charge__in=still_held)
+        .exclude(refund__charge__in=still_held)
     )
 
 

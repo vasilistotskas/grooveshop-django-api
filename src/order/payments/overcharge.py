@@ -474,9 +474,8 @@ class Overcharge:
         """What disputes lost by the cut *before* took of money that paid for
         nothing of the sale *order* is for, which so lost none of it: while
         nobody had paid the order (:meth:`PaymentLedger.was_paid`), of a
-        payment that came after it closed unpaid, or of the one before the cash
-        that the sale was put back for (``CreditAllocation.sold_again_at``).
-        Not what the *disputes* whose goods came back took: :meth:`_disputed`
+        payment that came after it closed unpaid, or of one before the sale was
+        put back for a courier's cash (``Order.sale_restored_at``). Not what the *disputes* whose goods came back took: :meth:`_disputed`
         counts that."""
         decisions = ChargebackDecision.objects.filter(chargeback__order=order)
         lost = PaymentTransaction.objects.filter(
@@ -484,15 +483,14 @@ class Overcharge:
         ).exclude(decision__in=decisions.filter(disputes, goods_returned=True))
         if before is not None:
             lost = lost.filter(before.earlier())
-        of_other_money = lost.filter(
-            Q(charge__created_at__gte=order.closed_unpaid_at)
-            if order.closed_unpaid_at is not None
-            else Q(
-                decision__in=decisions.filter(
-                    allocations__sold_again_at__isnull=False
-                )
+        if order.closed_unpaid_at is not None:
+            of_other_money = lost.filter(
+                charge__created_at__gte=order.closed_unpaid_at
             )
-        )
+        elif order.sale_restored_at is not None:
+            of_other_money = lost.filter(created_at__lt=order.sale_restored_at)
+        else:
+            of_other_money = lost.none()
         return rows_total(of_other_money) + sum(
             (
                 Decimal(row.amount.amount)

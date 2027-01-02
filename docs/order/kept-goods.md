@@ -113,7 +113,7 @@ It is for the consideration the store keeps, as every receipt is
 | V4 | 84 in cash and 40 by gift card, the 40 given back at the return | 84 | that the customer has the goods and the 40: it is not taken from the card again |
 | V5 | 114 in cash after 10 off for points, the points given back | 114: points are a discount, on no receipt | that the customer has the goods and the points |
 | V6 | 20 of the lines refunded and credited before the close, 104 credited by it | 104 | the amount |
-| V7 | 124 in cash; before or after it a card payment that came after the close, given back or lost to a dispute, in whole or in part | 124, less what was paid back of the cash: the cash paid for the goods, and the card payment for none. What is left of it is too much | the amount |
+| V7 | 124 in cash; before or after it another payment that came after the close, by card or an earlier courier's cash, given back or lost to a dispute, in whole or in part | 124, less what was paid back of the cash: the cash paid for the goods, and the card payment for none. What is left of it is too much | the amount |
 
 **V5 ends as V4 does**: PARTIALLY_REFUNDED and COMPLETED, and no new points are
 earned (`loyalty.services.reversal_due`). The points were part of the price, and
@@ -210,6 +210,7 @@ lines can be refunded again, and the payment reads COMPLETED. An example of 124 
 | B10 | paid in cash, paid back, and another courier collected again | as B1 |
 | B11 | the rest of the card payment was lost to a dispute | refused until staff say whether its goods came back ("Settle chargeback (goods)"). If they did, as B1, and as B3 when some of the cash was paid back before they said so |
 | B21 | B11, the customer had kept those goods, with a receipt | refused: the receipt stands for the goods of the dispute, whose payment the cash replaced. Only what was credited needs a receipt, which the store issues itself, never one for the whole cash. Known limit |
+| B22 | the same without a receipt | a receipt for 124: the cash paid for the whole sale, and what the dispute took was of the payment before. A refund of the cash afterwards is credited on it, as B13 |
 | B20 | all of the card payment was lost to a dispute, not judged yet, or the customer had kept the goods | not offered, and nothing is too much: the sale was not undone, and the cash took the payment's place |
 | B12 | R2, R3, R4, R7, R8, R9 | refused, as an order that closed unpaid |
 | B13 | a refund after the step | credited on the receipt in force, in its own month |

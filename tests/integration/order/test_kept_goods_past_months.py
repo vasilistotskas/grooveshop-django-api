@@ -34,6 +34,7 @@ from tests.integration.order.test_kept_goods_after_a_refund import (
     GIFT,
     TOTAL,
     _cash,
+    _credits,
     _now,
     _paid,
     _refund,
@@ -275,6 +276,20 @@ def v7_closed_unpaid_and_a_late_card_payment(calendar: Calendar) -> Order:
     return order
 
 
+def v7_closed_unpaid_and_cash_collected_twice(calendar: Calendar) -> Order:
+    """The cash of the first parcel was paid back before a second one went."""
+    order = _paid(paid_online=False, receipt=True)
+    _sent(order)
+    calendar.turn_to(OCT)
+    OrderLifecycleService.update_order_status(_now(order), OrderStatus.RETURNED)
+    create_pending_credits(order.pk)
+    calendar.turn_to(NOV)
+    _cash(order)
+    _refund(order, how="TRX-1")
+    _cash(order, "9900000002")
+    return order
+
+
 def v7_closed_unpaid_and_a_late_payment_lost_twice(calendar: Calendar) -> Order:
     """The bank took the late card payment back, and so did a refund."""
     order = _paid(paid_online=False, receipt=True)
@@ -363,6 +378,7 @@ OUT_AND_IN = {SEP: WHOLE, OCT: -WHOLE}
         (t1_closed_unpaid, OUT_AND_IN, LESS_24, 0),
         (v4_closed_unpaid_with_a_gift_card_part, OUT_AND_IN, LESS_40, 0),
         (v7_closed_unpaid_and_a_late_card_payment, OUT_AND_IN, LESS_24, 0),
+        (v7_closed_unpaid_and_cash_collected_twice, OUT_AND_IN, WHOLE, 0),
         (v7_closed_unpaid_and_a_late_payment_lost_twice, OUT_AND_IN, WHOLE, 0),
         (v7_closed_unpaid_and_a_late_payment_disputed, OUT_AND_IN, LESS_24, 0),
         (t3_canceled_unpaid_and_a_late_card_payment, {}, LESS_24, 0),
@@ -389,6 +405,42 @@ def test_every_month_before_the_step_stays(
     assert _lists(DEC) == {}
     assert _unexplained() == {}
     assert _too_much(order) == too_much
+
+
+@pytest.mark.parametrize(
+    ("back", "sale"), [("124.00", Decimal(0)), ("24.00", LESS_24)]
+)
+def test_b22_the_cash_paid_back_after_a_dispute_of_the_first_payment(
+    calendar: Calendar, back: str, sale: Decimal
+):
+    """Staff had said that the customer kept the goods of the dispute, and the
+    order had no receipt: the new one is for the whole sale, and a refund of the
+    cash is credited on it."""
+    order = _paid()
+    _sent(order)
+    calendar.turn_to(OCT)
+    _refund(order, "24.00")
+    LedgerEntries.record_chargeback(
+        _now(order),
+        charge=PaymentTransaction.objects.get(
+            order=order, kind=PaymentTransactionKind.CHARGE
+        ),
+        amount=eur("100.00"),
+        reference="dp_1",
+    )
+    decide_chargebacks(order.pk, goods_returned=False, user=None)
+    calendar.turn_to(NOV)
+    _cash(order)
+    calendar.turn_to(DEC)
+    customer_kept_the_goods(_now(order))
+    assert sum(_net().values()) == WHOLE
+
+    _refund(order, back, how="TRX-1")
+    issue_pending_credits(order.pk)
+
+    assert _credits(order) == [Decimal(back)]
+    assert sum(_net().values()) == sale
+    assert _too_much(order) == 0
 
 
 def test_b1_a_parcel_that_left_after_its_refund_names_no_difference(calendar):

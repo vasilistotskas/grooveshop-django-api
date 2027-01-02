@@ -74,7 +74,7 @@ Provisioning (`tenant.provisioning`) calls `builder.seeding.seed_store`, which l
   catalogue snapshot and checks that derived block types and references equal what validation derives.
 
 The store's design theme is installed separately
-([`documents.md`](documents.md#where-a-store-s-theme-document-comes-from)).
+([`documents.md`](documents.md#where-a-stores-theme-document-comes-from)).
 
 ## The demo store's pages
 

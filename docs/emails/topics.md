@@ -40,8 +40,8 @@ A new consent wins over an earlier refusal, for the topics of a campaign categor
 
 Every path that creates a subscription goes through `subscribe_account` or the newsletter form, so a
 topic that requires confirmation never turns ACTIVE without the click, and a subscription keeps its
-topic. `confirm_subscription` re-reads the row under its lock, so an unsubscribe that committed first is
-never overwritten.
+topic. `confirm_subscription` re-reads the row under its lock, after the account's and the opt-outs', so
+an unsubscribe that committed first is never overwritten.
 
 ## States and events
 

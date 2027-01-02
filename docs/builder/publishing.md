@@ -133,7 +133,7 @@ All are `AllowAny`. None reads a draft or calls the storefront.
 | Route | What it answers |
 |---|---|
 | `GET published/<page_key>?locale=` | `{release, locale, theme, groups: {name: doc}, page: doc, embeddedVideos}` from the current release, resolved for the locale. `page` is the page of that key, else the template of that name, else `404 page_not_published` |
-| `GET published?locale=` | `{release, locale, theme, groups, pages, embeddedVideos}`: what every page needs and none owns. `pages` lists each `page:` and `template:` document as `{key, kind, updatedAt}` (the key suffix, and when its version was made, for the sitemap). With no release: `release: 0`, `theme: null` and empty lists, not a `404` |
+| `GET published?locale=` | `{release, locale, theme, groups, pages, embeddedVideos}`: what every page needs and none owns. `pages` lists each `page:` and `template:` document as `{key, kind, updatedAt}` (the key suffix, and when its version was made, for the sitemap). With no release: `release: 0`, `theme: null`, `groups: {}`, `pages: []` and `embeddedVideos: []`, not a `404` |
 | `GET link-targets?product=1,2&category=3&blogPost=4&blogCategory=5` | `{kind: {id: slug}}`, what the storefront resolves link references with |
 
 - Resolving merges the overlay, drops disabled nodes with their children and removes `disabled`.
@@ -216,7 +216,8 @@ superuser shortcut. A token issued to no app is refused (`401`), because it woul
 ### What the check costs
 
 The frozen draft is validated against the current catalogue, so an app's restore and discard fetch the
-catalogue too. A person's fetch it only for a page that lacks its anchor.
+catalogue too. A person's fetch it only when the stored version lacks its page's anchor or holds a block
+suspected retired.
 
 A stored draft that no longer validates refuses the app's write (`400 invalid_document`) until a person
 fixes it. A draft that lacks only its page's anchor is frozen with the anchor and refuses nothing. It is
@@ -286,7 +287,8 @@ publish check and `link-targets` (`references.VISIBLE`). The storefront composes
 - `GET link-labels?product=1,2&category=&blogPost=&blogCategory=&page=&contentPage=&topic=&locale=` answers
   `{kind: {id: {label, active}}}` so a stored reference shows its name.
   - An inactive or unpublished record keeps its `label` with `active: false`. An unknown id is
-    `{label: null, active: false}`.
+    `{label: null, active: false}`. A `page` entry also has `source`; a key that is both a store page and
+    a fixed page type is answered as the page, as the public read does.
   - At most `BUILDER_LINK_TARGETS_MAX_IDS` per kind, else `400 invalid_link_targets` with `param`. The ids
     are answer keys and are not camel-cased (`LinkLabelsRenderer`).
 

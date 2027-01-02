@@ -37,9 +37,9 @@ A transport failure is logged without the address and re-raised, so the calling 
 - With several recipients, every one is tried first, and the failures are raised after the loop. One bad
   mailbox never keeps the mail from the next.
 - The first failure a task retries (a `MAIL_TRANSIENT_ERRORS` that `is_permanent_failure` does not stop)
-  is raised over the others. A retry sends only to those not sent yet (`emails.log.delivering`), and
-  tries a recipient refused for good again. An address the backend cannot encode (`ValueError`) is not
-  retried.
+  is raised over the others; with none, the first failure is raised. A retry sends only to those not
+  sent yet (`emails.log.delivering`), and also tries again a recipient refused for good, which is
+  refused again. An address the backend cannot encode (`ValueError`) is not retried.
 - The pipeline does not take over business de-duplication. The caller keeps its idempotency claim, and
   a skip is a deliberate no-op, not a failure.
 
@@ -186,7 +186,7 @@ the provider reported (the `EmailEvent` timeline).
 - Skips gates, switch, opt-out and suppression list, so a switched-off email can be checked.
 - Goes through the real transport and leaves an `EmailLog` row with `is_test` and `triggered_by_staff`.
   The subject is prefixed `[Test]`, and no business flag is written.
-- Each staff member may send `EMAIL_TEST_SENDS_PER_HOUR` (10), counted per attempt.
+- Each staff member may send `EMAIL_TEST_SENDS_PER_HOUR` (10) per hour, counted per attempt.
 
 **Log** (`EmailLogAdmin`): read only. Filters by email, status, "Failing" (7 or 30 days) and date. The
 search box takes an exact address, hashed and matched on `recipient_hash`; other text searches the
@@ -238,8 +238,9 @@ one of the ten latest orders), and HTML or text. HTML is shown in a sandboxed `s
   address. `is_staff` alone is never enough.
 - `build_preview` calls `emails.render.render`, the function `send_email` calls, so the preview is the mail
   sent (`test_preview_matches_send`).
-- An order type renders a chosen order; any other, its `sample`. An order that does not exist, or has no
-  record the email is about (no refund, receipt or shipment), is reported, never replaced by sample data.
+- An order type renders a chosen order when one is picked, else its `sample`; any other type renders its
+  `sample`. An order that does not exist, or has no record the email is about (no refund, receipt or
+  shipment), is reported, never replaced by sample data.
 
 ## Mail sent without consent (`customers.py`)
 
@@ -277,7 +278,8 @@ Only marketing types honour an opt-out. A person cannot decline a receipt or a s
 - `except_types` holds types the person turned back on under a multi-type row. The row stays, so it still
   covers the others and later types. Declining the whole scope again replaces a row with exceptions by a
   new one, with its own date and source.
-- A `Recipient` with `consented=True` is not stopped by `*without_consent`, but its own row and `*` are.
+- A `Recipient` with `consented=True` is not stopped by `*without_consent`, but its own row and `*`
+  stop it.
 - Staff record the purchase-selection objection with
   `user.services.purchase_selection.object_to_choosing_by_purchases` on the customer's or subscriber's
   page. A customer switches it in `/api/v1/user/email-preferences` without ending a newsletter.
@@ -289,7 +291,7 @@ Only marketing types honour an opt-out. A person cannot decline a receipt or a s
 
 ### Tokens and links
 
-`make_token(address, type_key, subscription=None)` signs `{schema, h, t}` with `django.core.signing` under
+`make_token(address, type_key, *, subscription=None)` signs `{schema, h, t}` with `django.core.signing` under
 the salt `emails.optout`:
 
 - `a`, the account pk, when the address has an account, because the hash cannot be turned back and the
@@ -328,7 +330,9 @@ the new address what goes along, in the same transaction:
 - It only adds. A row the new address has stands, and of two rows of one scope only types both except stay
   excepted. The old address keeps its rows. A carried row keeps its date and source.
 - The old address and column are read from the locked row, so of two saves the second leaves the address
-  the first wrote. An account save writes the address only when that copy changed it or names it.
+  the first wrote. An account save writes the address only when that copy changed it or names it. A save
+  of the whole row of either an account or an order leaves `recorded_marketing_refusal` as the row holds
+  it.
 - A queryset `update()` carries nothing, and erasure uses it. An unproven account corrected to an address
   that has an account carries nothing, and neither does a corrected sign-up address, which records its
   refusal when the account is made ([`allauth-schema.md`](../allauth-schema.md)).
@@ -425,8 +429,8 @@ staff and operators get none. For customers:
 | Transactional that tells of the consent to a marketing type (`unsubscribes_from`, `cart.reminder_consent_notice`) | The marketing headers, opting out of the named type. `freeze` refuses a name that is no registered marketing type |
 
 The one-click URL is the pipeline's own. The re-engagement body links to the confirm page of its type
-(`optout.confirm_url`), and product-alert bodies carry no unsubscribe link. Only `build_headers` calls the
-two builders beneath it.
+(`optout.confirm_url`), and product-alert bodies carry no unsubscribe link. Only `build_headers` calls
+`build_list_unsubscribe_headers` and `build_transactional_list_headers`.
 
 ## Header safety
 

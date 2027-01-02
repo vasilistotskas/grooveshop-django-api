@@ -37,7 +37,9 @@ A transport failure is logged without the address and re-raised, so the calling 
 - With several recipients, every one is tried first, and the failures are raised after the loop. One bad
   mailbox never keeps the mail from the next.
 - The first failure a task retries (a `MAIL_TRANSIENT_ERRORS` that `is_permanent_failure` does not stop)
-  is raised over the others. A retry sends only to those not sent yet (`emails.log.delivering`).
+  is raised over the others. A retry sends only to those not sent yet (`emails.log.delivering`), and
+  tries a recipient refused for good again. An address the backend cannot encode (`ValueError`) is not
+  retried.
 - The pipeline does not take over business de-duplication. The caller keeps its idempotency claim, and
   a skip is a deliberate no-op, not a failure.
 
@@ -97,7 +99,7 @@ are literal hex from `tenant.credentials.tenant_email_theme()`, written into `em
 `<style>`, because mail clients drop the `:root` declaration of a CSS variable.
 
 The source is the theme document of the store's **current release**, which the storefront also draws
-from. The mail uses `colors.light.primary.scale`: shade 600 for buttons, links and the header, shade 700
+from, not any `Tenant` column. The mail uses `colors.light.primary.scale`: shade 600 for buttons, links and the header, shade 700
 for a button's hover. Nothing else of the theme is read, because the accent and status colours an
 unchanged store paints depend on its design, which the API does not know.
 
@@ -380,12 +382,15 @@ All go through `user.services.subscription.refuse_marketing_without_consent`, th
 - It records `EmailOptOut` (source `one_click`) for the token's type, or every marketing type for `*`. For
   a topic type it ends the topic ([`topics.md`](topics.md)). It answers `200` with no body and is
   idempotent.
+- The confirm page's main button and a provider's one-click both use this type-only POST and are recorded
+  as `one_click`.
 - A forged, tampered, expired or other-store token, an unknown type or one that takes no opt-out all
   answer `400 unsubscribe_token_invalid`, and only the log says why.
 - No authentication and no CSRF check, since a mailbox provider sends neither. The body is not read.
   Throttled per client address (`email_unsubscribe`, fail open).
 - **A `GET` never opts anyone out.** Link scanners and some mail clients open URLs with GET, so it answers
-  `302` to the storefront confirm page in the store's default language, without reading the token.
+  `302` to the storefront confirm page in the store's default language, without reading the token. An
+  invalid token shows there, from the POST's `400`. It is throttled like the POST.
 
 `POST /api/v1/emails/unsubscribe/<token>/all` (`unsubscribeFromAllMarketingEmail`) is the page's second
 button, "stop all marketing emails from the store". It has the same auth, throttle and answers, takes any
@@ -419,7 +424,8 @@ staff and operators get none. For customers:
 | Transactional that tells of the consent to a marketing type (`unsubscribes_from`, `cart.reminder_consent_notice`) | The marketing headers, opting out of the named type. `freeze` refuses a name that is no registered marketing type |
 
 The one-click URL is the pipeline's own. The re-engagement body links to the confirm page of its type
-(`optout.confirm_url`), and product-alert bodies carry no unsubscribe link.
+(`optout.confirm_url`), and product-alert bodies carry no unsubscribe link. Only `build_headers` calls the
+two builders beneath it.
 
 ## Header safety
 
@@ -442,7 +448,8 @@ sign-up.
 - All are customer, transactional and **required**: a store cannot turn off a sign-in code or security
   notice.
 - Templates are `src/core/templates/emails/{account,mfa,social}/`. Security notices share
-  `emails/base/security_notice` and the plain-text footer `account_message.txt`.
+  `emails/base/security_notice` and the plain-text footer `account_message.txt`. The two sign-up
+  confirmations share the `email_confirmation` pair, which names the account when there is one.
 - What crosses the queue is `AllauthMail`: address, language, account pk and the context keys the
   templates read (`ALLAUTH_CONTEXT_KEYS`), as text. The request, account row and reset key are dropped.
 - The language is the account's when allauth names one, else the visitor's. Storefront links get that

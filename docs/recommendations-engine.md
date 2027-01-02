@@ -252,25 +252,32 @@ brands, tags and attributes exist, order counts) for 300 s.
   cache on every schema switch.
 - The plan is read from the real `Tenant` row, and an unknown plan ranks as Trial.
 
-Serialize outside the cache, so pricing and language apply fresh. The cart surface is never Nitro-cached,
-because its seeds are the session's cart.
+Serialize outside the cache, so pricing and language apply fresh.
 
 ### The storefront
 
-`app/components/Product/Suggestions.vue` draws every surface.
+`app/composables/useProductSuggestions.ts` asks for the answer and reports what is shown and clicked.
+`Product/Suggestions.vue`, webside's own `Product/Suggestions.vue` and the cart drawer draw it.
 
-- The product page and out-of-stock slot fetch through `server/api/products/[id]/recommendations.get.ts`, a
-  Nitro-cached proxy (`productRecommendations`, keyed by seed, surface, limit, exclude and locale; an hour
-  fresh and a day stale).
-- The cart fetches through `server/api/recommendations.get.ts`, cached five minutes under the same handler name,
-  so one purge reaches both.
-- The strip is also server-rendered into cached `/products/**` pages.
+| Request | Route | Nitro cache |
+|---|---|---|
+| A product (product page, out of stock) | `server/api/products/[id]/recommendations.get.ts` | Keyed by seed, surface, limit, exclude and language; an hour fresh, a day stale |
+| A basket, or the empty cart | `server/api/recommendations.get.ts` | Keyed by surface, limit, language and the **sorted seeds**; five minutes fresh, 30 minutes stale |
 
-**The read endpoint writes no event.** An impression is one showing, minted by the beacon: the strip posts it
-from `onMounted` when it scrolls into view. `recommendation_event` mints the id and records it with that
-request's session, cart and customer; an impression that brings its own id is `400` `impression_id_minted`.
-Clicks and the next add to cart carry the id, with the cart's identity headers, so an `attach` can be matched
-later. `useB2BPricing` swaps in wholesale prices on the client; they are never cached.
+- Both keys include the store, and both routes use the handler name `productRecommendations`, so one purge
+  reaches both.
+- The basket route is cached too, because the answer does not depend on who asks. Two carts of the same
+  products share one entry. `useB2BPricing` swaps in wholesale prices on the client; they are never cached.
+- The product page strip is also server-rendered into cached `/products/**` pages.
+
+**The read endpoint writes no event.** An impression is one showing:
+
+- The strip reports it once it is **seen** with items (`useListVisibility`), not when it mounts, and again when
+  what it shows changes (`useRecommendationTracking`).
+- `recommendation_event` mints its id and records it with that request's session, cart and customer. An
+  impression that brings its own id is `400` `impression_id_minted`.
+- Clicks and the next add to cart carry that id, with the cart's identity headers, so an `attach` can be
+  matched later.
 
 ## 9. Common tasks
 
@@ -290,9 +297,9 @@ later. `useB2BPricing` swaps in wholesale prices on the client; they are never c
 
 Add it to `Surface`, give it a preset entry and the place that renders it. On the storefront that is
 `Product/Suggestions.vue` with a `title.<surface>` key, and the page that hosts it, in every design. Outside the
-storefront, it is the code that calls `suggest()`. A surface with no seed joins `SEEDLESS_SURFACES`, and a
-per-session one bypasses Nitro caching. Add it to the table in §4: every slot the admin offers must render
-somewhere.
+storefront, it is the code that calls `suggest()`. A surface with no seed joins `SEEDLESS_SURFACES`. A cached
+route's key must hold everything the answer depends on, and nothing per viewer. Add the surface to the table in
+§4: every slot the admin offers must render somewhere.
 
 ### 9.3 Add a vertical preset
 

@@ -197,7 +197,7 @@ says the address must also be removed in Resend's dashboard. Resend keeps its ow
 only a hash, so a removal cannot name the address to Resend. The admin log names who removed it. A row of
 a store inbox says which setting names it ("Your store's alerts"). Removing a store inbox from Resend's
 list is the platform operators' work, and the store profile then offers a test of the address ("Store
-inboxes on the suppression list" in [`delivery.md`](delivery.md)).
+inboxes" in [`suppression.md`](suppression.md)).
 
 **Dashboard:** "Emails failing" in Needs attention counts the last 7 days of failed, bounced, complained
 and provider-suppressed rows (`figures.failing_since`).

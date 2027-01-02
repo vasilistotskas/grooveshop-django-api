@@ -28,8 +28,8 @@ exist. Read it before adding or changing a type. Sending rules are in [`sending.
 | `admin.py`, `switches.py`, `throttles.py` | The store's and platform's email pages and the endpoint throttles |
 | `customers.py` | Who has bought from the store, the one rule for mail sent without consent |
 | `preferences.py` | `offered_types`: the marketing types a customer can choose |
-| `events.py`, `webhooks.py`, `suppression.py` | The Resend webhook and the suppression list ([`delivery.md`](delivery.md)) |
-| `inboxes.py`, `inbox_check.py`, `emails.py` | The store's own inboxes on the suppression list ("Store inboxes on the suppression list" in [`delivery.md`](delivery.md)) |
+| `events.py`, `webhooks.py`, `suppression.py` | The Resend webhook ([`delivery.md`](delivery.md)) and the suppression list ([`suppression.md`](suppression.md)) |
+| `inboxes.py`, `inbox_check.py`, `emails.py` | The store's own inboxes on the suppression list ([`suppression.md`](suppression.md)) |
 | `checks.py`, `setup.py` | The deploy guard and the check that a store's email setup is complete |
 
 - `emails` is in both `SHARED_APPS` and `TENANT_APPS`: a store's switches and opt-outs live in its

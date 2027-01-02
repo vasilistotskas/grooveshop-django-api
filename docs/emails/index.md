@@ -20,7 +20,8 @@ The code is in `src/emails/`, with the test helpers in `tests/utils/emails.py` a
 | [`types.md`](types.md) | What the pipeline is made of, how an email type is declared, the list of registered types |
 | [`sending.md`](sending.md) | `send_email`: attachments, language, sender, colours, the gates, the store's switch and admin pages, the preview, the opt-out and unsubscribe endpoint, `EMAIL_HASH_KEY`, headers, allauth mail |
 | [`topics.md`](topics.md) | Mail sent by topic (`EmailType.by_topic`) and newsletter consent: subscription states and events, what may be mailed, lifting a refusal |
-| [`delivery.md`](delivery.md) | Transports and Resend, guarding the switch, failures, `EmailLog`, the Resend webhook and suppression, the store's own inboxes on the suppression list, what is not built yet, tests |
+| [`delivery.md`](delivery.md) | Transports and Resend, guarding the switch, failures, `EmailLog`, the Resend webhook, retention, tests |
+| [`suppression.md`](suppression.md) | Suppression holds and lifting them, the store's own inboxes, the send test |
 
 A file under `docs/` may hold at most 40,000 characters (`tests/unit/test_doc_references.py`). Split one
 that nears the limit on a subject, and add a row here.

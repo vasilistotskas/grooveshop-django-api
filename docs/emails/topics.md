@@ -109,6 +109,6 @@ refused one.
   (`newsletter.outcomes`).
 - "Refusal" is `EmailOptOut("*")`. It outlives every row, the account's deletion included.
 - "Lifts a refusal" is the rule of [Subscribing again after "stop all"](#subscribing-again-after-stop-all).
-- A suppression is lifted only where [`delivery.md`](delivery.md) says. A new consent does not lift it.
+- A suppression is lifted only where [`suppression.md`](suppression.md) says. A new consent does not lift it.
 - A guest's PENDING row is deleted 30 days after its last link
   (`purge_unconfirmed_guest_subscriptions`).

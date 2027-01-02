@@ -82,7 +82,7 @@ Each choice below closes a hole. Keep them when you change the module.
 | `UnsafeUrlError` | A URL, redirect target or address is refused | No |
 | `TooManyRedirectsError` | More than `MAX_REDIRECTS` | No |
 | `ResponseTooLargeError` | The body is over the cap | No |
-| `FetchStatusError` | A 4xx other than 408 and 429 (`is_permanent_http_status`) | No |
+| `FetchStatusError` | A 4xx other than 408 and 429 (`is_permanent_http_status`), or a redirect with no `Location` | No |
 | `FetchError` | A failed certificate check, or a host that does not resolve | No |
 | `FetchTemporaryError` (a `ConnectionError`) | A refused or reset connection, a broken TLS handshake, a 5xx, 408, a temporary DNS failure | Yes |
 | `FetchBusyError` (a `FetchTemporaryError`) | 429 or 503: the host asks for a pause | Yes |

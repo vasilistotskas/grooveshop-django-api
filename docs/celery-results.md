@@ -5,7 +5,8 @@ add a `chord()` or `group()`, or read `django_celery_results`.
 
 ## What is stored
 
-- **Only failures and retries.** `CELERY_TASK_IGNORE_RESULT` is on, so a successful task writes nothing.
+- **Only failures and retries.** `CELERY_TASK_IGNORE_RESULT` is on, so a successful task writes nothing
+  unless it sets `ignore_result=False`.
   `CELERY_TASK_STORE_ERRORS_EVEN_IF_IGNORED` keeps the rest.
 - **One table, in the `public` schema** (`django_celery_results` is in `SHARED_APPS` only). The platform
   dashboard and its Task Results page show it (`admin.system.TaskResultAdmin`).
@@ -42,7 +43,7 @@ the store's row. If the database is away then, nothing has run, so the task is p
 | | |
 |---|---|
 | Which tasks | Those that declare `autoretry_for`, whatever errors it names, or their own `max_retries` |
-| Which not | A sweep or fan-out that declares neither (its schedule runs it again), and one with `max_retries=0` |
+| Which not | A sweep or fan-out that declares neither (its schedule runs it again), one with `max_retries=0`, and an error named in `dont_autoretry_for` |
 | Waits | Up to `DB_OUTAGE_MAX_RETRIES` (10) tries: at most 30 s before the first, doubling to ten minutes (`src/core/retry.py`) |
 
 - A new task that nothing runs again must declare one of the two, or a database outage loses it.

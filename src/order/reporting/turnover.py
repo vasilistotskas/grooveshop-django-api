@@ -90,6 +90,7 @@ from django.db.models import (
     Count,
     DateTimeField,
     DecimalField,
+    Exists,
     ExpressionWrapper,
     F,
     Min,
@@ -443,6 +444,18 @@ def _returned(
     )
 
 
+def _sold_again(refund: str) -> Exists:
+    """Whether the goods that the *refund* of the row returned were sold to the
+    customer again (``CreditAllocation.sold_again_at``)."""
+    return Exists(
+        CreditAllocation.objects.filter(
+            Q(refund=OuterRef(refund))
+            | Q(refund_attempt__refund=OuterRef(refund)),
+            sold_again_at__isnull=False,
+        )
+    )
+
+
 def _ledger_goods(rows: QuerySet) -> QuerySet:
     """``rows`` (provider ``REFUND`` and ``REFUND_REVERSAL`` ledger rows)
     annotated with ``goods``: the part of each that is a return of the
@@ -466,7 +479,8 @@ def _ledger_goods(rows: QuerySet) -> QuerySet:
     moves: the allocation rows themselves are rewritten
     in place when a refund is reversed (``credit_allocation.records.scale``) and
     are never read per month. A reversal with no refund row to belong to
-    counts whole."""
+    counts whole. ``sold_again``: the goods it returned were sold again
+    (:func:`_sold_again_goods`)."""
 
     refund_pk = Case(
         When(kind=PaymentTransactionKind.REFUND, then=F("pk")),
@@ -510,7 +524,9 @@ def _ledger_goods(rows: QuerySet) -> QuerySet:
 
     return (
         rows.annotate(refund_pk=refund_pk)
-        .annotate(paid=paid, claimed=claimed)
+        .annotate(
+            paid=paid, claimed=claimed, sold_again=_sold_again("refund_pk")
+        )
         .annotate(
             goods_paid=Least(
                 Coalesce(F("claimed"), F("paid"), output_field=_MONEY),
@@ -551,12 +567,78 @@ def _disputed_goods(**filters: Any) -> QuerySet:
         kind=PaymentTransactionKind.CHARGEBACK,
         decision__goods_returned=True,
         **filters,
-    ).annotate(goods=Coalesce(claimed, F("amount"), output_field=_MONEY))
+    ).annotate(
+        goods=Coalesce(claimed, F("amount"), output_field=_MONEY),
+        sold_again=Exists(
+            CreditAllocation.objects.filter(
+                decision__chargeback=OuterRef("pk"),
+                sold_again_at__isnull=False,
+            )
+        ),
+    )
 
 
 #: An order whose sale the close reversed: one canceled before it left counts
 #: as shipped only since its sale was put back.
 _LEFT_BEFORE_IT_CLOSED = Q(order__shipped_at__lte=F("order__closed_unpaid_at"))
+
+
+#: An order that left before its sale was put back: one canceled before it
+#: left counts as shipped only since then.
+_LEFT_BEFORE_IT_WAS_PUT_BACK = Q(
+    order__shipped_at__lt=F("order__sale_restored_at")
+)
+
+
+def _not_of_a_sale_before(when: str) -> Q:
+    """Leaves out, of the returns whose goods were sold again, those that
+    :func:`_sold_again_goods` does not bring back: what the provider reports of
+    them after the sale was put back is of a sale that is over, and nothing of
+    an order that had not left was ever counted."""
+    return Q(sold_again=False) | (
+        _LEFT_BEFORE_IT_WAS_PUT_BACK
+        & Q(**{f"{when}__lt": F("order__sale_restored_at")})
+    )
+
+
+def _sold_again_goods(
+    start: datetime, end: datetime, bucket: Bucket | None
+) -> list[QuerySet]:
+    """The goods that were returned and then sold to the same customer again
+    (``CreditAllocation.sold_again_at``): all that had been paid went back, and
+    the customer kept the goods and paid for them in cash
+    (``order.lifecycle.kept_goods``). What was taken off in the months it went
+    back comes in again in the one the sale was put back."""
+    when = "order__sale_restored_at"
+    then = {f"{when}__gte": start, f"{when}__lt": end}
+    return [
+        _returned(
+            _ledger_goods(
+                PaymentTransaction.objects.filter(
+                    _LEFT_BEFORE_IT_WAS_PUT_BACK,
+                    kind__in=(
+                        PaymentTransactionKind.REFUND,
+                        PaymentTransactionKind.REFUND_REVERSAL,
+                    ),
+                    created_at__lt=F(when),
+                    **then,
+                )
+            ).filter(sold_again=True),
+            amount="goods",
+            when=when,
+            bucket=bucket,
+            sign=-1,
+        ),
+        _returned(
+            _disputed_goods(**then).filter(
+                _LEFT_BEFORE_IT_WAS_PUT_BACK, sold_again=True
+            ),
+            amount="goods",
+            when=when,
+            bucket=bucket,
+            sign=-1,
+        ),
+    ]
 
 
 def _before_it_closed(when: str) -> Q:
@@ -584,7 +666,11 @@ def _put_back(
     kept the goods (``Order.sale_restored_at``): what the close reversed comes
     in again, less everything that has gone back until then."""
     when = "order__sale_restored_at"
-    then = {f"{when}__gte": start, f"{when}__lt": end}
+    then = {
+        f"{when}__gte": start,
+        f"{when}__lt": end,
+        "order__closed_unpaid_at__isnull": False,
+    }
     return [
         by_period(
             OrderVatLine.objects.filter(_LEFT_BEFORE_IT_CLOSED, **then),
@@ -646,7 +732,7 @@ def _returns(
                     created_at__gte=start,
                     created_at__lt=end,
                 )
-            ),
+            ).filter(_not_of_a_sale_before("created_at")),
             amount="goods",
             when="created_at",
             bucket=bucket,
@@ -665,7 +751,10 @@ def _returns(
             _disputed_goods(
                 decision__decided_at__gte=start,
                 decision__decided_at__lt=end,
-            ).filter(_before_it_closed("decision__decided_at")),
+            ).filter(
+                _before_it_closed("decision__decided_at"),
+                _not_of_a_sale_before("decision__decided_at"),
+            ),
             amount="goods",
             when="decision__decided_at",
             bucket=bucket,
@@ -690,9 +779,27 @@ def _returns(
         )
         .values_list("period", "net_sum", "gross_sum"),
         # Less what had already been counted as returned: value put back onto
-        # a gift card, and a lost dispute over a charge that was booked but
-        # did not match the order, so left it unpaid. A refund of such a
-        # charge settles the payment, and the order then never closes unpaid.
+        # a gift card, and the goods that a refund by lines named, or a lost
+        # dispute, over a charge that was booked but did not match the order
+        # and so left it unpaid (``PaymentLedger.was_paid``).
+        _returned(
+            _ledger_goods(
+                PaymentTransaction.objects.filter(
+                    _LEFT_BEFORE_IT_CLOSED,
+                    kind__in=(
+                        PaymentTransactionKind.REFUND,
+                        PaymentTransactionKind.REFUND_REVERSAL,
+                    ),
+                    created_at__lt=F("order__closed_unpaid_at"),
+                    order__closed_unpaid_at__gte=start,
+                    order__closed_unpaid_at__lt=end,
+                )
+            ),
+            amount="goods",
+            when="order__closed_unpaid_at",
+            bucket=bucket,
+            sign=-1,
+        ),
         _returned(
             onto_gift_cards.filter(
                 _LEFT_BEFORE_IT_CLOSED,
@@ -717,6 +824,7 @@ def _returns(
             sign=-1,
         ),
         *_put_back(start, end, bucket, onto_gift_cards),
+        *_sold_again_goods(start, end, bucket),
     ]
     totals: dict[date | None, tuple[Decimal, Decimal]] = {}
     # One round trip for all of them: they share one shape.

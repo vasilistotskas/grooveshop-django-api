@@ -37,7 +37,9 @@ def paid_viva_order(*, ledger=True, **kwargs):
     kwargs.setdefault("status", OrderStatus.PROCESSING)
     kwargs.setdefault("payment_status", PaymentStatus.COMPLETED)
     kwargs.setdefault("payment_id", PAYMENT_ID)
+    # What it asks and what it owes: the payment is of the whole of it.
     kwargs.setdefault("amount_due", Money(Decimal(str(CAPTURED)), "EUR"))
+    kwargs.setdefault("shipping_price", kwargs["amount_due"])
     # The codes this order actually issued: Viva's guidance is to confirm
     # a result with the COMBINATION of OrderCode and TransactionId.
     kwargs.setdefault("metadata", {"viva_order_codes": [str(ORDER_CODE)]})

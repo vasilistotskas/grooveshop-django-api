@@ -59,7 +59,8 @@ def free_reversed(refund: PaymentTransaction) -> None:
     A refund the receipt netted (its money moved before the receipt) has no
     credit to cancel: the receipt itself is then short of the goods the
     customer kept, and the order and the store dashboard say so
-    (:func:`blockers.understated_orders`)."""
+    (:func:`blockers.understated_orders`). Not of a refund whose goods were
+    sold again: no receipt of the sale the order is for now netted it."""
     attempt = RefundAttempt.objects.filter(refund=refund).first()
     source = (
         {"refund_attempt": attempt}
@@ -98,6 +99,7 @@ def free_reversed(refund: PaymentTransaction) -> None:
     if (
         invoice is None
         or first is None
+        or first.sold_again_at is not None
         or first.moved_at is None
         or first.moved_at >= invoice.created_at
     ):

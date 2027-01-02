@@ -330,7 +330,8 @@ class OfflineSettlementService:
         what a refund acts on. One whose ledger has another payment gets the
         second row, which raises the overcharge alert, and its payment status
         stays: what a refund of that payment returned is credited and out of the
-        turnover, and money that comes later does not sell it again.
+        turnover, and money that comes later does not sell it again by itself.
+        Staff say that it did (``order.lifecycle.kept_goods``).
         :meth:`cash_settlements` decides which it is.
 
         A collection the ledger holds for another order is refused: one
@@ -368,7 +369,9 @@ class OfflineSettlementService:
         *collected*, booked one after the other; nothing is written.
 
         An order waits for money until its payment is settled: one whose card
-        was declined before it was sent for cash does too. One that is paid
+        was declined before it was sent for cash does too, and so does one that
+        only a payment of another amount came for, given back or not
+        (``PaymentLedger.was_paid``). One that is paid
         with no payment on its ledger (staff recorded it by hand, or the
         provider's capture never reached it) is left as it is: this may be the
         very money that paid it. A payment that is there is other money, a

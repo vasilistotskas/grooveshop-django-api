@@ -26,6 +26,9 @@ from decimal import Decimal
 from typing import NamedTuple
 
 from django.db.models import (
+    Exists,
+    OuterRef,
+    Q,
     Sum,
 )
 from djmoney.money import Money
@@ -34,6 +37,7 @@ from order.enum.payment_transaction import (
     PaymentTransactionKind,
 )
 from order.enum.status import CHARGED_PAYMENT_STATUSES, PaymentStatus
+from order.models.credit_allocation import CreditAllocation
 from order.models.order import Order
 from order.models.payment_transaction import PaymentTransaction
 from order.models.refund_attempt import (
@@ -45,10 +49,12 @@ from order.payments.ledger_sums import (
     AMOUNT,
     RECEIPT_KINDS,
     ZERO,
+    Cut,
     rows_total,
     taken_out,
 )
 from order.payments.stored_value import StoredValues
+from pay_way.enum.settlement import PaySettlement
 
 #: What a provider may differ from the order's total by (rounding on its
 #: side) before a confirmed charge is treated as not matching the order, and
@@ -139,6 +145,114 @@ class PaymentLedger:
         if before is not None:
             rows = rows.filter(created_at__lt=before)
         return rows.aggregate(total=taken_out())["total"]
+
+    @staticmethod
+    def _refunded_and_sold_again(order: Order) -> Decimal:
+        """What of :meth:`refunded` paid back goods that were then sold to the
+        customer again (``CreditAllocation.sold_again_at``)."""
+        sold_again = CreditAllocation.objects.filter(
+            sold_again_at__isnull=False
+        )
+        refunds = PaymentTransaction.objects.filter(
+            Exists(
+                sold_again.filter(
+                    Q(refund=OuterRef("pk"))
+                    | Q(refund_attempt__refund=OuterRef("pk"))
+                )
+            ),
+            order=order,
+            kind=PaymentTransactionKind.REFUND,
+        )
+        return PaymentTransaction.objects.filter(
+            Exists(
+                refunds.filter(
+                    provider=OuterRef("provider"),
+                    provider_reference=OuterRef("provider_reference"),
+                )
+            ),
+            order=order,
+            kind__in=(
+                PaymentTransactionKind.REFUND,
+                PaymentTransactionKind.REFUND_REVERSAL,
+            ),
+        ).aggregate(total=taken_out())["total"]
+
+    @staticmethod
+    def held_at(order: Order, moment: datetime) -> Decimal:
+        """What the ledger held for *order* at *moment*: received, less what
+        was paid back and what lost disputes had taken."""
+        rows = PaymentTransaction.objects.filter(
+            order=order, created_at__lt=moment
+        )
+        return (
+            rows_total(rows.filter(kind__in=RECEIPT_KINDS))
+            - rows.exclude(kind__in=RECEIPT_KINDS).aggregate(total=taken_out())[
+                "total"
+            ]
+        )
+
+    @classmethod
+    def was_paid(cls, order: Order, *, before: Cut | None = None) -> bool:
+        """Whether *order* had ever been paid, now or at the cut *before*:
+        whether the money it received had bought its goods.
+
+        It had once a payment went through for it (``Order.paid_at``), which is
+        the one thing that says so of a payment of another amount that the
+        store accepted. An order paid before that moment was kept has none, and
+        its payment status says that it was paid.
+
+        The store also accepts one by sending the goods for it: it keeps the
+        order, settles the difference with the customer and moves it forward by
+        hand, which no payment event tells. Not when they are paid for as they
+        are delivered: those left for the cash, whatever had come before.
+
+        The ledger says it as well, and of every order alike: a payment of
+        what the order asks, cash a courier collected for it (it is taken only
+        as the goods are handed over), or the moment the order held exactly
+        what it asks, in two payments or in one whose surplus went back. A
+        payment of another amount alone pays nothing: it waits for the store's
+        review (``PaymentReviewService.flag_payment_mismatch``).
+
+        Once paid, always paid: what goes back later went back of a sale. Read
+        fresh, under the order lock the callers hold."""
+        status, paid_at, shipped_at, settlement = Order.objects.values_list(
+            "payment_status", "paid_at", "shipped_at", "pay_way__settlement"
+        ).get(pk=order.pk)
+        if status in CHARGED_PAYMENT_STATUSES and (
+            before is None or paid_at is None or paid_at < before.moment
+        ):
+            return True
+        asks = order.calculate_order_total_amount().amount
+        if asks <= 0:
+            return True
+        rows = PaymentTransaction.objects.filter(order=order)
+        if before is not None:
+            rows = rows.filter(before.earlier())
+        if (
+            shipped_at is not None
+            and (before is None or shipped_at < before.moment)
+            and settlement not in PaySettlement.collected_on_delivery()
+            and cls.held_at(order, shipped_at) > 0
+        ):
+            return True
+        held = ZERO
+        for kind, amount in rows.order_by("created_at", "pk").values_list(
+            "kind", "amount"
+        ):
+            if kind == PaymentTransactionKind.COD_COLLECTION:
+                return True
+            if kind == PaymentTransactionKind.CHARGEBACK:
+                continue
+            if kind == PaymentTransactionKind.REFUND:
+                held -= amount
+            else:
+                held += amount
+            if abs(held - asks) <= PAYMENT_AMOUNT_TOLERANCE or (
+                kind in RECEIPT_KINDS
+                and abs(amount - asks) <= PAYMENT_AMOUNT_TOLERANCE
+            ):
+                return True
+        return False
 
     @staticmethod
     def charged_back(order: Order) -> Decimal:
@@ -306,23 +420,32 @@ class PaymentLedger:
         and nothing else, so it cannot go backwards the way a status
         written by each path could.
 
-        An order whose money was never collected keeps the status it has:
-        giving back the gift card or the points it was partly paid with
-        settles nothing of the cash it still owes, or of the cash nobody
-        will collect any more. REFUNDED there would stop the courier's
-        payout from being recorded, or hide that the order closed unpaid.
-        The status is read fresh, under the order lock the callers hold.
+        An order nobody paid (:meth:`was_paid`) keeps the status it has:
+        giving back a payment of another amount, or the gift card or the
+        points it was partly paid with, settles nothing of what it still
+        asks. REFUNDED there would stop the courier's payout, or a right
+        payment, from paying it, and keep a parcel that comes back from
+        closing it unpaid. One that closed unpaid waits for nothing more: it
+        keeps its status while it received no money, and says what became of
+        the money it did.
+
+        A refund of goods that were sold again says nothing of the sale the
+        order is for now. The status is read fresh, under the order lock the
+        callers hold.
         """
         captured = cls.captured(order)
-        if captured <= 0 and order.amount_due.amount > 0:
+        if not cls.was_paid(order):
             current = Order.objects.values_list(
                 "payment_status", flat=True
             ).get(pk=order.pk)
-            if current not in CHARGED_PAYMENT_STATUSES:
+            if captured <= 0 or current != PaymentStatus.CANCELED:
                 return PaymentStatus(current)
         refunded = cls.refunded(order)
         stored = StoredValues.stored_value(order)
-        if refunded <= 0 and stored.returned <= 0:
+        if (
+            refunded <= cls._refunded_and_sold_again(order)
+            and stored.returned <= 0
+        ):
             return PaymentStatus.COMPLETED
         if refunded + cls.charged_back(order) >= captured and stored.left <= 0:
             return PaymentStatus.REFUNDED

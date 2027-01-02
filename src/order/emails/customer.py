@@ -56,7 +56,11 @@ from order.emails.previews import (
     shipment_of,
 )
 from order.enum.payment_transaction import PaymentTransactionKind
-from order.enum.status import OrderStatus, PaymentStatus
+from order.enum.status import (
+    CHARGED_PAYMENT_STATUSES,
+    OrderStatus,
+    PaymentStatus,
+)
 from order.lifecycle.confirmation import payment_went_through
 from order.models import (
     Order,
@@ -457,6 +461,16 @@ def _refund_confirmation(
                 - PaymentLedger.charged_back(order)
             )
         )
+        # What became of the money paid: the order's payment says it, except of
+        # an order that nobody had paid, which keeps the status it waits in
+        # (``PaymentLedger.refund_status``).
+        told = PaymentStatus(order.payment_status or PaymentStatus.REFUNDED)
+        if told not in CHARGED_PAYMENT_STATUSES:
+            told = (
+                PaymentStatus.PARTIALLY_REFUNDED
+                if still_held > 0
+                else PaymentStatus.REFUNDED
+            )
         return {
             "again": _REFUND_AGAIN if env.again else "",
             "order_id": order.id,
@@ -466,11 +480,7 @@ def _refund_confirmation(
             # language: ``get_FOO_display()`` would resolve it at once,
             # under whatever locale the worker last left active, and a
             # customer got the status word in the wrong language.
-            "status_display": (
-                PaymentStatus(order.payment_status).label
-                if order.payment_status
-                else PaymentStatus.REFUNDED.label
-            ),
+            "status_display": told.label,
             "items": order_lines(order),
             "refund_amount": refund.amount,
             "payment_remaining": (

@@ -577,7 +577,7 @@ def settle_receipt_of_canceled_order(
 def document_a_sale_put_back(
     sender: type[Order], order: Order, **kwargs: Any
 ) -> None:
-    """The customer of an order that had closed unpaid kept the goods
+    """The customer kept the goods of an order whose sale had been undone
     (``order.lifecycle.kept_goods``): the sale gets its receipt, and what went
     back meanwhile its credits, where the first receipt still stands."""
     if order.invoice is None:

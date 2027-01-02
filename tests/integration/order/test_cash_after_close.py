@@ -268,7 +268,7 @@ class TestWhatAnOrderIsFor:
         an allocation is read as it stood at its own moment."""
         order = _order()
         LedgerEntries.record_charge(
-            order, amount=eur("10.00"), provider="stripe", reference="pi_early"
+            order, amount=eur("124.00"), provider="stripe", reference="pi_early"
         )
         order.refresh_from_db()
         assert order.overcharged_at is None
@@ -279,7 +279,7 @@ class TestWhatAnOrderIsFor:
         before = Cut(from_the_close - timedelta(seconds=1))
 
         assert Overcharge.excess_held(order, before=before) == 0
-        assert Overcharge.excess_held(order, before=after) == Decimal("10.00")
+        assert Overcharge.excess_held(order, before=after) == TOTAL
 
     def test_a_late_online_payment_is_one_alert_and_one_list(self, monkeypatch):
         twice, late = MagicMock(), MagicMock()

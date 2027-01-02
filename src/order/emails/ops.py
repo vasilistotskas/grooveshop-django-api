@@ -58,7 +58,8 @@ class Overcharged:
     """A customer who paid an order more than once: the ledger holds more
     than the order is for. *given_back* is set when it is a courier's cash,
     and everything paid before, this much, had gone back to them: if they kept
-    the goods, it pays for those and is no duplicate."""
+    the goods, it pays for those and staff put the sale back
+    (``order.lifecycle.kept_goods``)."""
 
     order_id: int
     payment_id: str
@@ -202,8 +203,9 @@ staff_email(
     area="ops",
     title=_("Customer charged more than the order is for"),
     description=_(
-        "Tells the store's staff that an order was paid more than once, so "
-        "the extra payment must be refunded."
+        "Tells the store's staff that an order was paid more than once: the "
+        "extra payment goes back to the customer, unless a courier collected "
+        "it after the rest had gone back and the customer kept the goods."
     ),
     templates=f"{OPS_TEMPLATE_DIR}/overcharged",
     subject=gettext_noop("[{site}] Order {order_id} was paid more than once"),

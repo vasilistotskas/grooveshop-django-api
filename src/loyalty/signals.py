@@ -23,6 +23,7 @@ from order.signals import (
     order_completed,
     order_refund_reversed,
     order_refunded,
+    order_sale_restored,
     order_status_changed,
     order_stored_value_returned,
 )
@@ -93,16 +94,18 @@ def handle_order_completed_loyalty(
 
 
 @receiver(
-    order_refund_reversed,
+    [order_refund_reversed, order_sale_restored],
     dispatch_uid="loyalty.handle_order_refund_reversed_loyalty",
 )
 def handle_order_refund_reversed_loyalty(
     sender: type[Any], order: Order, **kwargs: Any
 ) -> None:
-    """A refund failed after its order completed: the order gives now what the
-    refund withheld (``loyalty.services.reversal_due``), its points and what
-    its first order pays a friend. The task judges the order again, and gives
-    nothing twice. One that is not completed gives it when it completes."""
+    """A refund failed after its order completed, or its customer paid again
+    for the goods they kept (``order.lifecycle.kept_goods``): the order gives
+    now what the refund withheld (``loyalty.services.reversal_due``), its
+    points and what its first order pays a friend. The task judges the order
+    again, and gives nothing twice. One that is not completed gives it when it
+    completes."""
     if order.status == OrderStatus.COMPLETED:
         handle_order_completed_loyalty(sender, order)
 

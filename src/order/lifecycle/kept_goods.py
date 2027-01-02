@@ -1,8 +1,10 @@
-"""An order that closed unpaid while its customer kept the goods and paid.
+"""An order whose sale was undone while its customer kept the goods and paid.
 
-Staff say so once the courier's cash is on the ledger, and the sale is put
-back: the receipt, the turnover, the payment, the status and the stock in one
-transaction. The cases and the law's words: ``docs/order/kept-goods.md``.
+It closed unpaid, or all that had been paid for it went back, and then a
+courier collected cash for it. Staff say that the goods stayed once that cash is
+on the ledger, and the sale is put back: the receipt, the turnover, the payment,
+the status and the stock in one transaction. The cases and the law's words:
+``docs/order/kept-goods.md``.
 """
 
 from __future__ import annotations
@@ -16,7 +18,7 @@ from enum import Enum
 from typing import Any
 
 from django.db import transaction
-from django.db.models import Sum
+from django.db.models import Q, QuerySet, Sum
 from django.utils import timezone, translation
 from django.utils.formats import date_format
 from django.utils.translation import gettext
@@ -34,9 +36,10 @@ from order.accounting.mydata.types import ERROR_GOODS_KEPT
 from order.closed_unpaid import had_closed_unpaid
 from order.enum.document_type import OrderDocumentTypeEnum
 from order.enum.payment_transaction import PaymentTransactionKind
-from order.enum.status import OrderStatus
+from order.enum.status import RECEIVED_STATUSES, OrderStatus
 from order.inventory.stock import StockManager
 from order.lifecycle.service import OrderLifecycleService
+from order.models.chargeback_decision import ChargebackDecision
 from order.models.credit_allocation import CreditAllocation
 from order.models.history import OrderHistory
 from order.models.invoice import Invoice, MyDataStatus, held_by_aade_q
@@ -52,6 +55,7 @@ from order.models.retail_credit import CreditReason, RetailCredit
 from order.models.return_receipt import ReturnReceipt
 from order.models.stock_log import StockLog
 from order.models.withdrawal import OrderWithdrawalItem
+from order.payments.ledger_sums import Cut
 from order.payments.overcharge import Overcharge
 from order.payments.payment_ledger import PaymentLedger
 from order.payments.stored_value import StoredValues
@@ -120,16 +124,28 @@ class KeptSale:
     document: Document
 
 
-def _collections(order: Order) -> Any:
-    return PaymentTransaction.objects.filter(
-        order=order, kind=PaymentTransactionKind.COD_COLLECTION
+def _cash_for_the_goods(order: Order) -> PaymentTransaction | None:
+    """The cash a courier collected for the goods of *order* although its sale
+    had been undone, and that the store still holds some of: it takes the
+    money only as it hands the goods over. The sale was undone when the order
+    closed unpaid, or when all that had been paid for it had gone back
+    (``Overcharge.cash_after_all_went_back``)."""
+    if not had_closed_unpaid(order):
+        return Overcharge.cash_after_all_went_back(order)
+    return next(
+        (
+            balance.charge
+            for balance in reversed(PaymentLedger.balances(order))
+            if balance.charge.kind == PaymentTransactionKind.COD_COLLECTION
+        ),
+        None,
     )
 
 
 def is_offered(order: Order) -> bool:
-    """Whether *order* closed unpaid and holds cash a courier collected for
-    it: it takes the money only as it hands the goods over."""
-    return had_closed_unpaid(order) and _cash_held(order) > 0
+    """Whether staff may say of *order* that its customer kept the goods
+    (:func:`_cash_for_the_goods`)."""
+    return _cash_for_the_goods(order) is not None
 
 
 def _cash_held(order: Order) -> Decimal:
@@ -151,7 +167,9 @@ def refusal(order: Order) -> StrOrPromise | None:
     if not is_offered(order):
         return _(
             "The order holds no cash that a courier collected after it closed "
-            "unpaid, so nothing says that its goods were sold."
+            "unpaid, or after all that had been paid for it went back, so "
+            "there is no sale to put back. If the customer paid too much, "
+            "refund what is above the order."
         )
     if RefundAttempt.objects.live().filter(order=order).exists() or (
         PaymentLedger.dispute_open(order, order.metadata)
@@ -175,12 +193,25 @@ def refusal(order: Order) -> StrOrPromise | None:
             "to myDATA that its goods came back. If they did not, cancel it "
             "in myDATA first."
         )
+    closed = had_closed_unpaid(order)
+    if (
+        not closed
+        and Order.objects.awaiting_chargeback_decision()
+        .filter(pk=order.pk)
+        .exists()
+    ):
+        return _(
+            "A dispute of this order was lost, and nobody has said yet whether "
+            "its goods came back. Press “%(action)s” first."
+        ) % {"action": _("Settle chargeback (goods)")}
     receipt = Invoice.objects.of(order)
     if receipt is None:
         return None
     credits_in_force = _credits_in_force(receipt)
     if (why := open_cancel.why_wait(receipt, *credits_in_force)) is not None:
         return why
+    if not closed:
+        return _refused_by_what_went_back(order, receipt, credits_in_force)
     settlement = _credit_of_the_close(credits_in_force)
     if settlement is None:
         return None
@@ -206,6 +237,66 @@ def refusal(order: Order) -> StrOrPromise | None:
             "again."
         ) % {"action": _("Issue credit documents (myDATA)")}
     return None
+
+
+def _refused_by_what_went_back(
+    order: Order, receipt: Invoice, credits_in_force: list[RetailCredit]
+) -> StrOrPromise | None:
+    """:func:`refusal` of an order whose payment had gone back, by its
+    documents: the sale before is undone on them, or nothing of it was. A
+    receipt that stands in part would document that part a second time beside
+    the new one."""
+    if _is_undone(receipt) or (
+        not credits_in_force
+        and not _of_the_sale_before(order, Cut(receipt.created_at))
+        .filter(goods_claimed__gt=0)
+        .exists()
+    ):
+        return None
+    return _(
+        "Receipt %(receipt)s still stands for %(left)s, so a new receipt "
+        "beside it would document that part twice. If a refund of this order "
+        "has no credit document registered in myDATA yet, press “%(action)s”, "
+        "correct what myDATA refuses, and try again. If each has one (a part "
+        "paid by gift card did not go back, for example), keep the cash and "
+        "issue the receipt for it yourself: the order then stays in “Orders "
+        "paid twice”."
+    ) % {
+        "receipt": receipt.invoice_number,
+        "left": receipt.total - _registered(credits_in_force, receipt),
+        "action": _("Issue credit documents (myDATA)"),
+    }
+
+
+def _registered(
+    credits_in_force: list[RetailCredit], receipt: Invoice
+) -> Money:
+    """What the credits that AADE holds took off *receipt*."""
+    return sum(
+        (
+            credit.total
+            for credit in credits_in_force
+            if credit.mydata_mark is not None
+        ),
+        Money(0, receipt.currency),
+    )
+
+
+def _of_the_sale_before(
+    order: Order, before: Cut
+) -> QuerySet[CreditAllocation]:
+    """What gave back the payment of the sale before, up to the cut *before*:
+    the refunds of its money, and the disputes lost over it. Not what went
+    onto gift cards: the customer has that and the goods."""
+    return CreditAllocation.objects.filter(
+        Q(
+            decision__in=ChargebackDecision.objects.filter(
+                before.earlier("chargeback__")
+            )
+        )
+        | Q(decision__isnull=True, moved_at__lt=before.moment),
+        order=order,
+    ).exclude(refund_attempt__kind=RefundAttemptKind.STORED_VALUE)
 
 
 def _may_be_held(credit: RetailCredit) -> bool:
@@ -282,12 +373,16 @@ def _credit_of_the_close(
 
 
 def _is_undone(receipt: Invoice) -> bool:
-    """Whether *receipt* documents no sale any more: the close credited it
-    with a document that AADE holds, or it was canceled in myDATA."""
-    credit = _credit_of_the_close(_credits_in_force(receipt))
-    return receipt.mydata_status == MyDataStatus.CANCELED or (
-        credit is not None and credit.mydata_mark is not None
-    )
+    """Whether *receipt* documents no sale any more: it was canceled in
+    myDATA, or credited with documents that AADE holds, by the close of its
+    order or refund by refund."""
+    if receipt.mydata_status == MyDataStatus.CANCELED:
+        return True
+    credits_in_force = _credits_in_force(receipt)
+    if receipt.order.closed_unpaid_at is not None:
+        credit = _credit_of_the_close(credits_in_force)
+        return credit is not None and credit.mydata_mark is not None
+    return _registered(credits_in_force, receipt) >= receipt.total
 
 
 @transaction.atomic
@@ -313,7 +408,9 @@ def customer_kept_the_goods(
     stayed = _what_came_back(lines, came_back or {})
     # By the status it has now, which the step changes.
     kept = _put_back_by_the_cancel(order)
-    closed_at = order.closed_unpaid_at
+    collection = _cash_for_the_goods(order)
+    assert collection is not None
+    undone_at = order.closed_unpaid_at or collection.created_at
     order.sale_restored_at = timezone.now()
 
     # AADE does not hold it, or the step was refused.
@@ -325,26 +422,34 @@ def customer_kept_the_goods(
         )
     withdrawn = _withdraw_the_credit_aade_never_had(order)
     undone = _supersede_the_receipt(order)
-    # What went back since the close owed no credit, because the close had
-    # credited it all. It was of a sale after all: decided again, now that no
+    if order.closed_unpaid_at is None:
+        # The goods it paid back were sold to the customer again.
+        _of_the_sale_before(order, Cut.at(collection)).update(
+            sold_again_at=order.sale_restored_at
+        )
+    # What went back since the sale was undone owed no credit: the order was
+    # for nothing. It was of a sale after all: decided again, now that no
     # receipt holds it (the new one is issued for the rest) or the first one
     # does (each is credited on it).
     _name_what_the_cancel_gave_back(order)
     CreditAllocation.objects.filter(
-        order=order, moved_at__gte=closed_at, amount=0
+        order=order,
+        moved_at__gte=undone_at,
+        amount=0,
+        sold_again_at__isnull=True,
     ).delete()
 
     was = order.status
-    OrderLifecycleService.suppress_customer_status_notifications(
-        order, OrderStatus.DELIVERED
-    )
-    order.status = OrderStatus.DELIVERED
-    order.status_updated_at = order.sale_restored_at
+    if was not in RECEIVED_STATUSES:
+        OrderLifecycleService.suppress_customer_status_notifications(
+            order, OrderStatus.DELIVERED
+        )
+        order.status = OrderStatus.DELIVERED
+        order.status_updated_at = order.sale_restored_at
     if order.shipped_at is None:
         # Canceled before it was marked as shipped: it left all the same, and
         # counts from now, by the one moment.
         order.shipped_at = order.sale_restored_at
-    collection = _collections(order).latest("created_at", "pk")
     order.payment_method = collection.provider
     order.payment_status = PaymentLedger.refund_status(order)
     order.save(
@@ -361,7 +466,7 @@ def customer_kept_the_goods(
     Overcharge.sync_overcharge(order, collection)
     _take_the_kept_units_off(order, kept, lines, stayed, user)
 
-    _note(order, was=was, undone=undone, withdrawn=withdrawn)
+    _note(order, was=was, undone=undone, withdrawn=withdrawn, user=user)
     order_sale_restored.send(sender=Order, order=order)
     order_paid.send(sender=Order, order=order)
     logger.info(
@@ -448,8 +553,9 @@ def restocked_lines(order: Order) -> list[RestockedLine]:
     them. A refund by lines says that the units it paid for came back. Of any
     other only a person knows: the goods come first and the refund follows
     (``refund_lines.statement_refund_room``), so one with no refund yet may
-    have come back as well."""
-    paid = paid_units(order)
+    have come back as well. Nor does a refund say it of an order that was paid
+    for again: what it paid back was of the sale before."""
+    paid = paid_units(order) if order.closed_unpaid_at is not None else {}
     lines = []
     for item in OrderItem.objects.filter(
         order=order, refunded_quantity__gt=0
@@ -534,15 +640,41 @@ def _lower_the_statements(line: RestockedLine, *, to: int) -> None:
             )
 
 
+def _left_before_this_month(
+    order: Order, credits_in_force: list[RetailCredit]
+) -> bool:
+    """Whether the new receipt of *order*, whose payment had gone back, is for
+    a parcel that left in an earlier month under no receipt: one that had been
+    credited by then (*credits_in_force*) was none."""
+    if (
+        order.closed_unpaid_at is not None
+        or order.shipped_at is None
+        or order.invoice is not None
+    ):
+        return False
+    left, now = (
+        timezone.localtime(moment)
+        for moment in (order.shipped_at, order.sale_restored_at)
+    )
+    return (left.year, left.month) < (now.year, now.month) and all(
+        credit.created_at < order.shipped_at for credit in credits_in_force
+    )
+
+
 def _note(
     order: Order,
     *,
     was: str,
     undone: Invoice | None,
     withdrawn: RetailCredit | None,
+    user: Any,
 ) -> None:
-    """What was done and what is left for the store to do, in its history."""
-    credit = _credit_of_the_close(_credits_in_force(undone))
+    """What was done, who said so and what is left for the store to do, in its
+    history."""
+    credits_in_force = _credits_in_force(undone)
+    credit = _credit_of_the_close(credits_in_force)
+    if order.closed_unpaid_at is None:
+        credit = None
     amount = Money(_cash_held(order), order.amount_due.currency)
     with translation.override(store_language()):
         said = [
@@ -555,6 +687,8 @@ def _note(
                 "status": OrderStatus(was).label,
             }
         ]
+        if user is not None:
+            said.append(gettext("Said by %(who)s.") % {"who": user})
         if undone is not None and credit is not None:
             said.append(
                 gettext(
@@ -570,6 +704,21 @@ def _note(
                     "receipt": undone.invoice_number,
                     "credit": credit.credit_number,
                     "date": date_format(credit.issue_date),
+                }
+            )
+        elif undone is not None and undone.mydata_status != (
+            MyDataStatus.CANCELED
+        ):
+            said.append(
+                gettext(
+                    "Receipt %(receipt)s was credited when what had been paid "
+                    "went back (%(credits)s), so the sale needs a new receipt."
+                )
+                % {
+                    "receipt": undone.invoice_number,
+                    "credits": ", ".join(
+                        each.credit_number for each in credits_in_force
+                    ),
                 }
             )
         elif undone is not None:
@@ -598,6 +747,16 @@ def _note(
                     "credit": withdrawn.credit_number,
                     "receipt": withdrawn.invoice.invoice_number,
                 }
+            )
+        if _left_before_this_month(order, credits_in_force):
+            said.append(
+                gettext(
+                    "The VAT of the sale is due for the period the parcel left "
+                    "(%(date)s). If the new receipt is in a later VAT period, "
+                    "leave its VAT out of the return of that period, and keep "
+                    "it in the return of the period the parcel left."
+                )
+                % {"date": date_format(timezone.localtime(order.shipped_at))}
             )
         if (left := left_to_do(order)) is not None:
             said.append(str(left))

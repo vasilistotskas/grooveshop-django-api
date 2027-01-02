@@ -71,8 +71,8 @@ one-credit-per-order constraint; the rows name the refund
 (`GiftCardTransaction.refund_attempt`, `PointsTransaction.refund_attempt`).
 
 **`payment_status` is REFUNDED only when the provider's money AND the stored
-value are back** (`refund_status`), and PARTIALLY_REFUNDED before. An order whose
-cash was never collected keeps its PENDING or CANCELED instead
+value are back** (`refund_status`), and PARTIALLY_REFUNDED before. An order
+nobody paid keeps its PENDING or CANCELED instead
 ([§7.3](payment-ledger.md)); an order
 paid entirely with gift cards and points is refunded the same way (the dialog
 is offered for it, `refund_open`). Rounding: the stored share is split to the

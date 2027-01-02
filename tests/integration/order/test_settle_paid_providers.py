@@ -378,8 +378,8 @@ class TestWhatTheOldPathsDidDifferently:
 
 
 class TestAMismatchedChargeRefundedInPart:
-    """It is under review and never paid the order, although the refund
-    leaves its payment PARTIALLY_REFUNDED."""
+    """It is under review and never paid the order, which a refund of it does
+    not change."""
 
     def test_it_is_not_announced_as_paid(self):
         order = _order(
@@ -402,7 +402,7 @@ class TestAMismatchedChargeRefundedInPart:
                 Order.objects.get(pk=order.pk), Money(1, "EUR"), reason="part"
             )
             order = Order.objects.get(pk=order.pk)
-            assert order.payment_status == PaymentStatus.PARTIALLY_REFUNDED
+            assert order.payment_status == PaymentStatus.PENDING
             assert order.payment_method == ""
 
             assert OrderLifecycleService.confirm(order) is False

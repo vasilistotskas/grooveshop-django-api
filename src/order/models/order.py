@@ -44,6 +44,7 @@ from core.utils.email import is_same_mailbox
 from country import address as address_rules
 from order.enum.document_type import OrderDocumentTypeEnum
 from order.enum.status import (
+    CHARGED_PAYMENT_STATUSES,
     DISPATCHED_STATUSES,
     ORDER_STATUSES_SHIPPING_NOTHING,
     PAYMENT_CLOSING_STATUSES,
@@ -427,6 +428,16 @@ class Order(
             "order that was never paid."
         ),
     )
+    paid_at = models.DateTimeField(
+        _("Paid at"),
+        null=True,
+        blank=True,
+        editable=False,
+        help_text=_(
+            "When the payment of the order first went through. Empty while it "
+            "never did, and for an order paid before this was recorded."
+        ),
+    )
     shipped_at = models.DateTimeField(
         _("Shipped At"),
         null=True,
@@ -456,9 +467,10 @@ class Order(
         blank=True,
         editable=False,
         help_text=_(
-            "When staff said that the customer of an order that had closed "
-            "unpaid kept the goods and paid. The turnover report takes the "
-            "sale back in at this moment."
+            "When staff said that the customer kept the goods of an order "
+            "whose sale had been undone (it closed unpaid, or all that was "
+            "paid for it went back) and paid for them in cash. The turnover "
+            "report takes the sale back in at this moment."
         ),
     )
     overcharged_at = models.DateTimeField(
@@ -766,6 +778,7 @@ class Order(
         "pay_way_id",
     )
     _original_status: str
+    _original_payment_status: str
     items: RelatedManager[OrderItem]
     vat_lines: RelatedManager[OrderVatLine]
     payment_transactions: RelatedManager[PaymentTransaction]
@@ -1073,6 +1086,20 @@ class Order(
         )
         if payment_settled:
             self.closed_unpaid_at = self.status_updated_at
+        # The first time the payment went through, whatever the path that says
+        # so. An order from before the column that moves from one such state to
+        # another gets none: that is not the moment it was paid.
+        paid_stamped = (
+            "payment_status" in written
+            and self.payment_status in CHARGED_PAYMENT_STATUSES
+            and (
+                self._state.adding
+                or self._original_payment_status not in CHARGED_PAYMENT_STATUSES
+            )
+            and self.paid_at is None
+        )
+        if paid_stamped:
+            self.paid_at = timezone.now()
 
         if (
             not self.email
@@ -1116,6 +1143,8 @@ class Order(
                 fields.add("status_updated_at")
             if shipped_stamped:
                 fields.add("shipped_at")
+            if paid_stamped:
+                fields.add("paid_at")
             if payment_settled:
                 fields |= {"payment_status", "closed_unpaid_at"}
             if pay_way_key_changed:

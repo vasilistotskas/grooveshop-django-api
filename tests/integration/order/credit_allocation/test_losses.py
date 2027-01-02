@@ -124,7 +124,8 @@ class TestAnOrderThatClosedUnpaid:
 
 class TestMoneyThatCameBeforeTheOrderClosed:
     """60.00 captured for 100.00 pay nothing, so the parcel still comes back
-    unpaid. What went back of them before is of the sale, and no loss."""
+    unpaid. What went back of them before is of no sale, and no loss: the close
+    credits the whole receipt."""
 
     @pytest.fixture
     def order(self):
@@ -151,9 +152,7 @@ class TestMoneyThatCameBeforeTheOrderClosed:
 
         the_provider_refunds(order, "60.00")
 
-        assert books_of(order) == Books(
-            "100.00", ["60.00", "40.00"], beyond="60.00"
-        )
+        assert books_of(order) == Books("100.00", ["100.00"], beyond="60.00")
 
     def test_a_refund_made_before_and_confirmed_after(
         self, order, stripe_refunds
@@ -170,9 +169,7 @@ class TestMoneyThatCameBeforeTheOrderClosed:
 
         the_provider_refunds(order, "60.00")
 
-        assert books_of(order) == Books(
-            "100.00", ["30.00", "70.00"], beyond="30.00"
-        )
+        assert books_of(order) == Books("100.00", ["100.00"], beyond="30.00")
 
 
 def test_a_dispute_that_waited_for_a_refund_takes_none_of_the_gift_card(

@@ -40,14 +40,17 @@ from order.models.refund_attempt import RefundAttemptStatus
 class CreditAllocationQuerySet(models.QuerySet["CreditAllocation"]):
     def _live(self) -> Self:
 
-        return self.exclude(
-            refund_attempt__status=RefundAttemptStatus.DECLINED
-        ).exclude(decision__goods_returned=False)
+        return (
+            self.filter(sold_again_at__isnull=True)
+            .exclude(refund_attempt__status=RefundAttemptStatus.DECLINED)
+            .exclude(decision__goods_returned=False)
+        )
 
     def counting(self) -> Self:
         """Rows that hold room on the receipt: those of a source that was
-        not declined, and of a decision that the goods came back. The
-        ``points`` part of a row is no room (:meth:`holding`)."""
+        not declined, and of a decision that the goods came back, whose goods
+        were not sold again since. The ``points`` part of a row is no room
+        (:meth:`holding`)."""
         return self.filter(amount__gt=0)._live()
 
     def holding(self) -> Self:
@@ -95,6 +98,11 @@ class CreditAllocation(models.Model):
     a source the receipt has no room for because settled sources and issued
     credits took it (which the order's history says once). A zero row holds
     no room (:meth:`CreditAllocationQuerySet.counting`).
+
+    ``sold_again_at``: all that was paid had gone back, the customer kept the
+    goods and paid for them again (``order.lifecycle.kept_goods``). The row
+    stays, because the months it was counted in are over; the order's sale is
+    a new one and owes nothing for it.
     """
 
     id = models.BigAutoField(primary_key=True)
@@ -221,6 +229,16 @@ class CreditAllocation(models.Model):
         help_text=_(
             "When staff acknowledged the understated receipt; it is then "
             "left out of the store dashboard alert."
+        ),
+    )
+    sold_again_at = models.DateTimeField(
+        _("Sold again at"),
+        null=True,
+        blank=True,
+        help_text=_(
+            "When the goods this source returned were sold to the customer "
+            "again (the sale was put back): it holds nothing of the order's "
+            "sale from then on."
         ),
     )
     goods_claimed = models.DecimalField(

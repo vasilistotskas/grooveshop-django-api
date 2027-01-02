@@ -76,8 +76,8 @@ PENDING → PROCESSING → SHIPPED → DELIVERED → COMPLETED
   - The list's bulk actions stay. They move one status at a time and leave an
     order that ships nothing as it is, with the same reason.
 - **Back from RETURNED or CANCELED** leads one step alone, outside
-  `ALLOWED_TRANSITIONS`: staff say that the customer of an order that closed
-  unpaid kept the goods and paid
+  `ALLOWED_TRANSITIONS`: staff say that the customer kept the goods of an order
+  that closed unpaid, or whose payment had all gone back, and paid for them in cash
   (`order.lifecycle.kept_goods.customer_kept_the_goods`), and the order is
   DELIVERED and paid ([§7.4](kept-goods.md)).
 - `→ REFUNDED` is refused (`RefundOutstandingError`, in `update_order_status`,
@@ -113,8 +113,9 @@ PENDING → PROCESSING → SHIPPED → DELIVERED → COMPLETED
     It earns no points then (`loyalty.services.reversal_due`), unless the refund
     fails later and nothing else is back: `order_refund_reversed` gives them
     then, once, to an order that is completed. One refunded in full
-    stays DELIVERED for staff, and so does one whose mismatched charge was refunded
-    in part: that charge never paid it.
+    stays DELIVERED for staff, and so does one that only a payment of another amount
+    came for: its payment stays PENDING. A refund of that payment moves it only when
+    the store had sent the goods for it ([§7.3](payment-ledger.md)).
   - `PROCESSING → SHIPPED` also from an ACS `attempted` state: a failed
     delivery attempt proves the parcel shipped, even while ACS holds it
     for days. And a shipment the summary still
@@ -191,7 +192,9 @@ concurrent request recorded, or the view with 409
 
 **`COMPLETED / PARTIALLY_REFUNDED → PARTIALLY_REFUNDED / REFUNDED`.**
 PARTIALLY_REFUNDED while part of what was captured is still refundable,
-REFUNDED once none is. An order can go through PARTIALLY_REFUNDED any number of
+REFUNDED once none is. Only of an order that was paid: a refund of a payment of
+another amount, which the store did not accept, leaves the payment as it was
+([§7.3](payment-ledger.md)). An order can go through PARTIALLY_REFUNDED any number of
 times.
 
 **`PENDING / PROCESSING / FAILED → CANCELED`.** An order that closes unpaid

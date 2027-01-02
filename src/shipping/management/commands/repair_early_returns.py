@@ -149,12 +149,21 @@ def _paid_before_its_return(
         if given_back
         else "no money went back to the customer",
     ]
-    what_to_do = (
-        "If they do, they have the payment as well: ask for the goods or the "
-        "payment"
-        if all_back
-        else "Refund or restock the rest on the order's page, or leave it"
-    )
+    if not all_back:
+        what_to_do = (
+            "Refund or restock the rest on the order's page, or leave it"
+        )
+    elif booked is CashSettlement.SECOND:
+        what_to_do = (
+            "If they do, the courier's cash is what they paid for them: once it "
+            "is booked, press “The customer kept the goods” on the order's page. "
+            "If not, refund it there"
+        )
+    else:
+        what_to_do = (
+            "If they do, they have the payment as well: ask for the goods or "
+            "the payment"
+        )
     return (
         "it was paid before it was returned, and its parcel was delivered. "
         f"Since then {' and '.join(facts)}. Find out from the customer whether "

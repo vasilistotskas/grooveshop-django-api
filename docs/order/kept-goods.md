@@ -1,4 +1,4 @@
-# Order system: the customer kept the goods of an order that closed unpaid
+# Order system: the customer kept the goods of an order whose sale was undone
 
 > Part of [Order / Payment / Shipping / Notification System](index.md), which maps every topic to its file
 > and says which file holds each § number used here.
@@ -12,6 +12,11 @@ second parcel was the one refused, or a parcel was reported back too early. The
 close credited the whole receipt and took the sale out of the turnover, and
 until #1488 nothing put them back.
 
+An order that was paid, online for one, can come to the same: all of it went back,
+staff sent the order for cash, and the courier collected it ([§5.6](replaced-parcel.md),
+row 13a). Its refund took the sale out, and the cash does not sell it again by
+itself (#1563). The same step takes it, by [its own table](#when-what-was-paid-had-all-gone-back).
+
 **One staff step does**, "The customer kept the goods" on the order's page
 (`order.lifecycle.kept_goods.customer_kept_the_goods`), in one transaction under
 the order's lock: the documents, the turnover, the payment, the status and the
@@ -22,9 +27,11 @@ the orders that were returned while their parcel could still be delivered
 
 ### When it is offered
 
-An order that closed unpaid (`Order.closed_unpaid_at`) and holds cash a courier
-collected for it: the courier takes the money only as it hands the goods over.
-Only that cash counts. An online payment of the same order neither offers the
+An order whose sale was undone and that holds cash a courier collected for it: the
+courier takes the money only as it hands the goods over. The sale was undone when the
+order closed unpaid (`Order.closed_unpaid_at`), or when it had been paid and, before
+that cash, everything had gone back, and it holds more than it is for
+(`Overcharge.cash_after_all_went_back`). Only that cash counts. An online payment of the same order neither offers the
 step nor is named as the courier's. Refused, with the reason said, while:
 
 | # | The order | Why |
@@ -38,6 +45,9 @@ step nor is named as the courier's. Refused, with the reason said, while:
 | R7 | has a document that is being sent or canceled in myDATA at this moment | what stands at AADE is not known until it answers |
 | R8 | has units staff restocked that no refund by lines paid for, and nobody said how many came back (U3) | the shelf would be wrong either way |
 | R9 | has a receipt or a credit whose cancel AADE has not answered (`mydata_cancel_unanswered_at`) | AADE may hold it canceled. With the close's credit canceled the first receipt is in force again, and a new one would stand beside it |
+
+R6 is of an order that closed unpaid. For one whose payment went back, the documents
+are judged by B5 and B6 [below](#when-what-was-paid-had-all-gone-back).
 
 A question to AADE that has no answer is asked again by the platform while myDATA
 is on (`retry_receipts_with_mydata`). In a store that switched it off nobody asks, so
@@ -175,6 +185,51 @@ off, it goes to zero and the stock log says how many were asked for. The cost of
 the units is charged for all of them all the same
 ([profit-report.md](../profit-report.md)): they were sold, whatever the shelf
 still held.
+
+### When what was paid had all gone back
+
+The order never closed unpaid, so no close credited its receipt: each refund did. What
+paid the sale before, and what gave it back, stay in the books of the months they were
+in, marked as sold again (`CreditAllocation.sold_again_at`): from the step on they say
+nothing of the order's sale, so the new receipt is not issued net of them, the same
+lines can be refunded again, and the payment reads COMPLETED. An example of 124 euros:
+
+| # | The order | What the step does |
+|---|---|---|
+| B1 | refunded before it had a receipt | a receipt for 124; the sale counts again in the month of the step; COMPLETED, paid, and off "Orders paid twice" |
+| B2 | its receipt was credited by the refunds, in full | a new receipt for 124 beside it, as D1; the first and its credits stay |
+| B3 | 24 of the cash was paid back before the step | a receipt for 100, PARTIALLY_REFUNDED, as V2 |
+| B4 | 84 by card and 40 by gift card, all given back | a receipt for 84, as V4: the customer has the 40 and the goods |
+| B5 | the same, the 40 not given back, with a receipt | refused: the first receipt still stands for the 40, and a new one would document them twice. The store issues the receipt for the cash itself, and the order stays on the list. Known limit |
+| B6 | a refund whose credit is not registered, or not issued | refused: "Issue credit documents (myDATA)" first |
+| B7 | a receipt that no credit was issued on, every refund after it (a store that issues by hand) | the first receipt stands, as D3, and no credit follows |
+| B8 | 24 of the card payment had gone back, the rest had not | not offered: the sale stands for the rest, and staff refund what is too much |
+| B9 | the card payment is still held | not offered: the cash is a second payment |
+| B10 | paid in cash, paid back, and another courier collected again | as B1 |
+| B11 | the rest of the card payment was lost to a dispute | refused until staff say whether its goods came back ("Settle chargeback (goods)"). If they did, as B1 |
+| B20 | all of the card payment was lost to a dispute, not judged yet, or the customer had kept the goods | not offered, and nothing is too much: the sale was not undone, and the cash took the payment's place |
+| B12 | R2, R3, R4, R7, R8, R9 | refused, as an order that closed unpaid |
+| B13 | a refund after the step | credited on the receipt in force, in its own month |
+| B14 | the first refund is reported failed after the step | its 124 are held again, and too much; the turnover stays, and no receipt is short |
+| B15 | canceled and refunded before it left | it counts as shipped now: the sale comes in once, and neither the refund nor its way back counts (T3) |
+| B16 | the step pressed again, or cash collected once more | refused, R5; the further cash is a duplicate payment |
+| B17 | only a payment of another amount had come, and gone back | not offered: nobody had paid it, so the cash did ([§7.3](payment-ledger.md)) |
+| B18 | a duplicate payment that is still held beside the cash | the sale is put back, and the duplicate stays too much |
+| B19 | units that staff put back into stock | asked of every line (U3): a refund by lines was of the sale before, and says nothing of this one |
+
+- **Status.** One that was COMPLETED or DELIVERED keeps its status and its day. Points
+  that the refund took back are not given again; an order that had earned none because
+  of it earns them now.
+- **VAT. Our reading:** each document is of something that happened: the sale, the
+  refund, and the cash. So no return is amended for them, unlike the credit of a close,
+  which described a return that never was. The one thing the order's note adds is of B1
+  when the parcel left in an earlier month than the new receipt: the VAT belongs to the
+  period the parcel left (ν.5144/2024 art. 21 par. 1, below).
+- **The months.** Out when it went back, in again with the step, and a past month never
+  moves ([turnover-report.md](../turnover-report.md)).
+
+Every row is a test in `tests/integration/order/test_kept_goods_after_a_refund.py`, and
+B17 in `test_money_that_never_paid.py`.
 
 ### Why, from the texts
 

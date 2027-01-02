@@ -223,8 +223,10 @@ order's payments still hold together: received, less refunds and every lost disp
 also one whose goods the customer kept, for which the order is still for its goods
 (`Overcharge.money_left`). It waits instead while a claim without
 an answer decides that. What the
-order is still for is its price, or nothing once it closed unpaid, less the goods
-returned (since the close, for one that closed), and it goes below zero by a loss.
+order is still for is its price, or nothing while nobody has paid it
+(`PaymentLedger.was_paid`, [§7.3](payment-ledger.md)) and once it closed unpaid, less
+the goods returned (since the close, for one that closed; not those that were sold
+again, `CreditAllocation.sold_again_at`), and it goes below zero by a loss.
 So the sources after a loss know of it, whichever came first, and money that arrives
 later makes it good: given back, it is excess, not a second loss, and staff are not
 told to refund it. The entry stays until staff acknowledge it.

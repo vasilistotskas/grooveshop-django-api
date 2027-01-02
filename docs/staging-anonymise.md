@@ -68,7 +68,8 @@ hand-written Greek pools (Faker is not in the deployed image).
   agents, free text a customer typed, and the personal keys in carrier and audit JSON. Passwords become
   unusable, and avatars and birth dates are cleared.
 - **Text and JSON columns** (`Kind.TEXT`, `Kind.JSON`) also lose every original the run replaces anywhere,
-  such as another customer's name in a courier's answer or a cart's UUID in the stock log.
+  such as another customer's name in a courier's answer or a cart's UUID in the stock log. They are read as the
+  scan reads them (`scan.Canaries`), including an original the scan skips because it is also kept somewhere.
 - ACS names the parties of a parcel `recipient`, `Parcel_Receiver` and `Parcel_Sender`; those keys are faked as
   names. An answer too long to store is kept as a `preview` of its text, which no key rule can read, so it is
   removed.

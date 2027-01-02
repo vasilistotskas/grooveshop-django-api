@@ -47,7 +47,7 @@ way add a case to the contract test that fails without it.
 | `mfa.passkey_login_enabled`, `account.authentication_method` | declared |
 | `POST …/recovery-codes` | answers 200 |
 | `GET …/totp/svg` | ours (`core.views.ManageTOTPSvgView`). It copies the status operation's `security`, since `X-Session-Token` is a scheme (`SessionToken`) |
-| any operation | may answer 503 `temporarily_unavailable`: with Redis unreachable a security control refuses rather than lift itself (`src/core/middleware/strict_cache.py`), and so does an authenticator no key opens ([secret encryption](secret-encryption.md)) |
+| any operation | may answer 503 `temporarily_unavailable`: with Redis unreachable a security control refuses rather than lift itself (`src/core/middleware/strict_cache.py`, the rule beside `STRICT_KEY_PREFIXES` in `src/core/cache_backend.py`), and so does an authenticator no key opens ([secret encryption](secret-encryption.md)) |
 | reauthentication | `AuthenticationMethod` keeps the titles its two code entries have, because a contract check pairs `oneOf` entries by title. The provider entry does not require `reauthenticated`, which allauth does not record for a provider |
 
 `BaseSignup.marketing_opt_out` (optional) comes from our signup form (`ACCOUNT_SIGNUP_FORM_CLASS`), which
@@ -55,4 +55,4 @@ allauth writes into the document. The new customer refuses marketing email sent 
 ([opt-out](emails/sending.md)). The sign-up, passkey sign-up and provider sign-up bodies take it. A provider's
 token has no such body: it sends the header `X-Marketing-Opt-Out`, which, like `X-Referral-Code`, is not in the
 document. `RateLimitResponse` declares optional `errors` for the [daily limits](customer-sign-in.md#daily-limits-on-codes)
-and the per-IP limits of `src/core/middleware/allauth_ratelimit.py`.
+and the per-IP limits of `src/core/middleware/allauth_ratelimit.py` (code `too_many_requests`).

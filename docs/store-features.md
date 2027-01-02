@@ -256,7 +256,8 @@ locale only.
 - Adding a language needs that language's legal documents to exist
   (`validate_legal_documents_for_new_locales`).
 
-A change purges the storefront's pages and sitemap for the store (`purge_store_locales_task`). It runs
+A change purges the storefront's pages and sitemap for the store (`purge_store_locales_task`: the
+`store_pages` and `sitemap_seo` surfaces). It runs
 `STOREFRONT_TENANT_CACHE_SECONDS` after the commit, so the storefront's old copy of the language list
 has expired first. A save that leaves the list unchanged queues nothing.
 

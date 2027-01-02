@@ -92,7 +92,7 @@ Every answer that carries one of those texts lists its videos, in every language
   (`shared/utils/embeds.ts`): `/embed/<id>` on either YouTube origin, never a playlist. **Change them
   together.**
 - The thumbnail is taken from YouTube's answer, not built from the id, because the sizes that exist differ per
-  video. The poster the page draws is another picture, from our media service.
+  video. It is public and unsigned. The poster the page draws is another picture, from our media service.
 
 ## Where it is kept
 
@@ -181,7 +181,8 @@ staging anonymiser keeps them (`NOT_PERSONAL`).
 
 **No database dump may hold the rows**, because a backup copy lives longer than YouTube's 30 days.
 
-- The backups leave them out (`DATABASE_DUMP_EXCLUDED_DATA`, `src/settings/schedule.py`).
+- The backups leave them out (`DATABASE_DUMP_EXCLUDED_DATA` in `src/settings/schedule.py`, which
+  `backup_database` reads).
 - The staging refresh takes its own dump outside Django
   (`grooveshop-infrastructure/scripts/staging-refresh.sh`), which passes
   `--exclude-table-data='*.videos_embeddedvideo'` and `--exclude-table-data='*.blog_youtubevideo'`.

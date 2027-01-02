@@ -42,7 +42,7 @@ no copy of the list or the message syntax. It asks the storefront at `NUXT_INTER
 `src/texts/services.py` is the only writer. The admin has no add or change form.
 
 1. The user needs `texts.change_textoverride`: a store's ADMIN and OWNER. STAFF see the editor read-only
-   (`src/tenant/role_scopes.py`). Reset deletes a row but needs the same permission.
+   (`src/tenant/role_scopes.py`: `STORE_SETTINGS_APP_LABELS`, `STAFF_READ_ONLY_APP_LABELS`). Reset deletes a row but needs the same permission.
 2. The value is normalised (CRLF to LF, trimmed). A blank is refused (`value_blank`), and so is more than
    `TEXTS_MAX_VALUE_LENGTH` characters (`value_too_long`).
 3. The storefront decides `unknown_key`, `locked_key`, `syntax_error` and `placeholder_mismatch`. A
@@ -54,7 +54,7 @@ no copy of the list or the message syntax. It asks the storefront at `NUXT_INTER
 - Restore validates the old value again, since the storefront may have changed.
 
 A save bumps the store's `Tenant.cache_generation` and purges the `store_texts` cache surface: the
-storefront's copy of the overrides, every rendered page, the tenant config and, through those, the
+storefront's copy of the overrides (handler `textOverrides`), every rendered page, the tenant config and, through those, the
 Cloudflare edge.
 
 ## Public read
@@ -65,7 +65,7 @@ storefront does not serve is `400 invalid_language`.
 
 - It reads only the database and the cache, **never the storefront**. Every storefront render asks for
   it, so a slow storefront pod must not break text delivery.
-- It is cached by cache generation and language, so a save is visible at once. A cold read is one query.
+- It is cached under `texts:overrides:<cache_generation>:<language>`, so a save is visible at once. A cold read is one query.
 - The storefront ignores a key it locks or no longer has when it merges. Django filters neither.
 
 ## The editor

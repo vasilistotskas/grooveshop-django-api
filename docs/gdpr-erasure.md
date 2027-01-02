@@ -32,7 +32,7 @@ visible to staff (`src/giftcard/privacy.py`).
 
 `subject_orders` (`src/user/services/subject_records.py`) is the one queryset export and erasure read: the
 account's orders plus guest orders placed with one of its **verified** addresses. Guest orders are attached
-to the account when it verifies the address ([order overview](order/overview.md)), and erasure also reads the
+to the account when it verifies the address (`order.guest_claim`, [order overview](order/overview.md)), and erasure also reads the
 unattached ones, so neither depends on the claim having run. Erasure keeps the order
 ([creation records](order/creation-records.md), §3.7). What hangs off those orders goes with them; a guest
 order's promotion redemption and Conversions API logs carry no user, so they are found by the order.

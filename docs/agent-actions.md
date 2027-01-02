@@ -121,10 +121,10 @@ and the store's `STAFF_AI_ACCESS_ENABLED` switch: off, they answer 404.
 
 | Route | What it does |
 |---|---|
-| `GET /api/v1/agent/staff/actions` | the catalogue the caller may use |
-| `POST /api/v1/agent/staff/actions/<name>` | runs a write |
-| `POST /api/v1/agent/staff/actions/<name>/read` | runs a read |
-| `GET /api/v1/agent/staff/proposals/<id>` | how a proposal stands |
+| `GET /api/v1/agent/staff/actions` (`listAgentStaffActions`) | the catalogue the caller may use |
+| `POST /api/v1/agent/staff/actions/<name>` (`runAgentStaffAction`) | runs a write |
+| `POST /api/v1/agent/staff/actions/<name>/read` (`readAgentStaffAction`) | runs a read |
+| `GET /api/v1/agent/staff/proposals/<id>` (`getAgentStaffProposal`) | how a proposal stands |
 
 ### The catalogue
 
@@ -185,14 +185,15 @@ id), finds it. A tier A change, any other caller and any other store get 404 `un
 `run_action` runs `action.run` and writes the `AgentChange` in one `transaction.atomic()`, so a service error
 leaves neither. `AgentChange` (store schema) holds the action, tier and state, `staff_id` (a `StaffActor`), the
 app's name and OAuth client id, the target's model label and primary key, and the ids of the `audit_fields`
-(read before the service runs, stored as JSON). A decided change keeps no input text. Proposals also use
+(`input_ids`, read before the service runs, stored as JSON). A decided change keeps no input text. Proposals also use
 `input`, `expected_state`, `expires_at`, `decided_by_id`, `decided_at`.
 
 - Each run, proposal and decision logs one line on `agent.actions.run` or `agent.actions.proposals`, with
   `action`, `tier`, `staff_id`, `agent_client_id`, `outcome` (`applied`, `proposed`, `declined`, `failed`), `code`
   on failure, `change` and `target` on success, and `duration_ms`. **Never the input.**
 - Rows are kept as long as the admin history (`ADMIN_LOG_RETENTION_DAYS`, 730; `0` keeps all).
-  `agent.tasks.purge_expired_agent_changes` deletes nightly in every store, suspended ones included.
+  `agent.tasks.purge_expired_agent_changes` (beat entry `purge-expired-agent-changes`) deletes nightly in every
+  store, suspended ones included.
 
 ## Proposals
 
@@ -238,7 +239,8 @@ after checking:
 
 - **Declined** by **Decline** (`proposals.decline`), by a person who may make that change (the action's
   permission, or anyone once the action is gone).
-- **Expired** when `expires_at` passes. `expire_agent_proposals` (every five minutes, every store) marks them,
+- **Expired** when `expires_at` passes. `expire_agent_proposals` (beat entry `expire-agent-proposals`, every
+  five minutes, every store) marks them,
   recording `decided_at` as `expires_at`; `apply` refuses an overdue one whether or not the sweep ran.
 
 ### A value changed since is refused

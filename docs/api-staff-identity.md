@@ -22,7 +22,8 @@ did something. The admin's second factor, sign-in limits and password reset are 
 - The endpoint calls `PlatformStaffBackend.authenticate_staff()` and mints only for a platform superuser or
   the holder of an active staff-capable membership, after the second factor
   ([staff sign-in](staff-sign-in.md)).
-- The storefront's headless login can never mint one: a different URLconf and backend.
+- The storefront's headless login can never mint one: a different URLconf and backend, and
+  `PlatformStaffBackend.authenticate()` is deliberately inert.
 - Revoke by deactivating the membership and clearing `is_staff`, plus deleting the token. `is_staff` is
   re-checked on every request, so clearing it works on outstanding tokens at once.
 - The token is a `PlatformStaffToken` in the **public** schema. Customer tokens (`knox_authtoken`) are per

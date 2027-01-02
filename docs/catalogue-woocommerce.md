@@ -64,7 +64,7 @@ by.
 | WooCommerce | Here |
 |---|---|
 | `ID` | `external_reference` `woo:<id>`, filled only where the product has none, so a link to an ERP stays |
-| `Published` | not published: hidden, and so are the variations of a hidden product. Otherwise the upload's choice applies |
+| `Published` | not published: hidden, and so are the variations of a hidden product. Published: `active` is left alone, so a new product follows the upload's choice |
 | `Visibility in catalog` | other than visible: a warning. A product here is shown or hidden |
 | `Regular price` | `price_gross` or `price`, by the answer. There is no thousands mark, so `1,250` is 1.25 |
 | `Sale price` and its dates | `discount_percent`, rounded to a hundredth, while the sale is on, else 0. A discount here has no dates, and the page says both |

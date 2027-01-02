@@ -60,13 +60,13 @@ Every use checks that:
 - the token is still in the cache, so not past its lifetime;
 - the Knox token that minted it exists, has not expired, is within `KNOX_ABSOLUTE_MAX_AGE`, and its
   login session still exists, so logging out revokes it;
-- the store still has customer accounts on;
+- the store still has customer accounts on (`CUSTOMER_ACCOUNTS_ENABLED`);
 - the cart still exists, still belongs to that user, and the user is active.
 
 ## Rules
 
-- **The token is stored hashed.** The tenant cache holds its SHA-256 with the cart id, user id and
-  Knox digest. Keys are per store, so a token from one store is unknown on another. The raw token is
+- **The token is stored hashed.** The tenant cache holds `cart:agent-token:<sha256(token)>` with the cart
+  id, user id and Knox digest. Keys are per store, so a token from one store is unknown on another. The raw token is
   never stored or logged, and the throttle keys on the hash.
 - **The token wins over `X-Cart-Id`**, which is ignored when both are sent.
 - **Prices and coupons follow the cart's owner** (`CartService.owner`), not `request.user`. A wholesale

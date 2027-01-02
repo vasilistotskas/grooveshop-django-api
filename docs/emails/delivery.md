@@ -58,10 +58,11 @@ query on `public`) feed three guards. All are inert while the transport is `smtp
 
 ### Failures and retries
 
-Every Resend failure is a `requests` exception, so `core.retry` decides.
+A failed request to Resend is a `requests` exception, so `core.retry` decides. A missing key
+(`ResendNotConfigured`) is not one and is not retried.
 
-- A timeout, dropped connection, 5xx or 429 is retried by the calling task. Any other 4xx is permanent
-  (`is_permanent_http_failure`).
+- A timeout, dropped connection, 5xx, 408 or 429 is retried by the calling task. Any other 4xx is
+  permanent (`is_permanent_http_failure`).
 - An `HTTPError` reads `Resend answered 422 validation_error`: the status and Resend's error name, never its
   message, which can quote the address. A connection error keeps `requests`' text, which names the host
   and URL and never the body. The key is never logged.

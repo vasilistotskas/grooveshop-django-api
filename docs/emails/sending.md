@@ -249,7 +249,8 @@ account, with a completed purchase (`OrderQuerySet.purchased`: paid or handed ov
 given back). A guest's purchase counts, and so does an account's order naming another address.
 
 - `customers.recipients_of` is the one place that holds the rule. `send_email` asks it on every send, also
-  for a `recipient` the caller names, so no type can be sent without it (`test_every_type.py`).
+  for a `recipient` the caller names, so `send_email` cannot send a type without it (`test_every_type.py`).
+  `send_batch` does not ask: its caller has checked consent.
 - A `Recipient` with `consented=True` asked for the mail and is not checked: a guest who ticked the
   checkout's reminder box.
 - A review request follows a delivered order, which is the purchase. An order whose money all went back

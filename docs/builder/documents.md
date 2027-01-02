@@ -77,8 +77,9 @@ The storefront declares each block once and serves the result per store:
 
 - A process keeps its copy and revalidates with `If-None-Match` every
   `BUILDER_CATALOGUE_REVALIDATE_SECONDS`.
-- **While the storefront does not answer, nothing is saved** (`503 storefront_unavailable`), even with a
-  copy held, so a save is never checked against a build the storefront may no longer serve.
+- **While the storefront does not answer, a write that validates a document is refused**
+  (`503 storefront_unavailable`), even with a copy held, so nothing is checked against a build the
+  storefront may no longer serve.
 - The icons (`icons` and `iconSets`) are described in [`icons.md`](icons.md).
 
 ### The short form
@@ -95,8 +96,9 @@ The storefront may write the catalogue in a short form (`short_form.py`):
 - A missing name, a `$ref` elsewhere, a group listing an unknown type, or only one of the two keys is a
   catalogue bug, refused when read, because an unknown shape would save a setting unchecked.
 
-A catalogue with neither key is still read as the long form. **Do not roll Django back below the release
-that reads the short form.** `tests/fixtures/builder/catalogue-forms/` holds one catalogue in both
+A catalogue with neither key is still read as the long form. **While the storefront serves the short
+form (`v3.423.0` and later), do not roll Django back below `v3.364.0`,** the first release that reads
+it. `tests/fixtures/builder/catalogue-forms/` holds one catalogue in both
 forms, and `tests/unit/builder/test_short_form.py` holds them equal.
 
 ### What a block carries
@@ -210,7 +212,7 @@ release").
 
 ### Blocks the storefront no longer has
 
-A version is kept for ever, so history can hold a block the storefront dropped. It draws nothing, and
+A published version is never pruned, so history can hold a block the storefront dropped. It draws nothing, and
 the editor marks that version as one it cannot open. So `restore_version`, `discard_draft`,
 `publish_version`, `rollback` (for pages it would change) and a due schedule refuse it with
 `unknown_block_type`. It is judged like a missing anchor: suspected against the pinned catalogue,

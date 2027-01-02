@@ -81,7 +81,7 @@ field, cut on a word boundary to `BUILDER_BRAIN_SNIPPET_CHARS` (300). Each hit i
 
 - `product` needs the `catalogue` feature and `blogPost` needs `blog`. A disabled kind is left out, never
   a `404`. With no kind left the answer is empty.
-- An engine error is `503 search_unavailable`.
+- A transient or API error from Meilisearch is `503 search_unavailable`.
 - A search with page hits also reads the storefront's catalogue, to leave out page types without an
   address. While the storefront does not answer it is `503 storefront_unavailable`.
 

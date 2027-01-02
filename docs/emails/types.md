@@ -58,9 +58,9 @@ exist. Read it before adding or changing a type. Sending rules are in [`sending.
 | `gates` | Every gate must be open |
 | `reply_to(obj)` | Optional, when replies should not go to the store's contact address. Only the contact and feedback alerts set it, so a store answers the submitter |
 | `by_topic` | Consented marketing whose consent is a topic subscription. Its unsubscribe ends the subscription, records no opt-out, and the account page has no switch for it ([`topics.md`](topics.md)) |
-| `on_refusal` | Called in the event's transaction on a permanent bounce, a provider suppression, an `email.failed` or a complaint. A campaign's subscription ends; a gift card counts as not delivered |
+| `on_refusal` | Called in the event's transaction on a permanent bounce, a provider suppression, an `email.failed` or a complaint. A campaign's subscription ends on a bounce or complaint. A gift card counts as not delivered on any but a complaint |
 | `on_delivered` | Called when the provider says the recipient's server took the mail |
-| `on_unsubscribe` | Called with the log row's uuid when the mail's link or one-click header is used |
+| `on_unsubscribe` | Called with the log row's uuid when a topic mail's link or one-click header is used |
 | `may_have_left` | Whether a `QUEUED` row's request may have reached the provider with its answer unread. An event is then applied to it. A campaign answers from its recipient; others leave it out |
 | `unsubscribes_from` | The marketing type an unsubscribe from a non-marketing mail opts out of, such as `cart.reminder_consent_notice` |
 | `to_store_inboxes` | The recipients are the store's own inboxes. `staff_email` sets it. A skip because such an inbox is suppressed is reported to the store |

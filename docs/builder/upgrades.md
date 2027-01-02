@@ -70,9 +70,11 @@ uv run python manage.py persist_block_upgrades --tenant <schema>      # or --all
   catalogue, then rebuilds the current release's reference index.
 - A run that rewrote a published version ends with a new release of the same versions, so visitors get
   the upgraded pages at once.
-- One document that does not pass stops its store with nothing written. A feature that is off does not
-  count against a document, nor does an unknown icon it already holds. A feature the platform does not
-  have does.
+- One document that does not pass stops its store with nothing written. Two are left as they are and
+  reported instead: a deleted page's draft, and a version that no release or pending schedule holds and
+  that has a block the storefront no longer has.
+- A feature that is off does not count against a document, nor does an unknown icon it already holds. A
+  feature the platform does not have does.
 - The dry run takes every step and rolls back. It names each page that would gain its working part
   (`template:contact gained contact_form@1`) and counts the nodes of each older version.
 - A version keeps its number and what it renders. A draft moves to a new revision, and stays published
@@ -109,8 +111,8 @@ What the run wrote decides the order:
 
 - A run that did both has no good order. Make the run each storefront release needs before the next
   goes live.
-- A storefront that sends no `templateAccepts` is refused by this Django, so going back to one takes
-  Django back too.
+- A storefront that sends no `templateAccepts` (`v3.420.0` and older) is refused by Django `v3.364.1`
+  and later. To go back to one, put the storefront back, take Django back to `v3.364.0`, then restore.
 - The backup holds what the run replaced, and nothing saved since. A draft saved after the run stops
   the whole restore, unless `--leave-changed-rows` leaves it.
 - A page saved with its anchor or raised version before the run is not in the backup. Under the older

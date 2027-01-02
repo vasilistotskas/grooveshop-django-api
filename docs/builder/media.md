@@ -28,7 +28,8 @@ a new asset.
 
 Only raster images: an SVG can carry script and has no size to reserve. The rule is shared by every
 image upload ([`image-uploads.md`](../image-uploads.md)): the media service's per-format byte caps and
-a pixel budget. A photo over them is shrunk rather than refused, and GPS data is removed.
+a pixel budget. A still photo over them is shrunk where it can be, and GPS data is removed. That page
+says which files are refused instead.
 
 A refusal is `file_too_large`, `unsupported_image_type`, `image_too_large`, `invalid_image`,
 `invalid_focal_point`, `unknown_locale` or `invalid_alt`.
@@ -100,10 +101,11 @@ unpublished image is not the public's to list.
 
 ## A rewrite in place, and the way back
 
-`manage.py persist_block_upgrades` changes every draft and version of a store, which nothing else may
+`manage.py persist_block_upgrades` rewrites the stored drafts and versions of a store, which nothing else may
 edit, and neither keeps history. `src/builder/document_rewrite.py` is the one place that does it.
 
-- **Every document is rewritten**, a deleted page's too, because its versions are still stored.
+- **A deleted page's documents are rewritten too**, because its versions are still stored. What is left
+  as it is: [`upgrades.md`](upgrades.md#the-persist-run).
 - **A draft moves to a new revision.** An editor that has it open is refused on its next save like any
   late save. A published draft stays published, and a scheduled publish waiting for its time names the
   new revision.

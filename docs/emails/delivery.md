@@ -192,12 +192,12 @@ The store setting `EMAIL_LOG_RETENTION_DAYS` (default 90, `0` keeps everything).
 `tenant.tasks.fanout_purge_expired_email_logs`, suspended stores included. Events go with their rows.
 Suppressions, removal times and the owners' notice marks stay.
 
-The `email-log` block of a privacy policy (`page_config/legal_disclosures.py`,
-`core/templates/legal/email_log.html`) states the store's number of days and what a row holds. The policy
+The `email-log` block of a privacy policy (`src/page_config/legal_disclosures.py`,
+`src/core/templates/legal/email_log.html`) states the store's number of days and what a row holds. The policy
 also says why the log is kept (`PRIVACY_EMAIL_LOG_PURPOSE`) and that a suppression, and the hash and time
 of its removal, outlive it. **A new field about a recipient, a new use or another retention changes that
 text.** Staging anonymisation deletes all these tables, opt-outs included
-(`devtools/anonymise/rules.py`).
+(`src/devtools/anonymise/rules.py`).
 
 ## Tests
 

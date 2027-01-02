@@ -49,7 +49,7 @@
 # pr: KIND is the repository the PR belongs to (django, storefront or
 # gateway); REPO_ROOT is its checkout. The PR's own documents are paired
 # with the other side as the environments run it NOW: the tags in
-# LIVE_FILE, written by live-state.sh from the GitHub Deployments the
+# LIVE_FILE, written by live_state.py from the GitHub Deployments the
 # cluster reconciler records. Each environment's newest successful
 # deployment is live; a newer one still rolling out is checked as well.
 # Every environment named is checked, and one that holds the same tags as
@@ -355,7 +355,7 @@ pr() {
     kind=$1 root=$2
     shift 2
     [ -n "$LIVE_FILE" ] && [ -s "$LIVE_FILE" ] || {
-        echo "api-contract: LIVE_FILE must name the file live-state.sh wrote" >&2
+        echo "api-contract: LIVE_FILE must name the file live_state.py wrote" >&2
         exit 2
     }
     for environment in "$@"; do

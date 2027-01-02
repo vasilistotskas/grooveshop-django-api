@@ -67,7 +67,7 @@ One endpoint has one row in a store.
   new owner. The same account under a new login keeps the row and moves it to that login.
 - An advisory lock on the endpoint makes accounts that register at once take it over one at a time.
 - Registration locks the account first, as every path that ends a login does
-  ([order of the locks](allauth-schema.md#a-token-works-only-while-its-login-exists)). Then it reads the
+  ([order of the locks](customer-sign-in.md#a-token-works-only-while-its-login-exists)). Then it reads the
   account again and checks that the login still signs the customer in. A login that ended meanwhile is `401`.
 - An account keeps `PUSH_DEVICES_PER_ACCOUNT` (10) devices. One more replaces the one delivered to longest
   ago; a device never sent to counts from its last subscription.

@@ -37,7 +37,8 @@ selection it is `1 + N` queries in one round trip, `N` being the attributes with
 ## The facet value cap
 
 A facet returns at most `maxValuesPerFacet` values (500 for products), in ascending alphanumeric order of the
-key. `attribute_values` holds every attribute's values in one facet, so a catalogue with more than 500
+key unless `sortFacetValuesBy` says otherwise. `attribute_values` holds every attribute's values in one facet, so
+a catalogue with more than 500
 distinct values loses the rest from `facetDistribution`.
 
 The count queries match more documents than the main query, so they can hit the cap where the main query

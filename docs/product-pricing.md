@@ -166,7 +166,7 @@ names "temporarily out of stock" as an interruption of the offer, and every orde
 | Path | How it records | Source |
 |---|---|---|
 | `Product.save()` of price, markdown, VAT or category, of taking on or off sale, selling out or restocking | Plans before the save so the derived columns ride the same `UPDATE`, writes the spells after it; locks the product's row as it reads it | `src/product/models/product.py`, `pricing/service.py: plan_for_save, record_spells` |
-| Admin "Apply custom discount" and "Clear discount" | Saves each product in pk order, never `update()` | `product/services.py: ProductService` |
+| Admin "Apply custom discount" and "Clear discount" | Saves each product in pk order, never `update()` | `src/product/services.py: ProductService.set_discount, clear_discount` |
 | A catalogue import ([catalogue-files.md](catalogue-files.md)) | Saves each changed product, one transaction each | `product/catalogue/changes.py: save_changes, create_product` |
 | Undo of an import | Restores the price through the same save, as a new price from now; the import's days stay on record. Sends no message (`product.news.untold`) | `product/catalogue/undoing.py: take_back` |
 | A sale, return, order edit, import, undo or AI app changing stock | A `Product.save()` of `stock` under the row lock; writes a record only when stock reaches zero or leaves it | `src/order/inventory/stock.py`, `reservations.py`, `pricing/service.py: crosses_zero`, `src/product/availability.py` |
@@ -190,7 +190,9 @@ names "temporarily out of stock" as an interruption of the offer, and every orde
 
 The derived columns move through `bulk_update`, which sends no `post_save`, so `sync_product_prices` queues the
 `products` cache purge itself (`core.cache.invalidation.mark_surface_stale`). The window sweep and the admin's
-coupon-code generator do the same for the `promotions` surface.
+coupon-code generator do the same for the `promotions` surface. Reviews, blog comments and promotion codes
+are on their surfaces' `invalidated_by`, and the bulk moderation actions save row by row, so approving,
+rejecting or hiding one shows at once.
 
 ## Messages about a lower price
 
@@ -279,7 +281,8 @@ from `HistoricalProduct`, which keeps a year.
 what the customer pays (`pricing.service.price_paid`): `src/product/admin/customer_price.py` answers each time the
 price, VAT, discount or category changes, and the page does no arithmetic. It names the VAT rate, whether a
 discount or promotion is taken off, and, in a store with wholesale prices, that approved wholesale customers
-pay their group's price. While a value is missing or one a save refuses (`Product.clean`), it says so instead.
+pay their group's price. While a value is missing or one a save refuses (`Product.clean`: a negative price, or a
+discount outside 0 to 100), it says so instead.
 The product list shows `effective_price`, with the price without VAT under it.
 
 ## API
@@ -337,7 +340,9 @@ invoice.
 - Both product serializers require `vat` (a PATCH may leave it out, never clear it), and the admin form does.
 - `Vat.value` is unique, and the admin form shows a repeated rate as an error. The standard rate is
   `vat.constants.STANDARD_VAT_RATE` (24%, myDATA category 1), and every store has its row, because a `Vat` row
-  has only a value.
+  has only a value. The demo-store seed uses it and refuses to run without it.
+- So no code handles a product without a rate (`Product.vat_percent` is `self.vat.value`), because none can
+  exist.
 
 ## The demo store's price history
 

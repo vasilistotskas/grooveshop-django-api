@@ -76,7 +76,8 @@ payments (CHARGE rows), by value, that have a fee.
 
 **Stripe** (`payment_fees.py`): the `fee` of the charge's balance transaction, reached through dj-stripe.
 
-- `record_stripe_charge_fee` writes it on `charge.succeeded` and `charge.updated`.
+- The `handle_stripe_charge_fee` webhook handler writes it on `charge.succeeded` and `charge.updated`
+  (`record_stripe_charge_fee`).
 - `record_stripe_fee_for_intent` writes it after `payment_intent.succeeded` books the payment, because
   Stripe orders its events freely.
 - A fee in another currency than the payment is left unreported.

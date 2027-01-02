@@ -108,7 +108,7 @@ preset can name it and it starts contributing after an upgrade.
 | `category` | Same category (0.8), then sibling categories (0.6), then the parent's subtree (0.5); within a tier by `click_score`, `view_count` | Live, exactly three queries | The product has no category | Trial |
 | `popular` | `click_score`, `view_count`, `likes_count`, `discount_percent` | Live, one store-wide query | Never: last-resort filler, **at most 1 slot** beside a seed; the whole answer for the empty cart | Trial |
 | `attributes` | Shared attribute values, tags and brand, scored by Jaccard over each product's full set | Precomputed | The store filled in none of the three | Basic |
-| `co_purchase` | `P(candidate \| seed)` over non-canceled orders of the last `RECOMMENDATION_CO_PURCHASE_WINDOW_DAYS` (180); a pair in fewer than `..._MIN_SUPPORT` (5) orders is dropped | Precomputed | Fewer than `..._MIN_ORDERS` (50) orders with two or more lines | Pro |
+| `co_purchase` | `P(candidate \| seed)` over non-canceled orders of the last `RECOMMENDATION_CO_PURCHASE_WINDOW_DAYS` (180); a pair in fewer than `RECOMMENDATION_CO_PURCHASE_MIN_SUPPORT` (5) orders is dropped | Precomputed | Fewer than `RECOMMENDATION_CO_PURCHASE_MIN_ORDERS` (50) orders with two or more lines | Pro |
 
 `attributes` does not look candidates up through a feature carried by more than
 `RECOMMENDATION_ATTRIBUTES_MAX_FEATURE_PRODUCTS` (500) active products, because it would make every product a
@@ -133,8 +133,9 @@ item is a real suggestion there.
 - `empty_cart` is the one **seedless** surface (`enum.SEEDLESS_SURFACES`). Only strategies with `seedless = True`
   answer it (today `popular`), through `store_wide`, and `FILLER_CAP` does not apply.
   `RecommendationSlot.clean()` refuses any other strategy there.
-- `order_email` (`order_email.py`) runs the same `suggest()` when the email renders. It shows names linked to
-  product pages, with no prices, because an email has no viewer to apply a B2B group to. The sent strip is
+- `order_email` (`order_email.py`) runs the same `suggest()` when `send_order_confirmation_email` renders. It
+  shows names linked to product pages (`emails/base/_suggestions.html` and `.txt`), with no prices, because an
+  email has no viewer to apply a B2B group to. The sent strip is
   recorded as an `impression` with the order's customer and cart. A failure is logged and the email goes out
   without it.
 

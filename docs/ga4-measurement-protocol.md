@@ -61,14 +61,15 @@ same numbers. Every figure is net of VAT and all VAT is in `tax`.
 | `transaction_id` | The order's id, which the tag also reports on the success page (`useCheckoutSuccess`), so Google deduplicates |
 | `currency`, `value` | The items' currency and the sum of `price * quantity`, to the cent, with no shipping or tax |
 | `shipping` | The net of the order's `SHIPPING` VAT lines (`Order.shipping_net`), 0 when none |
-| `tax` | The sum of the order's VAT lines: goods, shipping and payment fee (`Order.vat_total`) |
+| `tax` | The sum of the order's VAT lines: goods, shipping and payment fee (`Order.vat_total`, also `pricingBreakdown.vatTotal` on the order detail) |
 | `items` | One per order line (below) |
 | `session_id` | The context's, only when the tag had one. **Never invented** |
 | `engagement_time_msec` | 100 |
 
 An item has `item_id` (the product's id as a string), `item_name` (the name the line was sold under, cut to
 100 characters), `quantity`, `price` and `discount`. `price` is net of VAT after the line's snapshotted
-`discount_allocation`, divided by `quantity` and rounded half-up to the cent. `discount` is the undiscounted
+`discount_allocation` (`split_gross` at the line's `vat_rate`), divided by `quantity` and rounded half-up to the
+cent. `discount` is the undiscounted
 unit net minus `price`, and is left out when zero.
 
 The payment-method fee is neither goods nor shipping and GA4 has no parameter for it: its net is not

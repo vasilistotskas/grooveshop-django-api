@@ -100,7 +100,7 @@ Of a stop and a wish, the later one wins:
 
 | Later action | Effect |
 |---|---|
-| The customer turns `notifyOnAnswer` on | Lifts an earlier opt-out of this email type alone (`review_answers.renew_consent`). A "stop all" stays for every other type. |
+| The customer turns `notifyOnAnswer` on | Lifts an earlier opt-out of this email type alone (`review_answers.renew_consent`, through `set_marketing_preferences`, the one writer that lifts for an account). A "stop all" stays for every other type. |
 | The customer opts out after the wish | The email stops; the in-app notification still comes |
 
 - Only a change from off to on counts. So a client sends `notifyOnAnswer` only when the customer changed

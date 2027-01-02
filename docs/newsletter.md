@@ -281,7 +281,7 @@ sends 100 emails a day, order mail included.
 
 A permanent bounce marks the subscription `BOUNCED`; a complaint ends it. Both apply also when the answer to
 the request was lost: while the batch is uncertain, after Cancel and once it is `UNKNOWN`
-(`EmailType.may_have_left`).
+(`EmailType.on_refusal`, `may_have_left`).
 
 The campaign pauses when more than 4% of at least 100 sent mails bounced, or from the second complaint on
 while complaints are over 0.08%, because Resend may close an account above either
@@ -295,8 +295,8 @@ reported on before its answer.
 | Number | Read from |
 |---|---|
 | Sent | The provider took it, bounced and complained included, and one whose answer was lost that the provider says arrived |
-| Delivered | `CampaignRecipient.delivered_at`, from `email.delivered`. Over SMTP there is none. "-", as Unsubscribed, for a campaign whose `counts_results` is off |
-| Unsubscribed | `unsubscribed_at`: this mail's own link or one-click header, "stop all" from it included. Leaving another way is not counted |
+| Delivered | `CampaignRecipient.delivered_at`, from `email.delivered` (`EmailType.on_delivered`). Over SMTP there is none. "-", as Unsubscribed, for a campaign whose `counts_results` is off |
+| Unsubscribed | `unsubscribed_at` (`EmailType.on_unsubscribe`): this mail's own link or one-click header, "stop all" from it included. Leaving another way is not counted |
 | Orders and their products' value | `OrderQuerySet.purchased().from_campaign(id)`: orders whose recorded visit came from its links, paid or handed over and not undone. The value is their goods' `OrderVatLine` rows: with VAT, after discounts, no shipping; part refunds are not taken off |
 
 Two queries, whatever the number of recipients, and nothing is cached. The orders are a lower bound: the

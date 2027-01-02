@@ -26,7 +26,8 @@ key is public by design. Platform staff can replace it on the tenant's Marketing
 
 `GET /api/v1/tenant/resolve` carries `indexnowKey`: the key while the switch is on, otherwise `""`, and
 always `""` for the control plane. The storefront serves `/<indexnowKey>.txt` with the key as its body.
-Changing the switch invalidates the resolve cache. The field is optional in the schema.
+Changing the switch invalidates the resolve cache (`tenant.signals.bump_generation_on_agent_setting_change`). The
+field is optional in the schema.
 
 ## What is announced
 
@@ -53,7 +54,8 @@ redirect. A draft, an inactive product, a future-dated post and a save that touc
 `updated_at` queue nothing, so an address never leaves the store before its page exists.
 
 A post saved with a future `published_at` goes live with no save. The publication sweep (`core.publication`,
-beat entry `release-due-publications`, every minute per store) sends `went_live` when the date passes, and
+beat entry `release-due-publications`, every minute per store, its position a durable `core.SweepCursor` row)
+sends `went_live` when the date passes, and
 the post is queued then. A queue write that fails there fails the sweep, which repeats its window, so the
 post is not skipped.
 
@@ -138,7 +140,7 @@ From the IndexNow [documentation](https://www.indexnow.org/documentation) and
 - One endpoint is enough: `https://api.indexnow.org/indexnow` reaches every participating engine.
 - Every URL is on `host`. At most 10,000 URLs per POST.
 - The key is 8 to 128 characters of `a-z A-Z 0-9 -`. A public UTF-8 file `https://<host>/<key>.txt` holding
-  the key proves ownership.
+  the key proves ownership. The file is at the host root, so no `keyLocation` is sent.
 - `200` is success. `202` means received, key validation pending.
 - `400` bad format, `403` key not valid, `422` a URL not on the host or a key not matching the schema,
   `429` too many requests.

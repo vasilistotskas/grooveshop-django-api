@@ -34,7 +34,8 @@ analytics. Read this when you call these endpoints or change `src/search/`.
 | `/api/v1/search/trending` | GET | Anyone; `contentType=product` is `404` when the catalogue is off |
 | `/api/v1/search/analytics` | GET | Store staff (`IsStoreStaff`) |
 
-Analytics is for store staff and not for platform superusers alone, because the data is per store.
+Analytics is for store staff, not only platform superusers: the data is per store, and `is_superuser` read on a
+store host comes off a store-schema row (`is_platform_superuser`).
 
 ## Product search
 
@@ -114,7 +115,8 @@ A promotion counts when all of these hold (`publicly_listable`, the filter of th
 - the product is not in `excludedProducts` or `excludedCategories`.
 
 Not counted: `FREE_SHIPPING`, `ORDER`-scope promotions, the gift side of `BXGY` and `FREE_GIFT`, and every
-promotion while `PROMOTIONS_ENABLED` is off.
+promotion while `PROMOTIONS_ENABLED` is off. `excludeDiscountedProducts` needs no clause: it only drops products
+with a markdown, which are already `MARKDOWN`.
 
 The kind is a SQL expression (`offer_kind_expression`), annotated by `Product.with_offer_kind()` for the API
 and by the bulk indexing queryset, so it costs no query per row. Products nested in cart, order or favourite
@@ -132,7 +134,8 @@ A promotion can change a product's status without the product being saved, so
   first. Removed members are captured before the change.
 - A category moved or deleted marks the products of its branch when a promotion names or leaves out a
   category.
-- `reindex_offer_window_changes_task` (every 5 minutes, per store) reindexes the products of promotions whose
+- `reindex_offer_window_changes_task` (every 5 minutes, fanned out by `fanout_reindex_offer_window_changes`)
+  reindexes the products of promotions whose
   `starts_at` or `ends_at` passed since its last run. Its cursor is a `core.SweepCursor` row and moves only
   after the reindex was dispatched. A store's first run looks back one day.
 - Switching `PROMOTIONS_ENABLED` or the plan's `promotions_enabled` queues the store's whole price sweep.
@@ -234,8 +237,8 @@ the engine is not called (`tests/integration/search/test_search_numbers_live.py`
 
 | Scope | Endpoints | Rate |
 |---|---|---|
-| `search` | product, blog, trending | 120 a minute |
-| `search_click` | click | 60 a minute, its own budget so clicks cannot starve searches |
+| `search` (`SearchThrottle`) | product, blog, trending | 120 a minute |
+| `search_click` (`SearchClickThrottle`) | click | 60 a minute, its own budget so clicks cannot starve searches |
 
 Both count per user or IP (`src/search/throttles.py`), and the global daily `anon` and `user` limits apply on
 top. Analytics has only the global limits. Rates live in `settings.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]`

@@ -31,7 +31,8 @@ Google Ads account that added the account. The celery worker reaches it through 
    condition that admits the production namespace alone.
 3. Let only the celery worker's Kubernetes service account impersonate it
    (`roles/iam.workloadIdentityUser` for
-   `principal://iam.googleapis.com/projects/<number>/locations/global/workloadIdentityPools/<pool>/subject/system:serviceaccount:<namespace>:<service account>`).
+   `principal://iam.googleapis.com/projects/<number>/locations/global/workloadIdentityPools/<pool>/subject/system:serviceaccount:<namespace>:<service
+   account>`).
 4. Create the credential configuration. It is an `external_account` file with no secret.
 
    ```bash
@@ -60,7 +61,8 @@ refuses anything else as "not an external_account credential configuration":
 ### Each store
 
 1. In Google Ads (Admin, Access and security), the store adds the service account's email as a user with
-   Standard access ([account access](https://developers.google.com/google-ads/api/docs/oauth/service-accounts#account_access_setup);
+   Standard access ([account
+   access](https://developers.google.com/google-ads/api/docs/oauth/service-accounts#account_access_setup);
    a service account cannot have Email only access). The store finds the email on the tenant's Marketing
    tab (`display_google_ads_service_account`); there is none while the platform has no usable configuration.
    **Without this step Google answers 403 for every order.**
@@ -205,7 +207,8 @@ view orders.
   counts as a purchase: order number, purchase time, amount due, currency, status and those three columns.
   Times are in the store's time zone in a format Google Ads reads from a file. A message says how many orders
   were left out and why. A selection over `MAX_EXPORT_ROWS` is refused. Nothing about the buyer is in it.
-- Only Google's click ids are there. Meta's `fbc` is not, because Meta puts `fbclid` on organic links too.
+- Only Google's click ids are there. Meta's `fbc` is not, because Meta puts `fbclid` on organic links too
+  (`order.checkout.attribution`).
 
 A customer's data export and erasure cover the click id and `saved_at` ([gdpr-erasure.md](gdpr-erasure.md)),
 and the privacy policy names the click id among what an order keeps of the visit
@@ -217,7 +220,8 @@ Run this in a celery worker's shell. The worker alone has the projected token an
 account; in the backend the token request fails ("the pod has no projected token to exchange").
 
 `google_ads_dm.client.send(body, validate_only=True)` adds `validateOnly` to the body. Google validates the
-request without executing it, and request status and diagnostics exist only for a request sent without it.
+request without executing it (the answer is an `IngestAnswer`, with Google's `error` when it refuses), and
+request status and diagnostics exist only for a request sent without it.
 Google does not say whether a validate-only answer carries `fieldWarnings`, so do not rely on it. Build the
 body with `google_ads_dm.services.build_purchase_body` for a paid order whose context you hold; a row's
 `payload` lacks the identifiers.
@@ -233,13 +237,18 @@ From Google's [send events](https://developers.google.com/data-manager/api/devgu
   store adds as a user of its Google Ads account. No developer token. The Google Ads API's offline-click
   upload takes no new adopters, which is why this uses the Data Manager API.
 - A request has `destinations` (`operatingAccount` with `accountType` `GOOGLE_ADS` and the customer ID;
-  `loginAccount` for a manager account; `productDestinationId`, the conversion action ID), `consent`,
-  `encoding`, `validateOnly` and `events` (up to 2,000).
+  `loginAccount` for a manager account; `productDestinationId`, the conversion action ID), `consent`
+  (`adUserData`, `adPersonalization`), `encoding` (`HEX` or `BASE64`), `validateOnly` and `events` (up to
+  2,000).
+- An event has `eventTimestamp` (RFC 3339), `transactionId`, `conversionValue`, `currency`, `eventSource`
+  (`WEB` or `APP` when set), `adIdentifiers` and `userData.userIdentifiers` (`emailAddress`, `phoneNumber`,
+  hashed).
 - **An event needs an identifier**: an ad identifier, user data or an IP address. If any event fails
   validation the whole request fails.
 - **The conversion action must be a `WEBPAGE` one** (Website), the action the browser tag feeds.
 - **Deduplication** is by `transactionId` within the action. On a match the uploaded value and currency
   replace the tag's, user data is added only if the tag had none, and other fields do not overwrite.
 - **Before hashing**, an email is trimmed and lowercased, and on `gmail.com` and `googlemail.com` loses the
-  dots and `+tag` of its local part; a phone is E.164 with its `+`. Both are SHA-256, hex.
+  dots and `+tag` of its local part; a phone is E.164 with its `+`. Both are SHA-256, hex
+  (`google_ads_dm.services.normalise_email`).
 - Quota: 300 requests a minute and 100,000 a day per Google Cloud project.

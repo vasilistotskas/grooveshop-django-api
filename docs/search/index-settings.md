@@ -126,7 +126,8 @@ ProductTranslation.meilisearch.filter(name__contains="laptop", language_code="en
 - `CONTAINS` can be slow on a large index, so combine it with narrowing filters. For general text use
   `search()`.
 - Tests: `tests/unit/meili/test_contains_operator.py`.
-- [Filter expression syntax](https://www.meilisearch.com/docs/capabilities/filtering_sorting_faceting/advanced/filter_expression_syntax).
+- [Filter expression
+  syntax](https://www.meilisearch.com/docs/capabilities/filtering_sorting_faceting/advanced/filter_expression_syntax).
 
 ## Inspect an index
 

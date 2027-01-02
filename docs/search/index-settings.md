@@ -7,9 +7,9 @@ Each store owns four indexes: `{schema}__ProductTranslation`, `{schema}__BlogPos
 
 | Step | Where |
 |---|---|
-| The settings are declared | Each model's `MeiliMeta` (`product/models/translation.py`, `blog/models/post.py`, `builder/models.py`, `page_config/models.py`) |
-| Turned into a payload | `MeiliIndexSettings` (`meili/dataclasses.py`) and `Client.with_settings` (`meili/_client.py`) |
-| Sent whole, with PATCH | `IndexMixin.update_meili_settings` (`meili/models.py`) |
+| The settings are declared | Each model's `MeiliMeta` (`src/product/models/translation.py`, `src/blog/models/post.py`, `src/builder/models.py`, `src/page_config/models.py`) |
+| Turned into a payload | `MeiliIndexSettings` (`src/meili/dataclasses.py`) and `Client.with_settings` (`src/meili/_client.py`) |
+| Sent whole, with PATCH | `IndexMixin.update_meili_settings` (`src/meili/models.py`) |
 | Applied on every deploy | `meilisearch_apply_settings --all-tenants`, run by the PreSync hook |
 
 **Tell the engine only what a query really does**, because it builds a structure for each thing it may do.

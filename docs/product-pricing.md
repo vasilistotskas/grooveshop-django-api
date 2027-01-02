@@ -48,15 +48,15 @@ B2B wholesale prices are outside consumer law and are not recorded.
 
 | What | Where |
 |---|---|
-| `ProductPriceSpell`: a period during which the consumer **gross** unit price was constant and shoppers could buy the product, or could not (`on_sale`). `valid_to` null is current. Append-only; the only change is closing the current spell | `product/models/price_spell.py` |
-| `ProductOfferSpell`: a period during which everybody could buy one piece below the page's price, while on sale ([offered-prices.md](offered-prices.md)). No row means nothing lower was offered | `product/models/offer_spell.py` |
+| `ProductPriceSpell`: a period during which the consumer **gross** unit price was constant and shoppers could buy the product, or could not (`on_sale`). `valid_to` null is current. Append-only; the only change is closing the current spell | `src/product/models/price_spell.py` |
+| `ProductOfferSpell`: a period during which everybody could buy one piece below the page's price, while on sale ([offered-prices.md](offered-prices.md)). No row means nothing lower was offered | `src/product/models/offer_spell.py` |
 | `Product.effective_price`: what a customer pays now, gross | Stored column |
 | `Product.prior_price`: the frozen reference, null when nothing may be announced | Stored column |
 | `Product.reduction_started_at`: when the reduction in force began. Set with a null `prior_price`, it means "reduced, but nothing may be announced" | Stored column |
 
 The recorded price is `Product.final_price` (price plus VAT minus the markdown) minus what the
 **unconditional automatic promotions** take off one unit. The three columns are derived:
-`HistoricalRecords` excludes them, and only `product/pricing/service.py` writes them.
+`HistoricalRecords` excludes them, and only `src/product/pricing/service.py` writes them.
 
 ### Which promotions lower it
 
@@ -165,24 +165,24 @@ names "temporarily out of stock" as an interruption of the offer, and every orde
 
 | Path | How it records | Source |
 |---|---|---|
-| `Product.save()` of price, markdown, VAT or category, of taking on or off sale, selling out or restocking | Plans before the save so the derived columns ride the same `UPDATE`, writes the spells after it; locks the product's row as it reads it | `product/models/product.py`, `pricing/service.py: plan_for_save, record_spells` |
+| `Product.save()` of price, markdown, VAT or category, of taking on or off sale, selling out or restocking | Plans before the save so the derived columns ride the same `UPDATE`, writes the spells after it; locks the product's row as it reads it | `src/product/models/product.py`, `pricing/service.py: plan_for_save, record_spells` |
 | Admin "Apply custom discount" and "Clear discount" | Saves each product in pk order, never `update()` | `product/services.py: ProductService` |
 | A catalogue import ([catalogue-files.md](catalogue-files.md)) | Saves each changed product, one transaction each | `product/catalogue/changes.py: save_changes, create_product` |
 | Undo of an import | Restores the price through the same save, as a new price from now; the import's days stay on record. Sends no message (`product.news.untold`) | `product/catalogue/undoing.py: take_back` |
-| A sale, return, order edit, import, undo or AI app changing stock | A `Product.save()` of `stock` under the row lock; writes a record only when stock reaches zero or leaves it | `order/inventory/stock.py`, `reservations.py`, `pricing/service.py: crosses_zero`, `product/availability.py` |
-| The demo store's nightly reset, the one writer of stock through `update()` | Re-records what it restocks | `devtools/demo_account/reset.py: _refresh_restocked` |
-| A `Vat` rate edit | A task re-prices the rate's products in batches, then reindexes | `product/signals.py`, `product/tasks.py: sync_price_records` |
-| A code everybody may be shown, published or withdrawn (saved, deleted, generated in bulk, or its uses at the limit or below again), first or last one of its promotion only | The offer queue; only products whose page moved are reindexed | `promotion/signals.py: reprice_on_code_save`, `offer_sync.py: queue_code_refresh` |
+| A sale, return, order edit, import, undo or AI app changing stock | A `Product.save()` of `stock` under the row lock; writes a record only when stock reaches zero or leaves it | `src/order/inventory/stock.py`, `reservations.py`, `pricing/service.py: crosses_zero`, `src/product/availability.py` |
+| The demo store's nightly reset, the one writer of stock through `update()` | Re-records what it restocks | `src/devtools/demo_account/reset.py: _refresh_restocked` |
+| A `Vat` rate edit | A task re-prices the rate's products in batches, then reindexes | `src/product/signals.py`, `product/tasks.py: sync_price_records` |
+| A code everybody may be shown, published or withdrawn (saved, deleted, generated in bulk, or its uses at the limit or below again), first or last one of its promotion only | The offer queue; only products whose page moved are reindexed | `src/promotion/signals.py: reprice_on_code_save`, `offer_sync.py: queue_code_refresh` |
 | A promotion starting, ending or edited, or a usage limit reached | The offer queue's drain task re-records its products, then reindexes | `offer_sync.py: refresh_products` |
 | A promotion window opening or closing | The 5-minute window sweep | `offer_sync.py: refresh_window_changes` |
 | A promotion on the whole order changed, deleted, moved to products or categories, or its window or limit passing | A run re-records **every** product a slice at a time and reindexes those whose price moved; one run at a time per store | `offer_sync.py: request_catalogue_run` |
-| A category moved or deleted, when a promotion names or leaves out a category | The same queue, for its branch | `promotion/signals.py: refresh_moved_category, refresh_deleted_category` |
+| A category moved or deleted, when a promotion names or leaves out a category | The same queue, for its branch | `src/promotion/signals.py: refresh_moved_category, refresh_deleted_category` |
 | The nightly reconciliation | The same run, writes only what differs | `product/tasks.py: reevaluate_price_episodes` |
 
 - **Never change a price field, `active` or `stock` with `queryset.update()` alone:** it skips all of the above.
   The nightly sweep only catches what no path can see.
 - Switching promotions off or on (`PROMOTIONS_ENABLED`, the plan's `promotions_enabled`) runs the same sweep for
-  the store at once (`promotion/signals.py`).
+  the store at once (`src/promotion/signals.py`).
 - A promotion's start is recorded when the queue or sweep notices it (seconds to five minutes), not at
   `starts_at`.
 - A release that changes which promotions a price counts must record every price again. Its migration calls
@@ -198,7 +198,7 @@ The favourites notification, the price-drop email and a price alert's target nam
 `effective_price`. Nothing on the way computes a price again.
 
 **Shoppers are told of the merchant's lower price, never of a promotion starting or ending**, and only of a
-product they can open. `Product.save` decides it (`pricing/service.py`, `product/news.py`):
+product they can open. `Product.save` decides it (`pricing/service.py`, `src/product/news.py`):
 
 - **On sale:** the price before and after the save, both under the promotions running now. A promotion whose
   start or end the records have not caught up with is on both sides.
@@ -276,7 +276,7 @@ from `HistoricalProduct`, which keeps a year.
 ## The price in the admin
 
 `Product.price` is without VAT, and its label says so ("Price without VAT"). Beside it the product's page shows
-what the customer pays (`pricing.service.price_paid`): `product/admin/customer_price.py` answers each time the
+what the customer pays (`pricing.service.price_paid`): `src/product/admin/customer_price.py` answers each time the
 price, VAT, discount or category changes, and the page does no arithmetic. It names the VAT rate, whether a
 discount or promotion is taken off, and, in a store with wholesale prices, that approved wholesale customers
 pay their group's price. While a value is missing or one a save refuses (`Product.clean`), it says so instead.
@@ -324,7 +324,7 @@ The markdown reduces the NET price, and VAT is charged on what is left:
 `final_price = price * (1 - p) * (1 + vat)`, so a 10% markdown takes 10% off what the shopper pays (30.00 net at
 24%: 37.20 list, 33.48 with 10% off). `Product.discount_value` is the markdown on the net price,
 `Product.vat_value` is the VAT of the price charged, and `final_price == price - discount_value + vat_value`.
-`product/managers/product.py` has the SQL twins.
+`src/product/managers/product.py` has the SQL twins.
 
 ## A product always has a VAT rate
 
@@ -342,13 +342,13 @@ invoice.
 ## The demo store's price history
 
 The demo catalogue is seeded already marked down, so the rule above would announce nothing. The
-`price-history` step of `manage.py seed_demo_store` (`devtools/demo_price_history.py`) records, for every
+`price-history` step of `manage.py seed_demo_store` (`src/devtools/demo_price_history.py`) records, for every
 marked-down demo product, a full-price spell from before the look-back window to where the reduction starts.
 The rest comes from `sync_product_prices`, as in the app.
 
 - It is demo-only: it deletes and back-dates spells, which the platform never does, and touches only `demo-`
   products. Running it again changes nothing.
-- The nightly demo reset (`devtools/demo_account/reset.py`) runs it too. To repair at once:
+- The nightly demo reset (`src/devtools/demo_account/reset.py`) runs it too. To repair at once:
 
 ```bash
 uv run python manage.py seed_demo_store --schema demo --only price-history

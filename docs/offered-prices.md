@@ -12,7 +12,7 @@ either is recorded.
   Β' 1140/2025, questions 33 and 34).
 
 The page keeps the price every cart holds to, and so do the feeds, search and cart. `ProductOfferSpell`
-records the lower one, and only the earlier price of a reduction reads it (`product/pricing/evaluation.py`):
+records the lower one, and only the earlier price of a reduction reads it (`src/product/pricing/evaluation.py`):
 
 | The reduction | Rule |
 |---|---|

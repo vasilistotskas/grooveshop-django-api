@@ -28,11 +28,8 @@ INVOICE_TYPE_RETURN_RECEIPT = "10.2"  # Δελτίο Ποσοτικής Παρα
 
 # ── paymentMethodDetails.type ────────────────────────────────────
 #
-# Strictly per AADE v1.0.10 annex 8.12 (PDF lines 5507–5511). Ordering
-# here MUST match the spec numbering — an earlier version of this
-# module had every code shifted by one, which silently sent
-# "Μετρητά" (cash) for every card payment and "POS" for every COD
-# order. The spec table is the only source of truth.
+# AADE, myDATA REST API documentation, annex 8.12.
+# Gift cards have their own store setting.
 PAYMENT_METHOD_CASH = 3  # Μετρητά — cash / cash on delivery
 PAYMENT_METHOD_WEB_BANKING = 6  # Web Banking
 PAYMENT_METHOD_POS_CARD = 7  # POS / e-POS — card online & terminals

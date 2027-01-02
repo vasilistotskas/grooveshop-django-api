@@ -55,8 +55,10 @@ from typing import Any
 from xml.etree.ElementTree import Element, SubElement, tostring
 
 from django.utils.translation import gettext as _
+from django.utils.translation import override
 
 from core import store_settings
+from core.utils.i18n import store_language
 from order.accounting.movement import (
     MovementParty,
     ReceiptMovement,
@@ -92,6 +94,14 @@ from order.accounting.mydata.types import (
 )
 from order.accounting.mydata.uid import build_uid
 from order.accounting.taxation import ChargeKind, order_vat_lines
+from order.enum.payment_transaction import PaymentTransactionKind
+from order.models.invoice import MyDataStatus
+from order.models.retail_credit import CreditReason
+from order.payments.payment_ledger import (
+    HELD_PAYMENT_STATUSES,
+    PaymentLedger,
+)
+from order.payments.stored_value import StoredValues
 from pay_way.enum.settlement import PaySettlement
 from shipping.interfaces import PostalAddress
 from vat.constants import MYDATA_SUPPORTED_VAT_RATES
@@ -239,40 +249,81 @@ class BuiltInvoice:
     movement: ReceiptMovement | None = None
 
 
-def _pick_payment_type(invoice: Any) -> int:
-    """Map the order's payment state to AADE ``paymentMethodDetails.type``.
+#: The AADE payment type of every settlement but ``online``, which a charge
+#: proves and ``placed_settlement`` does not: a migration gave it to each old
+#: order whose pay way was deleted.
+_OFFLINE_TYPES: dict[str, int] = {
+    PaySettlement.COURIER_CASH: PAYMENT_METHOD_CASH,
+    PaySettlement.CARRIER_TERMINAL: PAYMENT_METHOD_POS_CARD,
+    PaySettlement.OFFLINE_TRANSFER: PAYMENT_METHOD_WEB_BANKING,
+}
 
-    ``payment_id`` populated = an online provider (Stripe / Viva /
-    etc.) acknowledged the charge → POS / e-POS (code 7). Web Banking
-    (6) would only be correct for manual bank-transfer flows; COD
-    orders without a provider id → Cash (3).
 
-    ``GIFTCARD_`` payment ids are NOT provider charges — a fully
-    gift-card-settled order has no card transaction, so the provider
-    branch must not claim POS for it (:func:`_payment_rows` reports
-    the gift-card portion under its own configurable code).
+def _received_payment_type(order: Any, kind: str) -> int:
+    """The type of one payment of *order*, which the ledger holds as *kind*.
+
+    What was collected with the parcel is cash, or a card at the locker's
+    machine: only the settlement tells the two apart.
     """
-    payment_id = getattr(invoice.order, "payment_id", "") or ""
-    pay_way = getattr(invoice.order, "pay_way", None)
-    if payment_id and not payment_id.startswith("GIFTCARD_"):
+    if kind == PaymentTransactionKind.CHARGE:
         return PAYMENT_METHOD_POS_CARD
-    # No transaction ID on file; lean on the pay way's settlement when
-    # it exists — an ONLINE pay way without a payment_id is an anomaly
-    # (probably mid-flow) so we still pick POS; otherwise cash/COD.
-    #
-    # Reads ``settlement``, NOT the deprecated ``is_online_payment``
-    # mirror it used to, and NOT through ``getattr(..., False)``. That
-    # default is what made this dangerous: the mirror columns are
-    # scheduled to be dropped, and the moment they are, every
-    # payment-id-less order would have been filed to AADE as Cash (3)
-    # instead of Web Banking (6) — a wrong tax classification, silently,
-    # with no traceback anywhere. ``settlement`` is the authoritative
-    # discriminator and an unexpected value raises instead of guessing.
-    if pay_way is not None:
-        settlement = getattr(pay_way, "settlement", None)
-        if settlement and PaySettlement(settlement) == PaySettlement.ONLINE:
-            return PAYMENT_METHOD_WEB_BANKING
-    return PAYMENT_METHOD_CASH
+    if kind == PaymentTransactionKind.OFFLINE_COLLECTION:
+        return PAYMENT_METHOD_WEB_BANKING
+    pay_way = order.pay_way
+    settlement = (
+        order.placed_settlement
+        if pay_way is None or pay_way.settlement == PaySettlement.ONLINE
+        else pay_way.settlement
+    )
+    return (
+        PAYMENT_METHOD_POS_CARD
+        if settlement == PaySettlement.CARRIER_TERMINAL
+        else PAYMENT_METHOD_CASH
+    )
+
+
+def _sale_payment_type(order: Any) -> int:
+    """The type of what paid for the goods of *order*, gift cards aside.
+
+    Its pay way says it, unless the order is paid and the ledger holds only a
+    provider's charge. A charge of another amount, or one refunded in full,
+    paid for no goods. Without a pay way the ledger says it, then the
+    settlement the order was placed with. When nothing does, ``ValueError``
+    refuses the document: a wrong type is never sent.
+    """
+    if order.sale_restored_at is not None:
+        # The courier's cash put the sale back, whatever was to pay before.
+        return _received_payment_type(
+            order, PaymentTransactionKind.COD_COLLECTION
+        )
+    received = PaymentLedger.received_kinds(order)
+    pay_way = order.pay_way
+    if pay_way is None:
+        for kind in (
+            PaymentTransactionKind.COD_COLLECTION,
+            PaymentTransactionKind.OFFLINE_COLLECTION,
+            PaymentTransactionKind.CHARGE,
+        ):
+            if kind in received:
+                return _received_payment_type(order, kind)
+        payment_type = _OFFLINE_TYPES.get(order.placed_settlement)
+    elif pay_way.settlement == PaySettlement.ONLINE or (
+        received == {PaymentTransactionKind.CHARGE}
+        and order.payment_status in HELD_PAYMENT_STATUSES
+    ):
+        return PAYMENT_METHOD_POS_CARD
+    else:
+        payment_type = _OFFLINE_TYPES.get(pay_way.settlement)
+    if payment_type is None:
+        with override(store_language()):
+            raise ValueError(
+                _(
+                    "Nothing on this order says how it was paid. Choose its "
+                    "payment method on the order's page, then send the "
+                    "document to myDATA again."
+                )
+            )
+    return payment_type
 
 
 def _gift_card_payment_type() -> int:
@@ -296,29 +347,30 @@ def _gift_card_payment_type() -> int:
     return value
 
 
-def _payment_rows(invoice: Any) -> list[tuple[int, Decimal]]:
-    """One ``paymentMethodDetails`` row per settlement source.
+def _gift_at_issue(invoice: Any) -> Decimal:
+    """The same cut as the receipt total, even on a later send."""
+    order = invoice.order
+    stored = StoredValues.stored_value(order, before=invoice.created_at)
+    return order.gift_card_amount.amount - stored.gift_card_returned
 
-    AADE requires the row amounts to SUM exactly to
-    ``totalGrossValue``, so a split order (gift card + provider
-    remainder) must report two rows — a single POS row for the full
-    amount would claim a card capture that never happened. Gift cards
-    are payment (multi-purpose voucher), so they settle the invoice
-    without reducing its taxable value.
-    """
-    total = Decimal(invoice.total.amount)
-    gift_card = getattr(invoice.order, "gift_card_amount", None)
-    gift_amount = (
-        min(Decimal(gift_card.amount), total)
-        if gift_card and gift_card.amount > 0
-        else Decimal(0)
-    )
+
+def _payment_rows(invoice: Any) -> list[tuple[int, Decimal]]:
+    """A gift card pays for goods without reducing their taxable value."""
+    return _split_payment_rows(invoice, _gift_at_issue(invoice))
+
+
+def _split_payment_rows(
+    document: Any, gift_amount: Decimal
+) -> list[tuple[int, Decimal]]:
+    """One row per payment source, adding up to the document's gross."""
+    total = Decimal(document.total.amount)
+    gift_amount = max(Decimal(0), min(gift_amount, total))
     rows: list[tuple[int, Decimal]] = []
     if gift_amount > 0:
         rows.append((_gift_card_payment_type(), gift_amount))
     remainder = total - gift_amount
     if remainder > 0 or not rows:
-        rows.append((_pick_payment_type(invoice), remainder))
+        rows.append((_sale_payment_type(document.order), remainder))
     return rows
 
 
@@ -441,8 +493,29 @@ def _credit_lines(credit: Any) -> list[_Line]:
 
 
 def _credit_payment_rows(credit: Any) -> list[tuple[int, Decimal]]:
-    """One row for the whole credited amount, by how the order was paid."""
-    return [(_pick_payment_type(credit), Decimal(credit.total.amount))]
+    """A credit for money that went back follows the payment it went back
+    from. A closing settlement credits what is left of the receipt after the
+    individual credits.
+    """
+    total = Decimal(credit.total.amount)
+    if credit.refund_attempt_id is not None:
+        # Stored-value attempts credit only the gift card. Points were
+        # a discount and never appeared in the receipt's payments.
+        return [(_gift_card_payment_type(), total)]
+    if credit.reason != CreditReason.SETTLEMENT:
+        # Exactly one of the two is set (``credit_source_matches_reason``).
+        payment = (credit.refund or credit.chargeback).charge
+        return [(_received_payment_type(credit.order, payment.kind), total)]
+
+    gift = _gift_at_issue(credit.invoice)
+    if gift and total < credit.invoice.total.amount:
+        # A provider refund leaves the gift share intact. Only credits
+        # for stored-value attempts have already accounted for any of it.
+        credited = credit.invoice.credits.filter(
+            refund_attempt__isnull=False
+        ).exclude(mydata_status=MyDataStatus.CANCELED)
+        gift -= sum(row.total.amount for row in credited)
+    return _split_payment_rows(credit, gift)
 
 
 def build_receipt_xml(

@@ -78,7 +78,7 @@ REPAYMENT_REFERENCE_MAX_LENGTH = 100
 
 #: Payment statuses of an order money is still held for, and so one whose
 #: capture a refund may have to read from the provider.
-_HELD_PAYMENT_STATUSES = frozenset(
+HELD_PAYMENT_STATUSES = frozenset(
     {PaymentStatus.COMPLETED, PaymentStatus.PARTIALLY_REFUNDED}
 )
 
@@ -101,6 +101,19 @@ def is_cash_collection(row: PaymentTransaction) -> bool:
 
 
 class PaymentLedger:
+    @staticmethod
+    def received_kinds(order: Order) -> set[str]:
+        """The kinds of the payments received for *order*, whatever went back
+        of them since."""
+        return set(
+            PaymentTransaction.objects.filter(
+                order=order, kind__in=RECEIPT_KINDS
+            )
+            .order_by()
+            .values_list("kind", flat=True)
+            .distinct()
+        )
+
     @staticmethod
     def captured(order: Order) -> Decimal:
         """What was received for *order*: what providers captured and what
@@ -287,7 +300,7 @@ class PaymentLedger:
             and pay_way is not None
             and pay_way.provider_code
             in payment_module.registered_provider_codes()
-            and order.payment_status in _HELD_PAYMENT_STATUSES
+            and order.payment_status in HELD_PAYMENT_STATUSES
             and not cls.captured(order)
         )
 

@@ -14,9 +14,17 @@ from decimal import Decimal
 from types import SimpleNamespace
 from xml.etree.ElementTree import fromstring
 
+import pytest
 from djmoney.money import Money
 
 from order.accounting.mydata.builder import build_credit_xml
+from order.factories.payment_transaction import RefundTransactionFactory
+from order.models.retail_credit import CreditReason
+from order.payments.ledger_entries import LedgerEntries
+from pay_way.enum.settlement import PaySettlement
+from tests.utils.orders import checkout_order, pay_by_card, switch_pay_way
+
+pytestmark = pytest.mark.django_db
 
 AADE_NS = "{http://www.aade.gr/myDATA/invoice/v1.0}"
 CLS_NS = "{https://www.aade.gr/myDATA/incomeClassificaton/v1.0}"
@@ -24,13 +32,7 @@ RECEIPT_MARK = 400000000000123
 
 
 def _receipt(**overrides):
-    order = SimpleNamespace(
-        pk=1,
-        items=SimpleNamespace(all=list),
-        payment_id="pi_1",
-        pay_way=SimpleNamespace(settlement="online"),
-        gift_card_amount=Money(0, "EUR"),
-    )
+    order = checkout_order(PaySettlement.ONLINE)
     values = {
         "order": order,
         "issue_date": date(2026, 10, 12),
@@ -49,6 +51,10 @@ def _credit(receipt, rows, *, total="50.00", **overrides):
     values = {
         "order": receipt.order,
         "invoice": receipt,
+        "refund": RefundTransactionFactory(order=receipt.order),
+        "chargeback": None,
+        "refund_attempt_id": None,
+        "reason": CreditReason.REFUND,
         "issue_date": date(2026, 10, 13),
         "mydata_series": "",
         "mydata_aa": None,
@@ -167,3 +173,19 @@ def test_a_retry_resends_the_same_identity():
 
     assert second.uid == first.uid
     assert (second.series, second.aa) == (first.series, first.aa)
+
+
+def test_credit_keeps_the_provider_charge_after_a_full_refund():
+    receipt = _receipt()
+    order = receipt.order
+    charge = pay_by_card(order)
+    refund, _ = LedgerEntries.record_refund(
+        order, charge=charge, amount=charge.amount, reference="refund"
+    )
+    switch_pay_way(order, PaySettlement.COURIER_CASH)
+
+    _, root = _build(_credit(receipt, ROWS, refund=refund))
+
+    assert (
+        _text(root, "invoice/paymentMethods/paymentMethodDetails/type") == "7"
+    )

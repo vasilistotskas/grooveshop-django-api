@@ -6,8 +6,8 @@ the ``is_online_payment`` guard a few lines above governed only
 78 of them in production, including Viva charges carrying a real
 provider payment id.
 
-Nothing consumes the key (myDATA's ``_pick_payment_type`` derives from
-the invoice's ``payment_id`` and ``pay_way``), so no logic was wrong.
+Nothing consumes the key (myDATA's receipts derive theirs from
+the ledger and the settlement), so no logic was wrong.
 What was wrong is the audit trail: anyone opening order metadata to work
 out how a payment was taken was told "offline" for a card charge.
 """

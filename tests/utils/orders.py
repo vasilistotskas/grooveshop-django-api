@@ -30,6 +30,9 @@ from order.checkout.service import CheckoutService
 from order.enum.status import OrderStatus
 from order.factories.order import OrderFactory
 from order.models import Order
+from order.models.payment_transaction import PaymentTransaction
+from order.payments.ledger_entries import LedgerEntries
+from order.payments.viva_provider import VivaWalletPaymentProvider
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 from pay_way.models import PayWay
@@ -44,7 +47,9 @@ from tests.utils.shipping import enable_rate
 from user.factories.account import UserAccountFactory
 
 
-def checkout_order(settlement: PaySettlement) -> Order:
+def checkout_order(
+    settlement: PaySettlement, *, gift_card_codes: list[str] | None = None
+) -> Order:
     """An order a guest places through ``CheckoutService`` with a free pay way
     that settles as ``settlement``: the writer every shopper's order goes
     through."""
@@ -65,6 +70,7 @@ def checkout_order(settlement: PaySettlement) -> Order:
     return CheckoutService.create_order_from_cart(
         **priced(
             legal_acceptance=checkout_acceptance(),
+            gift_card_codes=gift_card_codes,
             cart=cart,
             shipping_address={
                 "first_name": "Maria",
@@ -100,6 +106,18 @@ def switch_pay_way(order, settlement: PaySettlement) -> None:
     change form saves. What the order was placed under does not move."""
     order.pay_way = pay_way_for(settlement)
     order.save(update_fields=["pay_way"])
+
+
+def pay_by_card(order: Order) -> PaymentTransaction:
+    """Viva captures all that *order* costs, which settles it."""
+    charge, _ = LedgerEntries.record_charge(
+        order,
+        amount=order.amount_due,
+        provider=VivaWalletPaymentProvider.code,
+        reference=f"viva-{order.pk}",
+    )
+    LedgerEntries.mark_paid(order, payment_method=charge.provider)
+    return charge
 
 
 def courier_cash_pay_way() -> PayWay:

@@ -642,19 +642,11 @@ class CheckoutService:
                     "total_price": str(cart.total_price.amount),
                     "currency": str(cart.total_price.currency),
                 },
-                # Derived, not hardcoded. The ``is_online_payment`` guard
-                # further up governs only ``payment_id``; this dict was
-                # assigned unconditionally, so every card order recorded
-                # itself as offline — 78 of them in production, including
-                # Viva charges carrying a real provider payment_id.
-                # Nothing reads the key (myDATA's ``_pick_payment_type``
-                # works off the invoice's payment_id and pay_way), so it
-                # misled no logic — it misled whoever reads order
-                # metadata to diagnose a payment.
-                # The settlement itself, not a two-way summary of
-                # it: "offline" could not tell cash to a courier
-                # from a card at a locker terminal, which is the
-                # distinction the whole shipping layer turns on.
+                # A hardcoded "offline" once mislabelled 78 card orders,
+                # including Viva charges. This is diagnostic only. myDATA
+                # reads the ledger and settlement. Keep the full settlement
+                # here so staff can tell courier cash from carrier collection
+                # before pickup.
                 "payment_type": pay_way.settlement,
             }
             if PaySettlement(pay_way.settlement) == PaySettlement.ONLINE:

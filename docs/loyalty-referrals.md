@@ -114,7 +114,7 @@ The decision is final, and staff read it under Loyalty, Friend referrals.
 | Reason | When |
 |---|---|
 | `EXISTING_CUSTOMER` | The person had ordered before the sign-up, or completed a first order outside this account |
-| `SAME_EMAIL` | The order, or a verified address of the friend, uses an address of the referrer |
+| `SAME_EMAIL` | The order, or a verified address of the friend, uses an email address of the referrer (one with a `+` tag is another mailbox) |
 | `SAME_ADDRESS` | The order went to an address the referrer saved or ordered to |
 | `FRIENDS_ADDRESS` | The order went to the address of an order that already paid for another friend of the same referrer. Neither side is paid |
 | `UNVERIFIED_EMAIL` | The friend has no verified address |
@@ -140,7 +140,6 @@ of their orders, and the order that paid for each other friend, a reward taken b
 is compared: not a name, a phone or a card.
 
 - The floor and the flat are left out, so two friends in one building count as one address.
-- An address with a "+" in its email is another mailbox.
 - An address without a house number is not compared (a dash, a 0 or nothing in the number field, and none
   at the end of the street). A rural postcode covers several villages, so two strangers would lose the
   reward for good. The city does not help, because everyone in the village writes the same one.

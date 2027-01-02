@@ -20,7 +20,7 @@ Three counters, each with its own budget (``settings.STAFF_LOGIN_LIMITS``):
   the owner out from the owner's own address.
 - **Account-wide ceiling** (default 50): bounds a guessing run spread over
   many addresses; it locks the account for everyone once exceeded, which is
-  the remaining denial-of-service bound (see ``docs/api-staff-identity.md``).
+  the remaining denial-of-service bound (see ``docs/staff-sign-in.md``).
   It is the only account limit for a request without a proven address.
 - **Address**: a run of guesses across many accounts. A success gives back
   only the one attempt it counted (``uncount``), so successes do not use the

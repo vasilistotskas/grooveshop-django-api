@@ -1,22 +1,33 @@
 # Greeklish search
 
-How a Greek word typed in Latin letters finds its products and posts.
-Source: `src/search/transliteration.py`, the `MeiliMeta` blocks on
-`ProductTranslation`, `BlogPostTranslation`, `BuilderPageText` and
-`ContentPageTranslation`, and `relax_query` in
-`src/search/params.py`. The code wins over this page. The API-facing summary is
-in [the search API reference](../api/search.md#greeklish).
+How a Greek word typed in Latin letters finds its products and posts. Read this before you change
+transliteration, the search settings of an index, or how a query is sent.
 
-Handled at *index time* (`src/search/transliteration.py`), queries reach Meilisearch verbatim.
+Transliteration happens **at index time**. Queries reach Meilisearch exactly as typed.
 
-Three shadow layers:
+| File | What it does |
+|---|---|
+| `src/search/transliteration.py` | Builds the Latin shadow fields |
+| `src/search/params.py` | `relax_query`, the zero-result retry |
+| The `MeiliMeta` of `ProductTranslation`, `BlogPostTranslation`, `BuilderPageText`, `ContentPageTranslation` | Makes the shadow fields searchable |
 
-- canonical `*_greeklish` on every searchable Greek field;
-- `*_greeklish_alt` (word-initial μπ/ντ/γκ → b/d/g);
-- `*_greeklish_variants` bags on SHORT fields only (titles, names, attributes — never bodies) holding every common Latin rendering per word (η→h/i, υ→y/u/i, ω→w/o/v, χ→x/h/ch, …; GreekLatinGenerator lineage, capped at 20/word) so conventions match exactly without leaning on typo tolerance.
+## The three shadow layers
 
-Never rewrite queries into space-joined variants: the default `last` matching strategy only drops words from the end (first word effectively mandatory) and only the first 10 query words are considered; a typo on a word's FIRST character costs two typos.
+| Field | Added to | Holds |
+|---|---|---|
+| `*_greeklish` | Every searchable Greek field | One canonical transliteration |
+| `*_greeklish_alt` | Every searchable Greek field | Word-initial μπ, ντ, γκ as b, d, g |
+| `*_greeklish_variants` | Short fields only (titles, names, attributes, never bodies) | Every common Latin spelling per word, up to 20 per word |
 
-The search views retry zero-result multi-word queries once with the leading word dropped (`relax_query`) — the one shape `last` can never relax.
+The variants cover conventions such as η as h or i, υ as y, u or i, ω as w, o or v, and χ as x, h or ch. So
+those spellings match exactly instead of relying on typo tolerance.
 
-Keep `minWordSizeForTypos` identical across indexes ({4, 8}); the storefront shows product and blog results for one query side by side.
+## Rules
+
+- **Never rewrite a query into space-joined variants.** Meilisearch's default `last` matching strategy drops
+  words only from the end, so the first word is practically required, and it reads only the first 10 words.
+- A typo in a word's first character costs two typos.
+- A multi-word query that finds nothing is retried once without its first word (`relax_query`), the one case
+  `last` can never relax.
+- Keep `minWordSizeForTypos` the same in every index (4 for one typo, 8 for two). The storefront shows
+  product and blog results for one query side by side.

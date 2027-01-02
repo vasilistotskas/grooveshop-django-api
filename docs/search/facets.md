@@ -1,82 +1,79 @@
 # Product search facets: counts and ranges
 
-`GET /api/v1/search/product` (`src/search/views/product.py: product_meili_search`) can
-answer a whole filter sidebar in one request. The `facets` parameter lists
-the facet fields to return (`category`, `brand`, `attribute_values`,
-`effective_price`, `likes_count`, `view_count`, `price_range`,
-`language_code`); the response carries `facet_distribution` (counts per
-key) and `facet_stats` (`min`/`max` of a numeric facet).
+`GET /api/v1/search/product` (`product_meili_search`, `src/search/views/product.py`) can answer a whole filter
+sidebar in one request. Read this before you change how a facet is counted.
 
-Without `sidebarFacets`, every facet is what the engine reports for the
-request's own matches: the query and every filter narrow it. Only
-`attribute_values` is already counted the sidebar way (below).
+The `facets` parameter names the facets to return: `category`, `brand`, `attribute_values`, `effective_price`,
+`likes_count`, `view_count`, `language_code` and `price_range` (no index holds a `price_range` field). Any other
+name is ignored. The response carries `facetDistribution` (counts per key) and `facetStats` (`min` and `max` of
+a numeric facet).
+
+Without `sidebarFacets`, each facet covers the request's own matches: the query and every filter narrow it.
+The exception is `attribute_values`, which is always counted the sidebar way.
 
 ## Disjunctive counts
 
-A sidebar that narrowed its own counts would hide the alternatives of a
-pick: ticking one brand would show every other brand as 0. The standard
-fix is to count a filter's own values WITHOUT that filter's clause while
-every other filter still narrows them. Meilisearch has no single-request
-option for it; its documented recipe is a `multi-search` with the main
-query plus one count-only query per filter, that filter's clause left out.
+A sidebar that narrowed its own counts would hide the alternatives to a pick: tick one brand and every other
+brand shows 0. So a filter's own values are counted **without that filter's clause**, while every other filter
+still narrows them. Meilisearch has no single-request option for this. Its recipe is a `multi-search` with the
+main query and one count-only query per filter.
 
 `src/meili/querysets.py` does this for a `FacetGroup`:
 
-- `IndexQuerySet.filter_facet_group(facet, selected, members)` adds an
-  `facet IN [...]` clause and records the group. When the facet is also in
-  `set_facets`, `search()` sends the group's count query (`limit` 0, only
-  that facet, the same `q`, matching strategy and locales).
-- `members` is every facet key the group governs. Only the group's
-  UNSELECTED members are read from its count query; a selected key keeps
-  the main query's count (already its disjunctive count, and it stays
-  listed when the engine's `maxValuesPerFacet` cap pushes it out of the
-  larger count query). A sibling the cap omits is simply not listed.
-- `members=None` makes the group the WHOLE facet field: every key of the
-  count query is listed, so the result equals a request without that
-  clause, `maxValuesPerFacet` cap included. The category and brand filters
-  are groups of this kind.
+- `filter_facet_group(facet, selected, members)` adds the `facet IN [...]` clause and records the group.
+- When the facet is also in `set_facets`, `search()` sends the group's count query: `limit` 0, only that
+  facet, and the same `q`, matching strategy and locales.
+- `members` lists every facet key the group governs. Only its **unselected** members are read from the count
+  query. A selected key keeps the main query's count, which already is its count without its own clause.
+- `members=None` makes the group the whole facet field, so the result equals a request without that clause.
+  The `category` and `brand` filters are groups of this kind.
 
-`attribute_values` always uses groups, one per attribute
-(`src/product/attribute_selection.py`). `category` and `brand` do so only with
-`sidebarFacets=true`; without it a request keeps the narrowed counts.
+`attribute_values` always uses groups, one per attribute (`src/product/attribute_selection.py`). `category` and
+`brand` do only with `sidebarFacets=true`.
+
+Without a selection, or without `attribute_values` in `facets`, the request is a single query. With a
+selection it is `1 + N` queries in one round trip, `N` being the attributes with a selection.
+
+## The facet value cap
+
+A facet returns at most `maxValuesPerFacet` values (500 for products), in ascending alphanumeric order of the
+key. `attribute_values` holds every attribute's values in one facet, so a catalogue with more than 500
+distinct values loses the rest from `facetDistribution`.
+
+The count queries match more documents than the main query, so they can hit the cap where the main query
+does not. That is why a selected value is counted by the main query and stays listed; only a sibling can fall
+past the cap.
 
 ## `sidebarFacets`
 
-`sidebarFacets=true` (with `scopeCategory` optionally) turns the facets
-the request names into the sidebar's:
+`sidebarFacets=true`, with `scopeCategory` optionally, turns the requested facets into the sidebar's:
 
 | Facet | Counted over |
 |---|---|
-| `category` | the query and every filter except `categories` (the scope category's own clause included) |
-| `brand` | the query and every filter except `brands` |
-| `attribute_values` | the query and every filter except the attribute's own values (as always) |
-| `effective_price` stats | the active products of the language in `scopeCategory`'s subtree, or all of them; no query, no filter |
-| `likes_count`, `view_count` stats | the active products of the language; no query, no filter, no scope |
+| `category` | The query and every filter except `categories` (the scope category's own clause included) |
+| `brand` | The query and every filter except `brands` |
+| `attribute_values` | The query and every filter except that attribute's own values |
+| `effective_price` stats | The active products of the language in `scopeCategory`'s subtree, or all of them; no query, no filter |
+| `likes_count`, `view_count` stats | The active products of the language; no query, no filter, no scope |
 
-`categories` stays a filter of the listing: the page's category and the
-shopper's picks together. `scopeCategory` is not: it only scopes the price
-range, so the slider keeps the category's own bounds while filters change.
+`categories` stays a filter of the listing: the page's category and the shopper's picks together.
+`scopeCategory` only scopes the price range, so the slider keeps the category's own bounds while filters
+change.
 
-The three ranges are `StatsBaseline`s (`IndexQuerySet.stats_over`): extra
-queries of the same `multi-search` with `q` empty and only the baseline's
-filters. The facets they cover are taken out of the main query, so the
-response does not also carry their filtered stats or distributions.
+The three ranges are `StatsBaseline`s (`IndexQuerySet.stats_over`): extra queries of the same `multi-search`
+with an empty `q` and only the baseline's filters. Those facets leave the main query, so the response carries
+no filtered stats or distributions for them.
 
-The relaxed-query retry (a multi-word query that finds nothing is retried
-without its first word) re-runs the whole `multi-search`, so the counts
-always describe the query the listing shows.
+The zero-result retry re-runs the whole `multi-search`, so the counts describe the query the listing shows.
+The engine settings behind this (which fields filter, which compare, the cap) are in
+[index settings](index-settings.md).
 
-The engine settings these queries depend on (which fields filter, which
-compare, the facet value cap) are in [index settings](index-settings.md).
-
-The equality of each count with a request made for that facet alone is pinned by
-`tests/integration/search/test_product_search_sidebar_facets.py` (live engine,
-every filter combination in `COMBINATIONS`, in two scopes).
+`tests/integration/search/test_product_search_sidebar_facets.py` checks each count against a request made for
+that facet alone, on a live engine, for every filter combination in `COMBINATIONS` and in two scopes.
 
 ## Facet reads are not searches
 
-A request that asks for facets and for at most one product
-(`COUNT_ONLY_MAX_LIMIT` in `src/search/analytics.py`) is a facet read: the
-shopper sees nothing to click. `mark_count_only` flags it on the request
-and `SearchAnalyticsMiddleware` does not record a `SearchQuery` for it. A
-request for results, with or without facets, is a search.
+A request that asks for facets and at most one product (`COUNT_ONLY_MAX_LIMIT`, `src/search/analytics.py`) is
+a facet read: the shopper sees nothing to click. `mark_count_only` flags it, and
+`SearchAnalyticsMiddleware` records no `SearchQuery` for it. A request for results, with or without facets,
+is a search.

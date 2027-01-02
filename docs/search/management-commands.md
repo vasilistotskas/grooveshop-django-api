@@ -1,173 +1,146 @@
-# Meilisearch Management Commands
+# Meilisearch management commands
 
-Reference for the commands under `src/meili/management/commands/`. Every command below
-also accepts `--tenant <schema>` or `--all-tenants` (from `core.management.tenant_mixin`)
-unless stated otherwise; without either it runs against the schema bound to the current
-connection. `--all-tenants` reaches the active stores only: these commands call
-Meilisearch for each store (`TenantCommandMixin.include_suspended_stores`). A suspended
-store's indexes miss the deploys' settings and the daily sync, so `activate_tenant`
-queues `sync_meilisearch_indexes` (`src/meili/tasks.py`) for the store when it reactivates it; that
-sync applies each index's settings before its documents. Index names are tenant-prefixed (`{schema}__*`) by the `IndexMixin.get_meili_index_name()`
-classmethod in `src/meili/models.py`.
+The commands in `src/meili/management/commands/`, and how documents reach an index between deploys. Read this
+before you sync, clear or change an index.
 
-Run `uv run python manage.py <command> --help` for the authoritative option list.
+Run them from the repository root as `uv run python manage.py <command>`. `<command> --help` lists every
+option.
 
-## `meilisearch_sync_all_indexes`
+## Which stores a command reaches
 
-Syncs every model that inherits `IndexMixin`, then prunes index documents that no
-longer exist in the database so a full resync is convergent.
+Every command except `meilisearch_enable_experimental` takes `--tenant <schema>` or `--all-tenants`
+(`core.management.tenant_mixin`). Without either it runs against the schema of the current connection: the
+public schema, which holds no store's products.
 
-| Option | Description |
+`--all-tenants` reaches the active stores only, because these commands call Meilisearch for each store. A
+suspended store's indexes miss the deploys' settings and the daily sync. So reactivating it
+(`activate_tenant`) queues `sync_meilisearch_indexes` (`src/meili/tasks.py`), which applies each index's
+settings and then its documents.
+
+Index names are prefixed per store, `{schema}__*` (`IndexMixin.get_meili_index_name()`).
+
+## The commands
+
+| Command | What it does |
+|---|---|
+| `meilisearch_sync_index <app>.<Model>` | Syncs one model's documents (upsert only) |
+| `meilisearch_sync_all_indexes` | Syncs every indexed model, then removes documents that are no longer in the database |
+| `meilisearch_apply_settings` | Re-applies every model's `MeiliMeta` settings, without sending documents |
+| `meilisearch_inspect_index` | Prints settings and statistics |
+| `meilisearch_drop` | Clears the schema's indexes and data |
+| `meilisearch_update_index_settings` | Changes pagination, cutoff or faceting of one index |
+| `meilisearch_update_ranking` | Replaces the ranking rules of one index |
+| `meilisearch_enable_experimental` | Turns an experimental server feature on or off |
+
+### `meilisearch_sync_index <app>.<Model>`
+
+For example `product.ProductTranslation` or `blog.BlogPostTranslation`. Option: `--batch_size N`. A release
+that adds a field to the index document needs this with `--all-tenants` after the deploy, so documents
+indexed earlier gain the field.
+
+### `meilisearch_sync_all_indexes`
+
+| Option | Effect |
 |---|---|
 | `--batch_size N` | Documents per import batch (default 1000) |
-| `--app LABEL` | Only sync models from one app |
-| `--exclude app.Model [...]` | Skip specific models |
+| `--app LABEL` | Only the models of one app |
+| `--exclude app.Model [...]` | Skip these models |
 
-## `meilisearch_sync_index <app_label>.<ModelName>`
+### `meilisearch_apply_settings`
 
-Syncs one model's index, e.g. `product.ProductTranslation` or `blog.BlogPostTranslation`.
+Re-applies filterable, searchable and sortable attributes, ranking rules, synonyms, typo tolerance, facet
+search, faceting and pagination. The PreSync hook runs it with `--all-tenants` on every deploy. It tries every
+store and exits non-zero if any failed. `--index <ModelName>` limits it to one model (`ProductTranslation`,
+`BuilderPageText`). [Index settings](index-settings.md) says what is applied and why.
 
-| Option | Description |
-|---|---|
-| `--batch_size N` | Documents per import batch |
-| `--tenant SCHEMA` | Sync that store's index only |
-| `--all-tenants` | Sync every active store's index |
+### `meilisearch_inspect_index`
 
-Without either option it runs in the public schema, which holds no store's
-products. A release that adds a field to the index document needs this with
-`--all-tenants` after the deploy, so documents indexed earlier gain the field.
+Options: `--index {product,blog}`, `--show-synonyms`, `--show-settings`.
 
-## `meilisearch_drop`
+### `meilisearch_drop`
 
-Clears the active schema's Meilisearch indexes and data (tenant schemas own `{schema}__*`,
-the public schema owns the unprefixed names).
+The public schema owns the unprefixed index names. Options: `--recreate` (create the indexes again) and
+`--force` (skip the confirmation).
 
-| Option | Description |
-|---|---|
-| `--recreate` | Recreate the indexes after clearing (triggers model initialization) |
-| `--force` | Skip the confirmation prompt |
+### `meilisearch_update_index_settings`
 
-## `meilisearch_inspect_index`
+Uses the dedicated endpoints, so the rest of the index settings stay.
 
-Prints index settings, statistics and configuration.
-
-| Option | Description |
-|---|---|
-| `--index {product,blog}` | Inspect one index instead of both |
-| `--show-synonyms` | Print every configured synonym |
-| `--show-settings` | Print the detailed index settings |
-
-## `meilisearch_apply_settings`
-
-Discovers every concrete `IndexMixin` model and re-applies its `MeiliMeta`
-settings (filterable / searchable / sortable attributes, ranking rules,
-synonyms, typo tolerance, facet search, faceting, pagination) without
-re-sending documents. The Argo CD
-PreSync hook runs it with `--all-tenants` on every deploy; it attempts every tenant and
-exits non-zero if any failed. Each settings task is awaited for
-`MEILISEARCH["SETTINGS_TASK_TIMEOUT_MS"]` (`MEILI_SETTINGS_TASK_TIMEOUT_MS`, 10 minutes by
-default), because a changed filterable or sortable attribute makes the engine rebuild
-that index. See [index settings](index-settings.md) for what is applied and why.
-
-Every other wait for an index task (the document additions of `meilisearch_sync_index` and `meilisearch_sync_all_indexes`, clears, drops) lasts `MEILISEARCH["TASK_TIMEOUT_MS"]` (`MEILI_TASK_TIMEOUT_MS`, 5 minutes by default) unless the caller names a time, because a bulk sync of a large index outlasts the SDK's own default of five seconds. The one-document index and remove tasks keep a short fixed wait on purpose: a timeout there is retried with backoff, which frees the worker.
-
-| Option | Description |
-|---|---|
-| `--index <ModelName>` | Limit to one `IndexMixin` model by class name (e.g. `ProductTranslation`, `BuilderPageText`) |
-
-## Batched index tasks
-
-The save signals index one document per `meili.index_document` task. Everything
-that changes many products at once goes through `meili.batching.queue_documents`
-instead, which queues `meili.index_documents` tasks of `INDEX_TASK_BATCH_SIZE`
-(500) documents on commit. A task loads its rows with the model's
-`get_meilisearch_queryset()`, adds the ones that pass `meili_filter()` in ONE
-`add_documents` call and removes the ones that no longer do in ONE delete by
-filter (`meili._client.Client.delete_documents_by_primary_key`), so N documents
-cost ⌈N/500⌉ tasks and two engine calls each. Both calls are attempted whatever the first does (one bad document in the
-add must not leave the batch's deactivated products searchable); the first
-failure is raised afterwards, so the retry rules apply to the whole batch.
-A pk with no row is skipped. The wait is `MEILISEARCH["TASK_TIMEOUT_MS"]`;
-a timeout is retried with backoff (`SEARCH_TRANSIENT_ERRORS`), and a task the
-engine marks `failed` is not. `product.signals.reindex_products_by_pk` is the
-entry point for products, so bulk activate, the price sweeps, `offer_sync`,
-a brand or category delete and the search-text reindex all use it.
-
-**Deleting documents is always a delete by filter on the primary key**
-(`POST /documents/delete`, `<primary key> IN ["a", "b"]`, built by
-`meili.filters.primary_key_filter`: every value double-quoted with `\` and `"`
-escaped, the attribute name checked), never `delete_documents(ids)`, which the
-SDK deprecates. The engine refuses a filter on an attribute that is not in
-`filterableAttributes`, so `MeiliIndexSettings.filterable_attributes_payload()`
-always lists the model's `MeiliMeta.primary_key` (`pk` by default) with
-equality only and no facet search, whatever `filterable_fields` says. The
-settings reach the engine through `meilisearch_apply_settings`, which the Argo
-CD PreSync hook runs with `--all-tenants` before any pod of the release rolls,
-so the attribute is filterable before a filter delete can be issued. If that
-hook step fails (its failure is swallowed so a tenant-less bring-up does not
-block the sync), a filter delete fails as a task error naming the attribute
-until `meilisearch_apply_settings` is run. The engine's payload limit
-(100 MB by default) is the only documented bound on the filter, so ids are not
-chunked.
-
-**Rollout window.** A release that adds a task name to the `meilisearch` queue
-(routed by the `meili.*` pattern in `CELERY_TASK_ROUTES`) has a window while it
-rolls: a new web pod can publish the name before every old worker is gone, and an
-old worker answers a name it does not register with "unregistered task" and drops
-the message, so those documents stay as they were until the next full sync. The
-heal is the daily `sync-meilisearch-indexes` beat entry (02:00, every store),
-which upserts every qualifying document and prunes the stale ones. Run
-`meilisearch_sync_all_indexes` once after the rollout to close the window at
-once: `meilisearch_sync_index` only upserts, so it leaves a document that
-should have been removed.
-
-A writer that saves many rows wraps them in `meili.batching.collect_reindex()`.
-While it is open the product post-save signal, the product-attribute signal and
-the generic `IndexMixin` save handler hand their documents to the collector
-instead of queueing a task, and the block queues the deduplicated set once on
-exit (also when it raises: the rows saved before the error are committed). A
-nested block joins the outer one. Each document is collected with the
-schema it was saved in and queued inside `schema_context` of that schema, so
-a block that ends in another schema (or saves in several) still queues each
-store's documents for that store. The synchronous DEBUG path is not collected.
-
-## `meilisearch_update_index_settings`
-
-Updates pagination, search-cutoff and faceting settings through their dedicated
-Meilisearch endpoints so the rest of the index configuration is untouched.
-
-| Option | Description |
+| Option | Sets |
 |---|---|
 | `--index {ProductTranslation,BlogPostTranslation}` | Required |
-| `--max-total-hits N` | `maxTotalHits` for pagination |
+| `--max-total-hits N` | `maxTotalHits` |
 | `--search-cutoff-ms N` | `searchCutoffMs` |
 | `--max-values-per-facet N` | `maxValuesPerFacet` |
 
-## `meilisearch_update_ranking`
+### `meilisearch_update_ranking`
 
-Replaces the ranking rules of one index through the dedicated ranking-rules endpoint.
-The command only checks each rule's shape (a built-in rule or `<field>:asc|desc`). The
-change does not last: the next `meilisearch_apply_settings` (every deploy) restores the
-model's `MeiliMeta.ranking_rules`, so a permanent change belongs there.
+Options: `--index {ProductTranslation,BlogPostTranslation}` and `--rules "words,typo,..."`, both required. It
+checks only that each rule is a built-in one or `<field>:asc|desc`. **The change does not last:** the next
+deploy's `meilisearch_apply_settings` restores `MeiliMeta.ranking_rules`, so put a permanent change there.
 
-| Option | Description |
-|---|---|
-| `--index {ProductTranslation,BlogPostTranslation}` | Required |
-| `--rules "words,typo,..."` | Required, comma-separated |
+### `meilisearch_enable_experimental`
 
-## `meilisearch_enable_experimental`
+`--feature {containsFilter,vectorStore,editDocumentsByFunction}` (required), `--disable`.
 
-Toggles an experimental Meilisearch feature on the server (not tenant-scoped).
-
-| Option | Description |
-|---|---|
-| `--feature {containsFilter,vectorStore,editDocumentsByFunction}` | Required |
-| `--disable` | Disable instead of enable |
-
-## Typical first-time setup
+## First-time setup
 
 ```bash
-uv run python manage.py meilisearch_enable_experimental --feature containsFilter
 uv run python manage.py meilisearch_sync_all_indexes --all-tenants
 uv run python manage.py meilisearch_apply_settings --all-tenants
 ```
+
+## Timeouts
+
+- A wait for a settings task: `MEILISEARCH["SETTINGS_TASK_TIMEOUT_MS"]` (`MEILI_SETTINGS_TASK_TIMEOUT_MS`, 10
+  minutes), because changing a filterable or sortable attribute rebuilds the index.
+- Every other wait (document additions of the sync commands, clears, drops):
+  `MEILISEARCH["TASK_TIMEOUT_MS"]` (`MEILI_TASK_TIMEOUT_MS`, 5 minutes) unless the caller names a time.
+- The one-document index and remove tasks wait a short fixed time on purpose: a timeout there is retried with
+  backoff, which frees the worker.
+
+## How documents reach an index
+
+A save of one product queues one `meili.index_document` task. Anything that changes many products at once
+goes through `meili.batching.queue_documents`, which queues `meili.index_documents` tasks of
+`INDEX_TASK_BATCH_SIZE` (500) documents on commit. For products, call `product.signals.reindex_products_by_pk`:
+bulk activate, the price sweeps, `offer_sync`, a brand or category delete and the search-text reindex all use
+it.
+
+A batch task:
+
+1. Loads the rows with the model's `get_meilisearch_queryset()`.
+2. Adds those that pass `meili_filter()` in one `add_documents` call.
+3. Removes the others in one delete by filter (`Client.delete_documents_by_primary_key`).
+
+Both calls are attempted whatever the first does, so one bad document cannot leave deactivated products
+searchable. The first failure is raised afterwards, so the retry rules cover the whole batch. A pk with no
+row is skipped. A timeout is retried with backoff (`SEARCH_TRANSIENT_ERRORS`); a task the engine marks
+`failed` is not.
+
+A writer that saves many rows wraps them in `meili.batching.collect_reindex()`. Inside it, the product,
+product-attribute and generic `IndexMixin` save signals hand their documents to the collector, and the block
+queues the deduplicated set once on exit, also when it raises. A nested block joins the outer one. Each
+document is queued in the schema it was saved in. The synchronous DEBUG path is not collected.
+
+## Deleting documents
+
+**Always delete by filter on the primary key** (`POST /documents/delete`, `<primary key> IN ["a", "b"]`, built
+by `meili.filters.primary_key_filter`), never `delete_documents(ids)`, which the SDK deprecates.
+
+- A filter needs a filterable attribute, so the payload always lists the model's primary key (`pk`).
+- The settings reach the engine before any pod of a release rolls, because the PreSync hook applies them
+  first.
+- That hook step reports a failure and goes on. If it failed, a filter delete fails naming the attribute
+  until you run `meilisearch_apply_settings`.
+- Ids are not chunked: the engine's payload limit (100 MB by default) is the only documented bound.
+
+## A new task name during a rollout
+
+A release that adds a task to the `meilisearch` queue (`meili.*` in `CELERY_TASK_ROUTES`) has a window while it
+rolls. A new web pod can publish the name while an old worker is still running, and the old worker drops the
+message as unregistered, so those documents stay as they were.
+
+The daily `sync-meilisearch-indexes` beat entry (02:00) heals it. To close the window at once, run
+`meilisearch_sync_all_indexes --all-tenants` after the rollout. `meilisearch_sync_index` only upserts, so it
+would leave a document that should have been removed.

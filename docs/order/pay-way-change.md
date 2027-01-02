@@ -125,7 +125,7 @@ went back whole ships nothing, whatever its pay way** (`Order.ships_nothing`,
 | the same, and another parcel goes in the place of the first ([§5.6](replaced-parcel.md)) | – | no voucher of ours is made; one that staff write by hand stands |
 | for cash, closed unpaid: its parcel came back | – | payment CANCELED, which says nothing here; no voucher is made because the order left (`may_request`) |
 | closed unpaid, its goods kept and paid ([§7.4](kept-goods.md)) | – | as it is: nothing is sent for it |
-| paid in part by gift card or points, the rest online, and only that rest went back | sent, and the courier asks for nothing. The ledger of an order that had one article refunded looks the same, because a refund pays the provider's money back first ([§7.2](refunds.md)): what the gift card paid for still leaves | as it is |
+| paid in part by gift card or points, the rest online, and only that rest went back | sent, and the courier asks for nothing: a known limit. The ledger of an order that had one article refunded looks the same, because a refund pays the provider's money back first ([§7.2](refunds.md)): what the gift card paid for still leaves | as it is |
 | only its gift card's part went back, the cash never collected | sent, and the courier asks for what is due: the payment is still PENDING | as it is |
 
 Who reads it: both couriers' requests (`ShipmentNotNeededError`) and their

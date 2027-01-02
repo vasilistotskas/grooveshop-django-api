@@ -72,11 +72,15 @@ A request for a payment page that began before the save records nothing
 (`PaymentStartService.open_hosted_checkout`): its session is ended and the buyer
 gets 409 `order_changed_during_payment`.
 
-**A late event of the old payment** changes nothing of the new one
-(`PaymentProvider.takes_payment_of`): a card Viva reports as refused does not
-fail an order that is for cash or paid through Stripe now, and a Stripe session
-that completes late submits no debit. A refusal or an expiry that Stripe reports
-leaves its line on the history and no more. An order whose pay way was deleted
+**A late event of the old payment** changes nothing of the new one, also when
+both are of one provider. The order keeps every reference, so that a payment
+that lands all the same finds it, and the change writes which of them are over:
+`metadata.retired_payments` holds the Stripe session and intent and every Viva
+order code the order had (`order.payments.retired_payments`). A card that Viva
+reports as refused on a retired code does not fail the order, and a retired
+Stripe session that completes late submits no debit. Viva's code is the one it
+names for the transaction, never the one in the event. A refusal or an expiry
+that Stripe reports leaves its line on the history and no more. An order whose pay way was deleted
 was not changed by anybody: its card still fails.
 
 Viva does not document what its cancel does while a bank still decides. A
@@ -93,8 +97,9 @@ made raises the overcharge alert ([§7.3](payment-ledger.md)).
 | `payment_hold_expires_at` | none | `payment_hold.deadline`: staff tell the customer until when they can pay |
 | announced | now, if it never was: the customer's and the team's email and the in-app note | when it is paid |
 | cart | the order's lines leave it, if it was not announced before | kept |
+| `metadata.retired_payments` | the references of every payment opened before | the same |
 | voucher | asked for, if the order waited for an online payment or was not announced | refused until it is paid |
-| sweep ([§7.1.1](cancel.md)) | never cancels it | cancels it unpaid |
+| sweep ([§7.1.1](cancel.md)) | never cancels it | cancels it unpaid, once the new time to pay is over: a run that read the order before the change looks again under the order's lock |
 
 The note on the order's history says who changed it, from what to what. An
 order announced before is not announced again, and no email tells its customer
@@ -104,7 +109,10 @@ of the change: the dialog says so.
 writes it again on a shipment with no live voucher
 (`ShippingCarrierInterface.follow_pay_way`): the COD product of ACS, the
 `paymentMode` of BOX NOW, and the sum to nothing, because it is written as the
-voucher is requested.
+voucher is requested. An order that staff moved to another courier keeps the
+shipment of the first, and can be moved back to it, so that one follows too. Only
+cash leaves a BOX NOW shipment as it is, because no locker takes it. A voucher of
+either courier keeps the pay way.
 
 ## An order whose payment went back
 

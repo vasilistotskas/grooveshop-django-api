@@ -111,6 +111,12 @@ PAID_BEFORE_CANCEL_KEY = "paid_before_cancel"
 # opened. The order stays PENDING, so the sweep keeps reading it.
 PAYMENT_SUBMITTED_KEY = "payment_submitted"
 
+# ``Order.metadata`` key holding the provider's references (Stripe sessions and
+# intents, Viva order codes) of the payments that ended when staff changed the
+# pay way: a late event of one is told from one of the payment the order waits
+# for now (``order.payments.retired_payments``).
+RETIRED_PAYMENTS_KEY = "retired_payments"
+
 # ``Order.metadata`` key set once the order's lines were taken out of its
 # cart before it was paid, so its settlement does not take them again from
 # a cart the shopper filled since (``order.payments.cart_clear``).

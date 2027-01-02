@@ -150,6 +150,37 @@ def test_boxnow(ways, mode, collects, asked_before):
     assert asked["amountToBeCollected"] == collects
 
 
+@pytest.mark.parametrize(
+    ("was", "to", "mode"),
+    [
+        (PaySettlement.ONLINE, PaySettlement.COURIER_CASH, "prepaid"),
+        (PaySettlement.CARRIER_TERMINAL, PaySettlement.COURIER_CASH, "cod"),
+        (
+            PaySettlement.CARRIER_TERMINAL,
+            PaySettlement.OFFLINE_TRANSFER,
+            "prepaid",
+        ),
+    ],
+    ids=["card to cash", "locker to cash", "locker to transfer"],
+)
+def test_the_locker_shipment_of_an_order_that_moved_to_acs(was, to, mode):
+    """It stays on the order. No locker takes cash, so it is left as it is
+    then; otherwise it follows, or an order that goes back to BOX NOW after a
+    transfer would be asked for the money again."""
+    order = _changed("boxnow", ShippingKind.PICKUP_POINT, was)
+    Order.objects.filter(pk=order.pk).update(
+        shipping_provider=ShippingProvider.objects.get(code="acs"),
+        shipping_kind=ShippingKind.HOME_DELIVERY,
+    )
+    new = PayWayFactory(settlement=to, provider_code="offline")
+
+    with patch.object(ShippingService, "dispatch_create_shipment_task"):
+        change_pay_way(order.pk, new.pk, by="staff@example.com")
+
+    assert Order.objects.get(pk=order.pk).pay_way_id == new.pk
+    assert BoxNowShipment.objects.get(order=order).payment_mode == mode
+
+
 @pytest.mark.usefixtures("boxnow_configured_tenant")
 @pytest.mark.parametrize(
     ("courier", "kind", "was"),

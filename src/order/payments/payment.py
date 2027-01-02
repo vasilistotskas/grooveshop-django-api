@@ -57,6 +57,11 @@ def registered_provider_codes() -> frozenset[str]:
     return frozenset(_PROVIDERS)
 
 
+def registered_provider_classes() -> tuple[type[PaymentProvider], ...]:
+    """Every registered provider, unconstructed."""
+    return tuple(_PROVIDERS.values())
+
+
 def get_payment_provider(provider_name: str) -> PaymentProvider:
     """Construct the named provider for the ACTIVE tenant.
 

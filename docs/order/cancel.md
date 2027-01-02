@@ -275,7 +275,9 @@ locks stock.
   recorded before the provider was read (`OpenPayment`): under the row lock it
   is refused when another link or intent was recorded meanwhile, and the next
   run reads that one. It is refused too when staff changed the order's pay way
-  meanwhile: a run reads its orders once and can take minutes.
+  meanwhile: a run reads its orders once and can take minutes. An order whose
+  payment never completed is canceled only if its hold is still over under that
+  lock: staff who changed the pay way and back gave it a new one.
 - **What a client reads.** The order detail (`OrderDetailSerializer`:
   the owner's and staff's `GET /order/{id}`, the guest route
   `GET /order/uuid/{uuid}`, the agent gateway's

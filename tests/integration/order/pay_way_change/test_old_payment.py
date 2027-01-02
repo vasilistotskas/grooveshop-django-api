@@ -59,6 +59,11 @@ NO_CREDENTIALS = dict.fromkeys(
     ("merchant_id", "api_key", "client_id", "client_secret", "source_code"), ""
 ) | {"live_mode": False}
 
+#: What an order paid through Stripe is changed to.
+EACH_WAY = pytest.mark.parametrize(
+    "to", [cash, viva, stripe_way], ids=["cash", "viva", "another of Stripe"]
+)
+
 
 def _refused(order: Order, pay_way: PayWay) -> str:
     with pytest.raises(PayWayNotChangedError) as refused:
@@ -385,25 +390,44 @@ class TestALateEventOfTheOldPayment:
     make any more: the customer would read of the new one what it says."""
 
     @staticmethod
-    def _viva_reports_a_refused_card(order: Order) -> str | None:
-        with patch(
-            "order.webhooks.viva.payments._verify_viva_terminal_transaction",
-            return_value=True,
-        ):
-            return _handle_payment_failed(
-                Order.objects.get(pk=order.pk), {}, "another-transaction"
-            )
+    def _viva_reports_a_refused_card(
+        order: Order, link: str = LINK
+    ) -> str | None:
+        """Viva's answer names the payment order the card was refused on."""
+        return _handle_payment_failed(
+            Order.objects.get(pk=order.pk),
+            {},
+            "another-transaction",
+            reported=(PaymentStatus.FAILED, {"order_code": link}),
+        )
 
-    @pytest.mark.parametrize("to", [cash, stripe_way], ids=["cash", "stripe"])
+    @pytest.mark.parametrize(
+        "to",
+        [[cash], [stripe_way], [viva], [cash, viva]],
+        ids=["cash", "stripe", "another of Viva", "cash and back"],
+    )
     @pytest.mark.usefixtures("stripe_credentials")
-    def test_viva_fails_no_order_it_does_not_take_the_money_of(self, to):
+    def test_viva_fails_no_order_by_a_link_from_before(self, to):
         order = with_link(an_order(viva()))
         with FakeVivaApi(payment_orders={LINK: PENDING}):
-            change(order, to())
+            for way in to:
+                change(order, way())
 
         assert self._viva_reports_a_refused_card(order) == "skipped"
 
         assert row(order)["payment_status"] == PaymentStatus.PENDING
+
+    def test_viva_fails_it_by_a_link_opened_since(self):
+        order = with_link(an_order(viva()))
+        with FakeVivaApi(payment_orders={LINK: PENDING}):
+            change(order, viva())
+        order.refresh_from_db()
+        since = "5555666677778888"
+        with_link(order, LINK, since)
+
+        assert self._viva_reports_a_refused_card(order, since) is None
+
+        assert row(order)["payment_status"] == PaymentStatus.FAILED
 
     def test_an_order_whose_pay_way_was_deleted_still_fails(self):
         """Nobody changed it: its card was refused."""
@@ -436,26 +460,62 @@ class TestALateEventOfTheOldPayment:
 
         return changed_to
 
-    @pytest.mark.parametrize("to", [cash, viva], ids=["cash", "viva"])
+    @staticmethod
+    def _completes(order: Order, session: str, **said) -> None:
+        """Stripe says that the buyer completed *session*."""
+        event = Mock(spec=Event, id="evt_late", livemode=False)
+        event.data = {
+            "object": {
+                "id": session,
+                "payment_intent": "pi_debit",
+                "metadata": {"order_id": str(order.pk)},
+                **said,
+            }
+        }
+        handle_stripe_checkout_completed(sender=None, event=event)
+
+    @EACH_WAY
     def test_stripe_submits_none(self, to, once_stripes):
         """The session's completion can come last: taken for the order's own,
         it kept the order waiting for a debit that was refused."""
         order = once_stripes(to)
-        event = Mock(spec=Event, id="evt_late", livemode=False)
-        event.data = {
-            "object": {
-                "id": "cs_1",
-                "payment_status": "unpaid",
-                "payment_intent": "pi_debit",
-                "metadata": {"order_id": str(order.pk)},
-            }
-        }
 
-        handle_stripe_checkout_completed(sender=None, event=event)
+        self._completes(order, "cs_1", payment_status="unpaid")
 
         assert PAYMENT_SUBMITTED_KEY not in row(order)["metadata"]
 
-    @pytest.mark.parametrize("to", [cash, viva], ids=["cash", "viva"])
+    def test_stripe_submits_one_of_a_session_opened_since(self, once_stripes):
+        order = once_stripes(stripe_way)
+        order.refresh_from_db()
+        order.metadata["stripe_checkout_session_id"] = "cs_2"
+        order.save(update_fields=["metadata"])
+
+        self._completes(order, "cs_2", payment_status="unpaid")
+
+        submitted = row(order)["metadata"][PAYMENT_SUBMITTED_KEY]
+        assert submitted["session_id"] == "cs_2"
+
+    @EACH_WAY
+    def test_one_that_was_paid_settles_the_order(self, to, once_stripes):
+        """The money is there, whatever the pay way is now."""
+        order = once_stripes(to)
+        total = order.calculate_order_total_amount()
+
+        self._completes(
+            order,
+            "cs_1",
+            payment_status="paid",
+            amount_total=round(total.amount * 100),
+            currency="eur",
+        )
+
+        stored = row(order)
+        assert (stored["payment_status"], stored["payment_id"]) == (
+            PaymentStatus.COMPLETED,
+            "pi_debit",
+        )
+
+    @EACH_WAY
     @pytest.mark.parametrize("intent", ["pi_older", "pi_debit"])
     def test_stripe_fails_none(self, to, intent, once_stripes):
         order = once_stripes(to)
@@ -471,7 +531,7 @@ class TestALateEventOfTheOldPayment:
 
         assert row(order)["payment_status"] == PaymentStatus.PENDING
 
-    @pytest.mark.parametrize("to", [cash, viva], ids=["cash", "viva"])
+    @EACH_WAY
     def test_stripe_expires_none(self, to, once_stripes):
         order = once_stripes(to)
         before = row(order)

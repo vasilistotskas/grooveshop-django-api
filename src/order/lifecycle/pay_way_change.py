@@ -59,6 +59,7 @@ from order.models.history import OrderHistory
 from order.models.order import (
     CART_LINES_TAKEN_KEY,
     PAYMENT_SUBMITTED_KEY,
+    RETIRED_PAYMENTS_KEY,
     Order,
 )
 from order.payments import payment as payment_module
@@ -72,6 +73,7 @@ from order.payments.cart_clear import (
 from order.payments.payment_events import publish_payment_status
 from order.payments.payment_ledger import PaymentLedger
 from order.payments.provider import OpenPayment, PaymentProvider
+from order.payments.retired_payments import retired_payments
 from order.payments.start import PaymentStartService
 from order.payments.unpaid_orders import FINGERPRINT_KEY
 from pay_way.enum.settlement import PaySettlement
@@ -404,7 +406,11 @@ def _write(
     if waited and order.payment_id:
         note += f" The payment ended for it: {order.payment_id}."
 
-    metadata = {**(order.metadata or {}), "payment_type": pay_way.settlement}
+    metadata = {
+        **(order.metadata or {}),
+        "payment_type": pay_way.settlement,
+        RETIRED_PAYMENTS_KEY: retired_payments(order),
+    }
     metadata.pop(PAYMENT_SUBMITTED_KEY, None)
     if not online:
         if not told:

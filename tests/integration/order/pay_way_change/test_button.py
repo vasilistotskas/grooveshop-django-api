@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 from html import unescape
+from unittest.mock import patch
 
 import pytest
 from django.contrib.admin.models import LogEntry
@@ -127,20 +128,21 @@ class TestTheDialog:
         order = an_order(cash())
         viva()
 
-        with FakeVivaApi():
+        now = timezone.now()
+
+        with FakeVivaApi(), patch.object(timezone, "now", return_value=now):
             _labels, effects = self._dialog(client, order)
 
-        until = format_dt(timezone.now() + timedelta(minutes=30))
-        assert effects[0] == (
-            "The customer is not told of the change: tell them yourself."
-        )
-        assert effects[1].startswith(
-            "With an online payment, the customer pays from the order's page "
-            "until "
-        )
-        # The minute can turn between the dialog and here.
-        assert until[:8] in effects[1]
-        assert effects[2:] == [TOTAL_STAYS]
+        until = format_dt(now + timedelta(minutes=30))
+        assert effects == [
+            "The customer is not told of the change: tell them yourself.",
+            (
+                "With an online payment, the customer pays from the order's "
+                f"page until {until}. After that, an unpaid order is "
+                "canceled. No email tells them: tell them yourself."
+            ),
+            TOTAL_STAYS,
+        ]
 
     def test_an_order_it_does_not_fit_says_why(self, client):
         order = an_order(viva(), payment_status="COMPLETED")

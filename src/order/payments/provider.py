@@ -218,17 +218,6 @@ class PaymentProvider(ABC):
         """
         return True
 
-    @classmethod
-    def takes_payment_of(cls, order: Order) -> bool:
-        """Whether *order* waits for its payment through this provider. Staff
-        can change its pay way (``order.lifecycle.pay_way_change``), and a
-        late event of the old one's says nothing of the new."""
-        return (
-            order.pay_way is not None
-            and order.awaits_online_payment
-            and order.pay_way.provider_code.lower() == cls.code
-        )
-
     def checkout_session_params(self, order) -> dict[str, Any]:
         """Extra ``create_checkout_session`` kwargs this PSP wants.
 
@@ -256,6 +245,12 @@ class PaymentProvider(ABC):
         or ``None``: what a concurrent request compares to learn whether
         another one opened a session meanwhile."""
         return None
+
+    @classmethod
+    def issued_references(cls, order: Order) -> list[str]:
+        """Every reference of this provider the order records, by which its
+        events name a payment of it (``order.payments.retired_payments``)."""
+        return []
 
     def live_checkout_session(self, order: Order) -> LiveCheckoutSession | None:
         """The order's hosted session that can still be paid, if any.

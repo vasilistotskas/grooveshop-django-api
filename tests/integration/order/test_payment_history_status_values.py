@@ -154,7 +154,12 @@ class TestVivaWebhookHistory:
                 return_value=PaymentStatus.FAILED,
             ),
         ):
-            viva_payments._handle_payment_failed(order, {}, "viva_txn_t")
+            viva_payments._handle_payment_failed(
+                order,
+                {},
+                "viva_txn_t",
+                reported=(PaymentStatus.FAILED, {"order_code": "1"}),
+            )
 
         assert (
             self._history(order).new_value["payment_status"]

@@ -233,6 +233,34 @@ class TestTheSweepIsRunning:
         assert swept["canceled_pending"] + swept["canceled_failed"] == 0
         self._keeps(order, new)
 
+    def test_or_change_it_and_back(self, due):
+        """The order records the payment the sweep read, and its time to pay
+        runs again."""
+        order = due("PENDING")
+        old, new = order.pay_way, viva()
+        now = timezone.now()
+        Order.objects.filter(pk=order.pk).update(
+            created_at=now - timedelta(minutes=40),
+            payment_hold_expires_at=now - timedelta(minutes=10),
+        )
+        close = VivaWalletPaymentProvider.close_payment
+
+        def staff_save(provider, swept):
+            change(swept, new)
+            change(swept, old)
+            return close(provider, swept)
+
+        with (
+            FakeVivaApi(payment_orders={LINK: 1}),
+            patch.object(
+                VivaWalletPaymentProvider, "close_payment", staff_save
+            ),
+        ):
+            swept = auto_cancel_stuck_pending_orders()
+
+        assert (swept["canceled_pending"], swept["errors"]) == (0, 0)
+        self._keeps(order, old)
+
     def test_or_when_nobody_can_be_asked(self, due, monkeypatch):
         """A store without the provider's credentials."""
         order, new = due("PENDING"), cash()
@@ -338,7 +366,9 @@ def test_a_sweep_beside_the_save_leaves_the_order():
         change(order, new)
 
     assert failures == []
-    assert [run["canceled_pending"] for run in swept] == [0]
+    assert [(run["canceled_pending"], run["errors"]) for run in swept] == [
+        (0, 0)
+    ]
     order.refresh_from_db()
     assert (order.status, order.pay_way_id) == (OrderStatus.PENDING, new.pk)
 

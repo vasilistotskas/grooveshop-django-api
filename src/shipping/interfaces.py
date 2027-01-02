@@ -832,8 +832,10 @@ class ShippingCarrierInterface(ABC):
         """Make the voucher still to be requested for *shipment* collect what
         the pay way of *order* says, now that staff changed it
         (``order.lifecycle.pay_way_change``). Both rows are held locked, and
-        the shipment has no live voucher. Default: nothing, for a carrier
-        that keeps no shipment of its own."""
+        the shipment has no live voucher. It can be one *order* left behind
+        when staff moved it to another carrier, and may move it back to: it
+        follows too, unless this carrier cannot perform the pay way. Default:
+        nothing, for a carrier that keeps no shipment of its own."""
         return
 
     def dispatch_create_shipment_task(

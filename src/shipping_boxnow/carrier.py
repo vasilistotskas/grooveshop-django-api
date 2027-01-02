@@ -811,6 +811,14 @@ class BoxNowCarrier(ShippingCarrierInterface):
         )
 
     def follow_pay_way(self, shipment: Any, order: Order) -> None:
+        if (
+            order.pay_way is not None
+            and order.pay_way.settlement == PaySettlement.COURIER_CASH
+            and getattr(order.shipping_provider, "code", None) != self.code
+        ):
+            # The order moved to a courier that takes cash, and no parcel is
+            # asked of BOX NOW for it.
+            return
         shipment.payment_mode = self._payment_mode(order)
         # Written as the parcel is requested, like the mode of a new order.
         shipment.amount_to_be_collected = Money(

@@ -388,7 +388,7 @@ def auto_cancel_stuck_pending_orders() -> dict[str, int]:
             )
         return "closed" if closed else "open"
 
-    def _cancel_with_lock(order, reason, still_as_read):
+    def _cancel_with_lock(order, reason, *still_due: Callable[[Order], bool]):
         # Re-fetch under row lock so concurrent beat workers can't both
         # cancel the same order. skip_locked means the losing worker
         # bails out cleanly instead of blocking.
@@ -400,10 +400,10 @@ def auto_cancel_stuck_pending_orders() -> dict[str, int]:
             )
             if locked is None:
                 return False
-            if not still_as_read(locked):
+            if not all(holds(locked) for holds in still_due):
                 logger.warning(
-                    "Auto-cancel skipped order %s: its payment or its pay "
-                    "way changed after they were read",
+                    "Auto-cancel skipped order %s: its payment, its pay way "
+                    "or its time to pay changed after they were read",
                     order.id,
                 )
                 return False
@@ -453,6 +453,9 @@ def auto_cancel_stuck_pending_orders() -> dict[str, int]:
                 order,
                 "Auto-canceled: payment never completed",
                 still_as_read,
+                # Staff who changed the pay way and back left the payment as
+                # it was read, with a new time to pay.
+                payment_hold.hold_ended,
             ):
                 canceled_pending += 1
         except Exception:

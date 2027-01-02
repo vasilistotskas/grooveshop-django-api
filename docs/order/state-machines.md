@@ -61,9 +61,9 @@ PENDING → PROCESSING → SHIPPED → DELIVERED → COMPLETED
     (`order.edit_rules.tracking_refusal`; the API answers
     `canceled_voucher_number`). An order whose voucher is still to be requested
     is told apart: none is requested once it ships ([§5](shipping.md)).
-  - An order that ships nothing (`Order.ships_nothing` before it left: its online
-    payment went back in full, or was canceled with nothing collected) has no
-    step, and its page says why.
+  - An order that ships nothing (`Order.ships_nothing` before it left: its
+    payment went back in full, whatever its pay way, or its online payment was
+    canceled with nothing collected) has no step, and its page says why.
   - A dialog posts back the order as it showed it, and the answer is judged
     under the row locks of the order and then its shipments (`shipping.locks`), so
     a voucher canceled meanwhile waits for the answer. An order that moved since (a

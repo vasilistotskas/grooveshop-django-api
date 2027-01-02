@@ -37,8 +37,8 @@ from user.factories.account import UserAccountFactory
 
 class OrderActionTestCase(RealActionsTestCase):
     def _order(self, current: OrderStatus, **fields: object) -> Any:
-        # The factory draws both at random, and an online payment that went
-        # back in full stops the order from shipping.
+        # The factory draws both at random, and what is said of a payment
+        # follows them.
         return OrderFactory(
             **{
                 "status": current,
@@ -172,7 +172,7 @@ class StatusTests(OrderActionTestCase):
                 "Its payment went back to the customer.",
             ),
         ):
-            for current, name, body in (
+            moves = (
                 (
                     OrderStatus.PROCESSING,
                     "set_order_status",
@@ -193,7 +193,14 @@ class StatusTests(OrderActionTestCase):
                     "add_tracking",
                     {"trackingNumber": "TRK-1", "shippingCarrier": "ELTA"},
                 ),
-            ):
+            )
+            for current, name, body in moves:
+                if (
+                    payment == PaymentStatus.REFUNDED
+                    and current == OrderStatus.PROCESSING
+                ):
+                    # Nothing leaves for it: the test below.
+                    continue
                 with self.subTest(payment=payment, name=name, body=body):
                     order = self._order(
                         current, payment_status=payment, pay_way=pay_way
@@ -202,6 +209,8 @@ class StatusTests(OrderActionTestCase):
                     self.assertEqual(effects[0], said)
 
     def test_a_refund_since_refuses_the_move(self) -> None:
+        """Of a part, the person was told another thing; of all of it, the
+        order is not to be sent."""
         for name, body in (
             ("set_order_status", {"status": "SHIPPED"}),
             (
@@ -209,21 +218,27 @@ class StatusTests(OrderActionTestCase):
                 {"trackingNumber": "TRK-1", "shippingCarrier": "ELTA"},
             ),
         ):
-            with self.subTest(name=name):
-                order = self._order(
-                    OrderStatus.PROCESSING,
-                    payment_status=PaymentStatus.COMPLETED,
-                )
-                change = self._proposal(name, {"order": order.pk, **body})
-                Order.objects.filter(pk=order.pk).update(
-                    payment_status=PaymentStatus.REFUNDED
-                )
+            for refunded, code in (
+                (PaymentStatus.PARTIALLY_REFUNDED, "proposal_stale"),
+                (PaymentStatus.REFUNDED, "invalid_status_transition"),
+            ):
+                with self.subTest(name=name, refunded=refunded):
+                    order = self._order(
+                        OrderStatus.PROCESSING,
+                        payment_status=PaymentStatus.COMPLETED,
+                    )
+                    change = self._proposal(name, {"order": order.pk, **body})
+                    Order.objects.filter(pk=order.pk).update(
+                        payment_status=refunded
+                    )
 
-                with self.assertRaises(APIException) as raised:
-                    proposals.apply(change.pk, self.approver)
+                    with self.assertRaises(APIException) as raised:
+                        proposals.apply(change.pk, self.approver)
 
-                self.assertEqual(raised.exception.get_codes(), "proposal_stale")
-                self.assertEqual(self._status(order), OrderStatus.PROCESSING)
+                    self.assertEqual(raised.exception.get_codes(), code)
+                    self.assertEqual(
+                        self._status(order), OrderStatus.PROCESSING
+                    )
 
     def test_a_voucher_asked_for_since_refuses_the_move(self) -> None:
         """Shipping would end a request the person was not told of."""

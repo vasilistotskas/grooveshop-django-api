@@ -23726,8 +23726,8 @@ msgstr "Αυτή η παραγγελία δεν είναι διαμορφωμέ�
 msgid "This order is not to be sent: its online payment was canceled and nothing was collected."
 msgstr "Αυτή η παραγγελία δεν στέλνεται: η ηλεκτρονική πληρωμή της ακυρώθηκε και δεν εισπράχθηκε τίποτα."
 
-msgid "This order is not to be sent: its online payment went back to the customer in full."
-msgstr "Αυτή η παραγγελία δεν στέλνεται: η ηλεκτρονική πληρωμή της επιστράφηκε ολόκληρη στον πελάτη."
+msgid "This order is not to be sent: its payment went back to the customer in full."
+msgstr "Αυτή η παραγγελία δεν στέλνεται: η πληρωμή της επιστράφηκε ολόκληρη στον πελάτη."
 
 msgid "This order is not waiting for a payment."
 msgstr "Αυτή η παραγγελία δεν περιμένει πληρωμή."

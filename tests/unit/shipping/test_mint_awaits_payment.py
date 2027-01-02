@@ -34,6 +34,7 @@ from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory
 from order.managers.order import awaiting_online_payment_q, ships_nothing_q
 from order.models.order import Order
+from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 from shipping.exceptions import (
     ShipmentAwaitingPaymentError,
@@ -374,17 +375,40 @@ class TestAnOrderThatShipsNothingGetsNoShipment:
     reading the settled statuses, ``Order.ships_nothing`` refuses them by
     name (#649)."""
 
-    @pytest.mark.parametrize("payment_status", list(PaymentStatus))
-    @pytest.mark.parametrize(
-        "status",
-        [OrderStatus.PENDING, OrderStatus.PROCESSING, OrderStatus.CANCELED],
-    )
-    def test_the_property_is_the_queryset_rule(self, status, payment_status):
-        order = _card_order(status, payment_status)
+    @pytest.mark.parametrize("settlement", [*PaySettlement, None])
+    def test_the_rule(self, settlement):
+        """The one-row form and the queryset's, for every status: a payment
+        that went back whole is nobody's payment, whatever the pay way (an
+        order changed to cash and paid online all the same, a transfer
+        refunded before it left). One that was canceled says so of an online
+        order only: a cash order's is canceled when its parcel came back."""
+        pay_way = settlement and PayWayFactory(settlement=settlement)
+        order = OrderFactory(num_order_items=0, pay_way=pay_way)
 
-        assert order.ships_nothing is (
-            Order.objects.filter(ships_nothing_q(), pk=order.pk).exists()
-        )
+        found = set()
+        for status in OrderStatus:
+            for payment_status in PaymentStatus:
+                Order.objects.filter(pk=order.pk).update(
+                    status=status, payment_status=payment_status
+                )
+                row = Order.objects.get(pk=order.pk)
+                assert row.ships_nothing is (
+                    Order.objects.filter(ships_nothing_q(), pk=row.pk).exists()
+                )
+                if row.ships_nothing:
+                    found.add((status, payment_status))
+
+        assert found == {
+            (status, payment_status)
+            for status in OrderStatus
+            for payment_status in PaymentStatus
+            if status in (OrderStatus.CANCELED, OrderStatus.REFUNDED)
+            or payment_status == PaymentStatus.REFUNDED
+            or (
+                settlement == PaySettlement.ONLINE
+                and payment_status == PaymentStatus.CANCELED
+            )
+        }
 
     @pytest.mark.parametrize(
         ("status", "payment_status"),

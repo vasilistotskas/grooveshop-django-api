@@ -61,8 +61,8 @@ def why_not_sent(order: Order) -> StrOrPromise | None:
         return None
     if order.payment_status == PaymentStatus.REFUNDED:
         return _(
-            "This order is not to be sent: its online payment went back to "
-            "the customer in full."
+            "This order is not to be sent: its payment went back to the "
+            "customer in full."
         )
     return _(
         "This order is not to be sent: its online payment was canceled and "

@@ -23721,8 +23721,8 @@ msgstr "This order is not configured for online payments."
 msgid "This order is not to be sent: its online payment was canceled and nothing was collected."
 msgstr "This order is not to be sent: its online payment was canceled and nothing was collected."
 
-msgid "This order is not to be sent: its online payment went back to the customer in full."
-msgstr "This order is not to be sent: its online payment went back to the customer in full."
+msgid "This order is not to be sent: its payment went back to the customer in full."
+msgstr "This order is not to be sent: its payment went back to the customer in full."
 
 msgid "This order is not waiting for a payment."
 msgstr "This order is not waiting for a payment."

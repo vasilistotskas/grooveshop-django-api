@@ -19,6 +19,8 @@ import pytest
 from django.core import mail
 from django.utils import timezone
 
+from order.enum.status import PaymentStatus
+from order.models.order import Order
 from shipping_acs import client as acs_client
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.factories import AcsShipmentFactory
@@ -128,6 +130,42 @@ class TestCheckStaleAcsShipments:
         assert len(mail.outbox) == 1
         shipment.refresh_from_db()
         assert shipment.stale_alert_sent is True
+
+    @pytest.mark.parametrize(
+        "payment_status", [PaymentStatus.REFUNDED, PaymentStatus.PENDING]
+    )
+    def test_no_voucher_is_missing_for_an_order_that_ships_nothing(
+        self, operators_configured, payment_status
+    ):
+        """The digest says to issue the voucher now, which is refused for an
+        order whose payment went back. Its twin that is still to be paid in
+        cash is named."""
+        order = courier_cash_order()
+        Order.objects.filter(pk=order.pk).update(payment_status=payment_status)
+        shipment = AcsShipmentFactory(
+            order=order, shipment_state=AcsShipmentState.PENDING_CREATION
+        )
+        AcsShipment.objects.filter(pk=shipment.pk).update(
+            created_at=timezone.now() - timedelta(days=2)
+        )
+
+        named = {"alerted": 1, "ids": [shipment.id]}
+        nobody = {"alerted": 0}
+        assert check_stale_acs_shipments.run() == (
+            nobody if payment_status == PaymentStatus.REFUNDED else named
+        )
+
+    def test_a_voucher_that_exists_is_followed_all_the_same(
+        self, operators_configured
+    ):
+        """Its parcel may have left, whatever became of the payment."""
+        order = courier_cash_order()
+        Order.objects.filter(pk=order.pk).update(
+            payment_status=PaymentStatus.REFUNDED
+        )
+        shipment = _stale_shipment(order=order)
+
+        assert check_stale_acs_shipments.run()["ids"] == [shipment.id]
 
     def test_no_operators_releases_claim(self, open_email_gates):
         shipment = _stale_shipment()

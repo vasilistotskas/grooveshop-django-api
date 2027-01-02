@@ -235,9 +235,12 @@ locks stock.
   / `PENDING`) orders of an `ONLINE` pay way are swept, and such an order was
   never confirmed, so its cancel is silent to the customer (no CANCELED email
   or toast, [§6](emails-and-notifications.md)) while its stock and holds are
-  released; COD and
-  carrier-collected orders are not ([§4.4](payments.md)). A `PENDING` order
-  whose payment FAILED is swept too, `ORDER_AUTO_CANCEL_FAILED_PAYMENT_MINUTES`
+  released. A `PENDING` order whose payment FAILED is swept only if its
+  current pay way is online or missing (a deleted pay way may have been
+  online). One that staff changed to courier cash, carrier collection or a bank
+  transfer ([§4.5](pay-way-change.md)) still expects its payment
+  ([§4.4](payments.md)), so the sweep leaves the order open. A failure qualifies for the sweep
+  `ORDER_AUTO_CANCEL_FAILED_PAYMENT_MINUTES`
   (default 30) after the failure: a failed attempt does not end the payment,
   the shopper may confirm the same PaymentIntent with another card or retry the
   same Viva payment order. Both buckets first read the provider for a payment
@@ -271,7 +274,10 @@ locks stock.
   counts `skipped_open`. The cancel itself is decided on the payment the order
   recorded before the provider was read (`OpenPayment`): under the row lock it
   is refused when another link or intent was recorded meanwhile, and the next
-  run reads that one.
+  run reads that one. It is refused too when staff changed the order's pay way
+  meanwhile: a run reads its orders once and can take minutes. An order whose
+  payment never completed is canceled only if its hold is still over under that
+  lock: staff who changed the pay way and back gave it a new one.
 - **What a client reads.** The order detail (`OrderDetailSerializer`:
   the owner's and staff's `GET /order/{id}`, the guest route
   `GET /order/uuid/{uuid}`, the agent gateway's
@@ -292,7 +298,7 @@ locks stock.
     and `failed_payment_orders`, less `payment_review_orders`; the sweep
     selects its due orders through `swept_orders` itself), so it is
     set for exactly the orders the sweep cancels: a `PENDING` order with a
-    FAILED payment of any pay way (cash on delivery, or none) included, so
+    FAILED payment and no pay way included, so
     it can be set where `paymentHoldExpiresAt` is null. The run is the next
     one in the sweep's crontab
     (`CELERY_BEAT_SCHEDULE`, `payment_hold.SWEEP_ENTRY`) strictly after the

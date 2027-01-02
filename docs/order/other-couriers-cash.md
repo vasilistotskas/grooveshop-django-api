@@ -18,7 +18,7 @@ is the one rule, for the button, its dialog and the write under the order's lock
 | # | Order | Payment | Our own live parcel, paid on delivery | Number the order follows | What staff give | Answer |
 |---|---|---|---|---|---|---|
 | 1 | DELIVERED | PENDING | none | another courier's | the exact amount, the company, its payout's reference | paid and COMPLETED; a `COD_COLLECTION` row under `order-<pk>/<number>` |
-| 1b | DELIVERED, COMPLETED: its card was declined and staff sent it for cash | FAILED | none | any | as row 1 | as row 1 or 1a |
+| 1b | DELIVERED, COMPLETED: its card was declined and staff sent it for cash before the change was [a step of its own](pay-way-change.md) | FAILED | none | any | as row 1 | as row 1 or 1a |
 | 1a | COMPLETED: staff completed it before the cash came | PENDING | none | any | as row 1 | paid, by the same row; it stays COMPLETED, and nothing of completing it happens again |
 | 2 | DELIVERED | PENDING | none | none (the store's driver) | the same | as row 1, under `order-<pk>` |
 | 3 | DELIVERED | PENDING | none: the voucher was canceled | the canceled voucher's | the same | as row 2 |
@@ -53,7 +53,7 @@ Every numbered row is a test in
   back themselves. In the other order (row 17) our courier's report is booked and
   raises the alert.
 - **Staff read why.** The button's dialog, and its answer, say why an order does not
-  take the step any more (`or_say_why_not_confirmed`): a courier can report the
+  take the step any more (`or_say`): a courier can report the
   cash while the page is open.
 - **The provider is `other_courier`** (`OTHER_COURIER_PROVIDER`), never a
   carrier's own code: a carrier's code stands for that carrier's proof.

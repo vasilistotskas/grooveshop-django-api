@@ -63,6 +63,10 @@ def order_viva_codes(order) -> set[str]:
 class VivaPaymentOrders(PaymentProvider):
     """The part of the Viva provider that works on payment orders."""
 
+    @classmethod
+    def issued_references(cls, order: Order) -> list[str]:
+        return order_viva_codes_in_order(order)
+
     #: Retrieve order's ``StateId``: "0 (Pending) 1 (Expired) 2 (Canceled)
     #: 3 (Paid)" (payment-api.yaml).
     STATE_PENDING: ClassVar[int] = 0

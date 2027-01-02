@@ -5,6 +5,8 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from djmoney.money import Money
+
 from order.models.order import Order
 from pay_way.enum.settlement import PaySettlement
 from shipping.enum import ShippingKind
@@ -17,6 +19,42 @@ from shipping_acs.models import (
 )
 
 logger = logging.getLogger(__name__)
+
+#: The ``Acs_Delivery_Products`` code of a parcel the courier takes cash for.
+_COD_PRODUCT = "COD"
+
+
+def takes_cash(order: Order) -> bool:
+    """Whether the ACS courier takes the money for *order* at the door.
+
+    ``COURIER_CASH`` is ACS's case, and only its own. A
+    ``CARRIER_TERMINAL`` pay-way (BoxNow PAY ON THE GO) is settled with
+    another carrier and must never put a COD amount on an ACS voucher;
+    ``supported_settlements`` keeps it out of an ACS order in the first
+    place.
+    """
+    pay_way = order.pay_way
+    return (
+        pay_way is not None
+        and PaySettlement(pay_way.settlement) == PaySettlement.COURIER_CASH
+    )
+
+
+def set_cash(shipment: AcsShipment, *, taken: bool) -> list[str]:
+    """Make the voucher still to be requested for *shipment* one the courier
+    takes cash for, or not, and answer the columns to save. The other delivery
+    products stay. The sum is written as the voucher is requested
+    (``AcsMintClaims._claim_mint``)."""
+    products = [
+        code
+        for product in shipment.delivery_products.split(",")
+        if (code := product.strip()) and code != _COD_PRODUCT
+    ]
+    shipment.delivery_products = ",".join(
+        [_COD_PRODUCT, *products] if taken else products
+    )
+    shipment.cod_amount = Money(0, shipment.cod_amount.currency)
+    return ["delivery_products", "cod_amount", "cod_amount_currency"]
 
 
 def create_shipment_row(
@@ -56,16 +94,6 @@ def create_shipment_row(
     branch_code = payload.get("acs_station_branch", "") or ""
     delivery_kind = order.shipping_kind or kind.value
 
-    pay_way = getattr(order, "pay_way", None)
-    # ACS collects at the door, so ``COURIER_CASH`` is its COD case
-    # — and only its own. A ``CARRIER_TERMINAL`` pay-way (BoxNow PAY
-    # ON THE GO) is settled at a locker machine and must never put
-    # a COD amount on an ACS voucher; ``supported_settlements``
-    # keeps it out of an ACS checkout in the first place.
-    is_cod = bool(
-        pay_way
-        and PaySettlement(pay_way.settlement) == PaySettlement.COURIER_CASH
-    )
     # Default to COD because the contract is COD-only; admins can
     # still override per order via the ``acs_charge_type`` payload
     # key. ``Acs_Delivery_Products="COD"`` only goes on the voucher
@@ -75,7 +103,7 @@ def create_shipment_row(
     cod_payment_way = (
         AcsCodPaymentWay.CASH if charge_type == AcsChargeType.COD else None
     )
-    delivery_products = "COD" if is_cod else ""
+    delivery_products = _COD_PRODUCT if takes_cash(order) else ""
 
     weight_grams = 0
     if items is not None:

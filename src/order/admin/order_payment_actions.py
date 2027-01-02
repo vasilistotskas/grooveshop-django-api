@@ -9,10 +9,12 @@ from django.db import transaction
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext_lazy as _
+from django_stubs_ext import StrOrPromise
 from djmoney.money import Money
 from unfold.dataclasses import ActionDialog
 from unfold.decorators import action
 
+from admin.displays import format_dt
 from admin.responses import hx_redirect
 from order.accounting.chargebacks import (
     ChargebackDecisionError,
@@ -20,6 +22,7 @@ from order.accounting.chargebacks import (
 )
 from order.accounting.credit_allocation import blockers as credit_blockers
 from order.admin import return_refund
+from order.admin.change_pay_way_form import ChangePayWayForm
 from order.admin.confirm_payment_form import ConfirmPaymentForm
 from order.admin.forms import (
     ChargebackDecisionForm,
@@ -28,7 +31,8 @@ from order.admin.forms import (
 )
 from order.admin.order_helpers import OrderAdminHelpers
 from order.enum.payment_transaction import PaymentTransactionKind
-from order.exceptions import PaymentError
+from order.exceptions import PaymentError, PayWayNotChangedError
+from order.lifecycle import pay_way_change
 from order.lifecycle.next_steps import CONFIRM_PAYMENT
 from order.models.order import Order
 from order.models.payment_transaction import PaymentTransaction
@@ -38,35 +42,39 @@ from order.payments.payment_ledger import PaymentLedger
 from order.refunds import refund_reconciliation
 
 
-def or_say_why_not_confirmed(view: Callable[..., HttpResponse]):
-    """Over ``@action``: an order whose payment staff do not confirm (any
-    more: a courier reported it while they had its page open) gets why, which
-    the refused permission of a dialog would not show them."""
+def or_say(why_not: Callable[[Order], StrOrPromise | None]):
+    """Over ``@action``: an order the dialog does not fit (any more: a courier
+    reported its cash, or its customer paid, while staff had its page open)
+    gets why, which the refused permission of a dialog would not show them."""
 
-    @functools.wraps(view)
-    def opened(self, request: HttpRequest, *args, **kwargs) -> HttpResponse:
-        if not self.has_change_permission(request):
-            return view(self, request, *args, **kwargs)
-        order = get_object_or_404(
-            Order.objects.select_related("pay_way"), pk=kwargs["object_id"]
-        )
-        why = OfflineSettlementService.why_not_confirmed(order)
-        if why is None:
-            return view(self, request, *args, **kwargs)
-        if request.method == "GET":
-            return self._say_why_not(request, why, order.pk)
-        self.message_user(request, why, messages.ERROR)
-        return hx_redirect(self._order_change_url(order.pk))
+    def decorate(view: Callable[..., HttpResponse]):
+        @functools.wraps(view)
+        def opened(self, request: HttpRequest, *args, **kwargs) -> HttpResponse:
+            if not self.has_change_permission(request):
+                return view(self, request, *args, **kwargs)
+            order = get_object_or_404(
+                Order.objects.select_related("pay_way", "shipping_provider"),
+                pk=kwargs["object_id"],
+            )
+            why = why_not(order)
+            if why is None:
+                return view(self, request, *args, **kwargs)
+            if request.method == "GET":
+                return self._say_why_not(request, why, order.pk)
+            self.message_user(request, why, messages.ERROR)
+            return hx_redirect(self._order_change_url(order.pk))
 
-    return opened
+        return opened
+
+    return decorate
 
 
 class OrderPaymentActionsMixin(OrderAdminHelpers):
-    """The order admin's payment actions: confirming a payment, refunds,
-    receipt differences and chargebacks, each with the permission it
-    names."""
+    """The order admin's payment actions: confirming a payment, changing how
+    the order is paid, refunds, receipt differences and chargebacks, each with
+    the permission it names."""
 
-    @or_say_why_not_confirmed
+    @or_say(OfflineSettlementService.why_not_confirmed)
     @action(
         description=CONFIRM_PAYMENT,
         icon="payments",
@@ -126,6 +134,87 @@ class OrderPaymentActionsMixin(OrderAdminHelpers):
         return (
             order is not None
             and OfflineSettlementService.why_not_confirmed(order) is None
+        )
+
+    @or_say(pay_way_change.why_not_changed)
+    @action(
+        description=_("Change payment method"),
+        icon="swap_horiz",
+        permissions=["change", "change_pay_way"],
+        dialog=ActionDialog(
+            title=_("Change how this order is paid"),
+            form_class=ChangePayWayForm,
+            form_submit_text=_("Change payment method"),
+        ),
+    )
+    def change_pay_way(
+        self, request: HttpRequest, form, object_id=None, **kwargs
+    ) -> HttpResponse:
+        staff = request.user
+        assert staff.is_authenticated
+        try:
+            change = pay_way_change.change_pay_way(
+                form.order.pk,
+                int(form.cleaned_data["pay_way"]),
+                by=staff.email,
+            )
+        except PayWayNotChangedError as why:
+            self.message_user(request, str(why), messages.ERROR)
+        else:
+            self.log_change(
+                request,
+                change.order,
+                [{"changed": {"fields": ["Payment Method"]}}],
+            )
+            self.message_user(
+                request, self._what_follows(change), messages.SUCCESS
+            )
+        return hx_redirect(self._order_change_url(form.order.pk))
+
+    @staticmethod
+    def _what_follows(change: pay_way_change.PayWayChange) -> StrOrPromise:
+        values = {
+            "order_id": change.order.pk,
+            "pay_way": change.pay_way.display_name,
+            "time": format_dt(change.order.payment_hold_expires_at),
+        }
+        if pay_way_change.is_online(change.pay_way):
+            return (
+                _(
+                    "Order %(order_id)s is now paid with “%(pay_way)s”. Tell "
+                    "the customer to pay it from the order's page until "
+                    "%(time)s."
+                )
+                % values
+            )
+        if change.announced:
+            return (
+                _(
+                    "Order %(order_id)s is now paid with “%(pay_way)s” and "
+                    "confirmed. The customer and your team get its emails."
+                )
+                % values
+            )
+        return (
+            _(
+                "Order %(order_id)s is now paid with “%(pay_way)s”. Tell the "
+                "customer: no email is sent about it."
+            )
+            % values
+        )
+
+    def has_change_pay_way_permission(self, request, object_id=None):
+        """Offered only where it applies
+        (``pay_way_change.why_not_changed``)."""
+        order = (
+            Order.objects.select_related("pay_way", "shipping_provider")
+            .filter(pk=object_id)
+            .first()
+            if object_id is not None
+            else None
+        )
+        return (
+            order is not None and pay_way_change.why_not_changed(order) is None
         )
 
     @action(

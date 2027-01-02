@@ -15,7 +15,11 @@ from phonenumber_field.phonenumber import PhoneNumber
 from core.enum import FloorChoicesEnum, LocationChoicesEnum
 from devtools.factories import ModelFactory
 from order.enum.document_type import OrderDocumentTypeEnum
-from order.enum.status import OrderStatus, PaymentStatus
+from order.enum.status import (
+    PAYMENT_STATUSES_KEEPING_NOTHING,
+    OrderStatus,
+    PaymentStatus,
+)
 from order.factories.item import OrderItemFactory
 from order.models.order import Order
 
@@ -204,8 +208,16 @@ class OrderFactory(ModelFactory[Order]):
             else Money(0, settings.DEFAULT_CURRENCY)
         )
     )
+    # Never a payment that went back or was canceled: such an order is not to
+    # be sent (``Order.ships_nothing``), which a test asks for by name.
     payment_status = factory.LazyFunction(
-        lambda: random.choice([s[0] for s in PaymentStatus.choices])
+        lambda: random.choice(
+            [
+                status.value
+                for status in PaymentStatus
+                if status not in PAYMENT_STATUSES_KEEPING_NOTHING
+            ]
+        )
     )
     payment_id = factory.LazyFunction(
         lambda: f"payment_{fake.uuid4()}" if random.randint(1, 10) > 3 else ""

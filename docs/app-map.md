@@ -285,6 +285,8 @@ overdue, every courier's, `docs/order/other-couriers-cash.md`),
 `src/order/payments/payment_review.py` (`PaymentReviewService`: a payment
 after a cancel, of the wrong amount or with no order),
 `src/order/lifecycle/tracking.py` (`add_tracking_info`),
+`src/order/lifecycle/pay_way_change.py` (how a placed order is paid, changed by
+staff, `docs/order/pay-way-change.md`),
 `src/order/lifecycle/next_steps.py` (an order's next step forward and what it
 sets off, for the order's page and an AI app),
 `src/order/lifecycle/kept_goods.py` (the sale of an order that closed unpaid, or whose

@@ -624,7 +624,7 @@ class CheckoutService:
             # that settle by hosted redirect get their payment_id from
             # the webhook once the shopper has actually paid.
             if PaySettlement(pay_way.settlement) != PaySettlement.ONLINE:
-                order.payment_id = f"offline_{order.uuid}"
+                order.payment_id = order.offline_payment_id
                 order.save(update_fields=["payment_id"])
 
             # Provider-agnostic shipment row creation via the registry.

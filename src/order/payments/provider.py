@@ -78,18 +78,22 @@ class PaymentReading:
 
 @dataclass(frozen=True, slots=True)
 class OpenPayment:
-    """What an order records as its payment, read before a provider call
-    opens a new one: the state, the client-confirmed payment
-    (``payment_id``) and the hosted session (``recorded_checkout_session``).
+    """What an order records as its payment, read before a provider call:
+    the state, the pay way, the client-confirmed payment (``payment_id``) and
+    the hosted session (``recorded_checkout_session``).
 
     Every write of a newly opened hosted session
     (``create_checkout_session``) goes through :meth:`lock_unchanged`, so an
     order has one payable instrument: a request that finds another opened,
-    paid or canceled since it read the order records nothing (#643).
+    paid or canceled since it read the order records nothing (#643). Nor does
+    one that finds another pay way: staff changed it meanwhile
+    (``order.lifecycle.pay_way_change``), and a link opened now would be a
+    second way to pay.
     """
 
     status: str
     payment_status: str
+    pay_way_id: int | None
     payment_id: str
     checkout_session: str | None
 
@@ -106,6 +110,7 @@ class OpenPayment:
         return cls(
             status=order.status,
             payment_status=order.payment_status,
+            pay_way_id=order.pay_way_id,
             payment_id=order.payment_id or "",
             checkout_session=provider.recorded_checkout_session(
                 order.metadata or {}
@@ -117,7 +122,8 @@ class OpenPayment:
     ) -> Order | None:
         """The order's row, locked, if nothing of this changed since it
         was read; ``None`` when another payment was recorded, or the order
-        was paid or canceled, meanwhile. Call inside ``transaction.atomic``.
+        was paid, canceled or given another pay way, meanwhile. Call inside
+        ``transaction.atomic``.
         """
 
         locked = OrderModel.objects.select_for_update().get(pk=order.pk)
@@ -240,6 +246,12 @@ class PaymentProvider(ABC):
         another one opened a session meanwhile."""
         return None
 
+    @classmethod
+    def issued_references(cls, order: Order) -> list[str]:
+        """Every reference of this provider the order records, by which its
+        events name a payment of it (``order.payments.retired_payments``)."""
+        return []
+
     def live_checkout_session(self, order: Order) -> LiveCheckoutSession | None:
         """The order's hosted session that can still be paid, if any.
 
@@ -286,8 +298,9 @@ class PaymentProvider(ABC):
 
     def read_payment(self, order: Order) -> PaymentReading:
         """Where the payment of the unpaid *order* stands now, for a
-        changed checkout that would replace the order
-        (``order.checkout.supersede``). Changes nothing.
+        changed checkout that would replace the order, or staff who change
+        its pay way (``order.checkout.supersede.end_payments``). Changes
+        nothing.
 
         Raises ``PaymentStatusUnavailableError`` when the provider cannot
         say. Never call it, nor :meth:`end_payment`, with a row locked. A

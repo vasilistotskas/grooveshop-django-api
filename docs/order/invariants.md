@@ -11,6 +11,8 @@ the linked section or the originating commit's message.
 | Invariant | Anchor |
 |---|---|
 | No carrier mint while `Order.awaits_online_payment` (`ShipmentAwaitingPaymentError`), nor for an order that ships nothing (`Order.ships_nothing`, `ShipmentNotNeededError`), nor a new one for a parcel that goes another way (`shipping.voucher_requests.may_request`, `VoucherNotRequestedError`) | [§5](shipping.md) |
+| A voucher never asks for cash on an order that owes nothing, for either courier (`AcsMintClaims._claim_mint`, `BoxNowShipmentCreation._claim`, on the order read under the mint's lock) | [§5](shipping.md) (#1565) |
+| The pay way of a placed order is changed only by `order.lifecycle.pay_way_change.change_pay_way`: the old payment is ended at its provider first, with nothing locked, and one that landed, may land or cannot be read refuses the change; the order is then confirmed and its voucher follows, in the transaction that writes it. Whoever decides on a payment read before a lock compares the pay way too (`OpenPayment`) | [§4.5](pay-way-change.md) (#1565, #1566) |
 | A payment-success handler checks `is_payment_after_cancel` BEFORE its settled-state guard | [§2.2](state-machines.md) |
 | A second payment on an already paid order keeps the first `payment_id`, flags `Order.overcharged_at` and alerts ops once; nothing is refunded automatically | [§7.3](payment-ledger.md) |
 | A placed order's lines (product, quantity, price) are read-only in every admin surface; the name and SKU on an invoice, email or API line are the line's own snapshot | [§3.7](creation-records.md) |

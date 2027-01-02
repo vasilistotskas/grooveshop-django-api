@@ -17,7 +17,7 @@ same.
 
 | The order | Its emails |
 |---|---|
-| A card order nobody paid | none: it was never announced |
+| A card order nobody paid | none: it was never announced. Once staff change it to cash or a transfer ([§4.5](pay-way-change.md)) it is, and the next row applies |
 | Placed and standing: cash on delivery, transfer, BOX NOW pay on the go, or a card that was paid | its confirmation (`order.received`, or `order.payment_confirmed` once a card payment went through) |
 | Its payment went back in full | no confirmation: "waiting for payment" or "payment confirmed" would not be true |
 | Shipped, with a tracking number of a voucher that stands | `order.shipped` |

@@ -14,13 +14,18 @@ from django_stubs_ext import StrOrPromise
 from loyalty.services import LoyaltyService
 from order.accounting.mydata import config as mydata_config
 from order.enum.document_type import OrderDocumentTypeEnum
-from order.enum.status import OrderStatus, PaymentStatus
+from order.enum.status import (
+    SETTLED_PAYMENT_STATUSES,
+    OrderStatus,
+    PaymentStatus,
+)
 from order.lifecycle.confirmation import payment_went_through
 from order.lifecycle.service import ALLOWED_TRANSITIONS
 from order.models.order import Order
 from order.payments.offline_settlement import OfflineSettlementService
 from order.payments.payment_ledger import PaymentLedger
 from order.tasks.shipping_email import shipping_email_settled
+from shipping.services import ShippingService
 from shipping.voucher_requests import REQUEST_WILL_BE_DROPPED, drops_a_request
 
 #: The button that records money no provider or courier of ours reports.
@@ -57,12 +62,27 @@ def why_not_sent(order: Order) -> StrOrPromise | None:
         return None
     if order.payment_status == PaymentStatus.REFUNDED:
         return _(
-            "This order is not to be sent: its online payment went back to "
-            "the customer in full."
+            "This order is not to be sent: its payment went back to the "
+            "customer in full."
         )
     return _(
         "This order is not to be sent: its online payment was canceled and "
         "nothing was collected."
+    )
+
+
+def voucher_to_cancel(order: Order) -> StrOrPromise | None:
+    """What staff do about the courier voucher of an order that is not to be
+    sent (:func:`why_not_sent`), or ``None``: nothing cancels it by itself,
+    and its courier delivers the parcel and collects what the voucher says."""
+    if why_not_sent(order) is None or not ShippingService.has_live_voucher(
+        order
+    ):
+        return None
+    return _(
+        "The order has a courier voucher, or one was just asked for. Cancel it "
+        "on the order's courier shipment, so that no parcel leaves and no "
+        "courier asks the customer for cash."
     )
 
 
@@ -101,8 +121,10 @@ def payment_note(order: Order) -> StrOrPromise:
         )
     if order.payment_status == PaymentStatus.REFUNDED:
         return _("Its payment went back to the customer.")
+    # A card that was refused before the order was sent for cash says nothing
+    # of the cash.
     if (
-        order.payment_status == PaymentStatus.PENDING
+        order.payment_status not in SETTLED_PAYMENT_STATUSES
         and order.pay_way is not None
         and order.pay_way.is_collected_on_delivery
     ):

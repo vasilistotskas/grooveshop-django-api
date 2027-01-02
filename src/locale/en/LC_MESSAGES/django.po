@@ -895,6 +895,10 @@ msgid "%(outcome)s (chargeback %(chargeback)s)"
 msgstr "%(outcome)s (chargeback %(chargeback)s)"
 
 #, python-format
+msgid "%(pay_way)s (switched off at checkout)"
+msgstr "%(pay_way)s (switched off at checkout)"
+
+#, python-format
 msgid "%(pay_way)s blocked on %(provider)s/%(kind)s"
 msgstr "%(pay_way)s blocked on %(provider)s/%(kind)s"
 
@@ -1548,6 +1552,9 @@ msgstr "A path of your store, like /products/12/blue-shoes. Anyone can see the l
 
 msgid "A payment for this order was received and is being confirmed. Do not pay again."
 msgstr "A payment for this order was received and is being confirmed. Do not pay again."
+
+msgid "A payment that is not this order's total arrived for it, so its payment method does not change any more. Keep the order and settle the difference with the customer, or give the money back, cancel the order and ask the customer to place it again."
+msgstr "A payment that is not this order's total arrived for it, so its payment method does not change any more. Keep the order and settle the difference with the customer, or give the money back, cancel the order and ask the customer to place it again."
 
 msgid "A person decides this in the store admin, not an AI app."
 msgstr "A person decides this in the store admin, not an AI app."
@@ -4688,6 +4695,10 @@ msgstr "Change a published blog post"
 msgid "Change an order's status and add its tracking, each after you confirm it in the store admin (the customer is emailed)"
 msgstr "Change an order's status and add its tracking, each after you confirm it in the store admin (the customer is emailed)"
 
+#
+msgid "Change how this order is paid"
+msgstr "Change how this order is paid"
+
 msgid "Change in quantity (positive for increment, negative for decrement)"
 msgstr "Change in quantity (positive for increment, negative for decrement)"
 
@@ -4696,6 +4707,10 @@ msgstr "Change my password"
 
 msgid "Change password"
 msgstr "Change password"
+
+#
+msgid "Change payment method"
+msgstr "Change payment method"
 
 msgid "Change the products you have and create new ones: prices, stock, texts, codes, categories, brands, attributes, variations, tags and pictures. First you see what the file would do. Nothing changes until you apply it."
 msgstr "Change the products you have and create new ones: prices, stock, texts, codes, categories, brands, attributes, variations, tags and pictures. First you see what the file would do. Nothing changes until you apply it."
@@ -12858,6 +12873,10 @@ msgstr "New order placed — #%(order_id)s"
 msgid "New order — #{order_id}"
 msgstr "New order — #{order_id}"
 
+#
+msgid "New payment method"
+msgstr "New payment method"
+
 msgid "New price"
 msgstr "New price"
 
@@ -13123,6 +13142,9 @@ msgstr "No orders in this period"
 
 msgid "No orders yet"
 msgstr "No orders yet"
+
+msgid "No other payment method of your store fits this order as it is now. The order's courier must take it, and an online payment needs a pending order without a voucher and with time left to pay."
+msgstr "No other payment method of your store fits this order as it is now. The order's courier must take it, and an online payment needs a pending order without a voucher and with time left to pay."
 
 #, python-format
 msgid "No other receipt is issued. %(why)s"
@@ -13516,8 +13538,32 @@ msgstr "Nothing to issue"
 msgid "Nothing was changed: order %(order_id)s is not as it was when you opened it. It is now “%(status)s” and its payment “%(payment)s”."
 msgstr "Nothing was changed: order %(order_id)s is not as it was when you opened it. It is now “%(status)s” and its payment “%(payment)s”."
 
+msgid "Nothing was changed: the customer has paid this order online. The payment is recorded and the order goes on as paid."
+msgstr "Nothing was changed: the customer has paid this order online. The payment is recorded and the order goes on as paid."
+
+#
+msgid "Nothing was changed: the customer may be paying online right now. Try again in a few minutes."
+msgstr "Nothing was changed: the customer may be paying online right now. Try again in a few minutes."
+
+#, python-format
+msgid "Nothing was changed: the customer may still pay on the payment page they opened, and your store has no connection to its provider any more to end it. Try again after %(time)s, when the page no longer works."
+msgstr "Nothing was changed: the customer may still pay on the payment page they opened, and your store has no connection to its provider any more to end it. Try again after %(time)s, when the page no longer works."
+
+msgid "Nothing was changed: the customer submitted an online payment that takes days to be confirmed. The order waits for its result."
+msgstr "Nothing was changed: the customer submitted an online payment that takes days to be confirmed. The order waits for its result."
+
+#
+msgid "Nothing was changed: the order changed while its payment was being checked. Look at it as it is now and try again."
+msgstr "Nothing was changed: the order changed while its payment was being checked. Look at it as it is now and try again."
+
 msgid "Nothing was changed: the order is not as it was when you opened the window. Open it again."
 msgstr "Nothing was changed: the order is not as it was when you opened the window. Open it again."
+
+msgid "Nothing was changed: the payment provider did not answer, so it is not known whether the customer has paid. Try again in a few minutes."
+msgstr "Nothing was changed: the payment provider did not answer, so it is not known whether the customer has paid. Try again in a few minutes."
+
+msgid "Nothing was changed: this payment method does not fit the order as it is now. Open the dialog again and choose one of those it shows."
+msgstr "Nothing was changed: this payment method does not fit the order as it is now. Open the dialog again and choose one of those it shows."
 
 #, python-format
 msgid "Nothing was done: the order has receipt %(receipt)s now, and had none when the window was opened. Open it again."
@@ -14253,6 +14299,18 @@ msgstr "Order %(order)s - %(product)s × %(quantity)s"
 #, python-format
 msgid "Order %(order_id)s is marked paid."
 msgstr "Order %(order_id)s is marked paid."
+
+#, python-format
+msgid "Order %(order_id)s is now paid with “%(pay_way)s” and confirmed. The customer and your team get its emails."
+msgstr "Order %(order_id)s is now paid with “%(pay_way)s” and confirmed. The customer and your team get its emails."
+
+#, python-format
+msgid "Order %(order_id)s is now paid with “%(pay_way)s”. Tell the customer to pay it from the order's page until %(time)s."
+msgstr "Order %(order_id)s is now paid with “%(pay_way)s”. Tell the customer to pay it from the order's page until %(time)s."
+
+#, python-format
+msgid "Order %(order_id)s is now paid with “%(pay_way)s”. Tell the customer: no email is sent about it."
+msgstr "Order %(order_id)s is now paid with “%(pay_way)s”. Tell the customer: no email is sent about it."
 
 #, python-format
 msgid "Order %(order_id)s marked as canceled"
@@ -21103,6 +21161,10 @@ msgstr "The customer is not eligible for this promotion"
 msgid "The customer is not emailed that it shipped until a tracking number is added."
 msgstr "The customer is not emailed that it shipped until a tracking number is added."
 
+#
+msgid "The customer is not told of the change: tell them yourself."
+msgstr "The customer is not told of the change: tell them yourself."
+
 msgid "The customer is not told of this step."
 msgstr "The customer is not told of this step."
 
@@ -21131,6 +21193,9 @@ msgstr "The customer pays"
 
 msgid "The customer sees the name and the number, without a link to the parcel's page."
 msgstr "The customer sees the name and the number, without a link to the parcel's page."
+
+msgid "The customer submitted an online payment that takes days to be confirmed, and your store cannot ask its provider any more how it ended, so the payment method does not change. Look for it in the provider's own dashboard. If nothing was paid, cancel the order and ask the customer to place it again."
+msgstr "The customer submitted an online payment that takes days to be confirmed, and your store cannot ask its provider any more how it ended, so the payment method does not change. Look for it in the provider's own dashboard. If nothing was paid, cancel the order and ask the customer to place it again."
 
 msgid "The customer this code was assigned to deleted their account. Assign it again before you switch it on."
 msgstr "The customer this code was assigned to deleted their account. Assign it again before you switch it on."
@@ -21962,6 +22027,9 @@ msgstr "The old pictures of a product go once all its new ones are stored."
 msgid "The online feature asks for purchase number %(number)s and the email address of this receipt."
 msgstr "The online feature asks for purchase number %(number)s and the email address of this receipt."
 
+msgid "The online payment the customer may have opened is ended first, so that they cannot pay twice. If they have paid, or are paying now, nothing changes and you read why."
+msgstr "The online payment the customer may have opened is ended first, so that they cannot pay twice. If they have paid, or are paying now, nothing changes and you read why."
+
 msgid "The order already has a tracking number, so no voucher is requested for it. If that number is wrong and the parcel is still here, clear the number on the order, then ask for the voucher on the order's courier shipment."
 msgstr "The order already has a tracking number, so no voucher is requested for it. If that number is wrong and the parcel is still here, clear the number on the order, then ask for the voucher on the order's courier shipment."
 
@@ -21980,6 +22048,13 @@ msgstr "The order could not be created."
 
 msgid "The order counts as delivered and paid from now on, and its sale counts in this month's turnover."
 msgstr "The order counts as delivered and paid from now on, and its sale counts in this month's turnover."
+
+#
+msgid "The order has a courier voucher, or one was just asked for, that collects what its payment method says now. Cancel the voucher first, then change the payment method."
+msgstr "The order has a courier voucher, or one was just asked for, that collects what its payment method says now. Cancel the voucher first, then change the payment method."
+
+msgid "The order has a courier voucher, or one was just asked for. Cancel it on the order's courier shipment, so that no parcel leaves and no courier asks the customer for cash."
+msgstr "The order has a courier voucher, or one was just asked for. Cancel it on the order's courier shipment, so that no parcel leaves and no courier asks the customer for cash."
 
 msgid "The order has a courier voucher, so it takes no other tracking number. If the parcel goes another way, cancel the voucher first."
 msgstr "The order has a courier voucher, so it takes no other tracking number. If the parcel goes another way, cancel the voucher first."
@@ -22159,8 +22234,16 @@ msgstr "The payment is disputed, so do not refund it now: the buyer's bank may r
 msgid "The payment method is free once the products, after discounts and excluding shipping, reach this amount. Free shipping is judged on the same value."
 msgstr "The payment method is free once the products, after discounts and excluding shipping, reach this amount. Free shipping is judged on the same value."
 
+#
+msgid "The payment of this order is already recorded, so its payment method does not change any more."
+msgstr "The payment of this order is already recorded, so its payment method does not change any more."
+
 msgid "The payment of this order is already recorded. If a second courier company collected cash for it too, the customer paid twice: give that amount back to them."
 msgstr "The payment of this order is already recorded. If a second courier company collected cash for it too, the customer paid twice: give that amount back to them."
+
+#
+msgid "The payment of this order went back to the customer, so nothing is due for it."
+msgstr "The payment of this order went back to the customer, so nothing is due for it."
 
 msgid "The payment of this order went back to the customer, so nothing is due for it. If a courier company that does not report to the platform collected cash for it since, that cash is not recorded here. Give it back to them, or, if they kept the goods, issue a receipt for it yourself."
 msgstr "The payment of this order went back to the customer, so nothing is due for it. If a courier company that does not report to the platform collected cash for it since, that cash is not recorded here. Give it back to them, or, if they kept the goods, issue a receipt for it yourself."
@@ -23661,6 +23744,10 @@ msgstr "This order has not been paid yet."
 msgid "This order is %(current)s and can move to: %(allowed)s."
 msgstr "This order is %(current)s and can move to: %(allowed)s."
 
+#
+msgid "This order is closed, so its payment method does not change."
+msgstr "This order is closed, so its payment method does not change."
+
 msgid "This order is no longer open for payment."
 msgstr "This order is no longer open for payment."
 
@@ -23670,8 +23757,8 @@ msgstr "This order is not configured for online payments."
 msgid "This order is not to be sent: its online payment was canceled and nothing was collected."
 msgstr "This order is not to be sent: its online payment was canceled and nothing was collected."
 
-msgid "This order is not to be sent: its online payment went back to the customer in full."
-msgstr "This order is not to be sent: its online payment went back to the customer in full."
+msgid "This order is not to be sent: its payment went back to the customer in full."
+msgstr "This order is not to be sent: its payment went back to the customer in full."
 
 msgid "This order is not waiting for a payment."
 msgstr "This order is not waiting for a payment."
@@ -25702,6 +25789,9 @@ msgstr "What the import would also create or rename"
 msgid "What the offer is for one piece of this product in a cart of its own, and so what a client may say of it. PRICE: that cart gets it, and ``price`` says what the piece costs. OUTDONE: another offer gives that cart as much or more, and the checkout refuses this one. UNAVAILABLE: the product cannot be bought now. TERMS: it asks for more than one piece, takes nothing off one, or is no price of a product. Only with TERMS may a client say the offer's own percentage, amount or name, which can claim one."
 msgstr "What the offer is for one piece of this product in a cart of its own, and so what a client may say of it. PRICE: that cart gets it, and ``price`` says what the piece costs. OUTDONE: another offer gives that cart as much or more, and the checkout refuses this one. UNAVAILABLE: the product cannot be bought now. TERMS: it asks for more than one piece, takes nothing off one, or is no price of a product. Only with TERMS may a client say the offer's own percentage, amount or name, which can claim one."
 
+msgid "What the order costs stays as it is: no fee of a payment method is added or taken off."
+msgstr "What the order costs stays as it is: no fee of a payment method is added or taken off."
+
 msgid "What the owner can still withdraw from an order"
 msgstr "What the owner can still withdraw from an order"
 
@@ -26310,6 +26400,14 @@ msgstr "With a comma between them."
 
 msgid "With a courier and a tracking number, the customer is emailed both, unless your store turned that email off."
 msgstr "With a courier and a tracking number, the customer is emailed both, unless your store turned that email off."
+
+#
+msgid "With a payment on delivery or a bank transfer, the order is confirmed at once: the customer gets the email that you received it, and your team the email of a new order. If it goes with a courier, its voucher is asked for."
+msgstr "With a payment on delivery or a bank transfer, the order is confirmed at once: the customer gets the email that you received it, and your team the email of a new order. If it goes with a courier, its voucher is asked for."
+
+#, python-format
+msgid "With an online payment, the customer pays from the order's page until %(time)s. After that, an unpaid order is canceled. No email tells them: tell them yourself."
+msgstr "With an online payment, the customer pays from the order's page until %(time)s. After that, an unpaid order is canceled. No email tells them: tell them yourself."
 
 msgid "With errors"
 msgstr "With errors"

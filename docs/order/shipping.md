@@ -20,18 +20,17 @@ Rules both carriers share:
   `Order.awaits_online_payment` holds — checked on the order row loaded
   under the shipment lock. That is an online pay way whose payment is not
   settled (`SETTLED_PAYMENT_STATUSES`): an order paid and then partly
-  refunded still gets its voucher (#649). An online-paid voucher carries no COD amount,
-  so a voucher minted for an unpaid card order would hand the goods over
-  for free (prod order 304 was one admin click away, 2026-09-24). The
+  refunded still gets its voucher (#649). The voucher of an order that
+  owes nothing asks for no cash (#1565), and that of an unpaid card order
+  would hand the goods over for free (prod order 304, 2026-09-24). The
   tasks return `{"status": "awaiting_payment"}` with no retry and no
   alert; the admin buttons ("Issue ACS voucher now", "Create BoxNow
   parcel now") refuse with a message, because the task's refusal never
   reaches the page.
 - **No shipment for an order that ships nothing.** `Order.ships_nothing`
   (`order.managers.order.ships_nothing_q`): the order is CANCELED or
-  REFUNDED, or it was paid online and the store keeps nothing of the
-  payment (`PAYMENT_STATUSES_KEEPING_NOTHING`: a full refund leaves the
-  order PROCESSING). Both mint choke points raise
+  REFUNDED, its payment went back whole, whatever its pay way (the order
+  stays PROCESSING), or its online payment was canceled. Both mint choke points raise
   `shipping.exceptions.ShipmentNotNeededError` for it (ACS also for a
   shipment it retired, `shipping_acs.attention.needs_no_voucher`; BOX NOW
   first finishes a canceled order's cancel), the tasks return

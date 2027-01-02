@@ -19,6 +19,7 @@ from order.payments import viva_settlement
 from order.payments.ledger_entries import LedgerEntries
 from order.payments.payment_events import publish_payment_status
 from order.payments.provider import alpha_currency, provider_amount
+from order.payments.retired_payments import is_retired
 from order.payments.viva_provider import (
     VivaWalletPaymentProvider,
 )
@@ -115,6 +116,13 @@ def _handle_payment_failed(order, event_data, transaction_id, *, reported=None):
         order.id,
     )
 
+    if reported is None:
+        reported = (
+            viva_settlement.retrieve_transaction(transaction_id)
+            if transaction_id
+            else (None, {})
+        )
+
     # Verify FIRST, settled-guard second. The multi-tenant candidate loop
     # rests on one invariant: a tenant that does not own the transaction
     # cannot answer anything but 500, because Retrieve-Transaction fails
@@ -144,6 +152,18 @@ def _handle_payment_failed(order, event_data, transaction_id, *, reported=None):
             "payment_status already %s",
             order.id,
             order.payment_status,
+        )
+        return VivaWebhookEvent.OUTCOME_SKIPPED
+
+    # Nor may an attempt on a page from before staff changed its pay way
+    # (``order.payments.retired_payments``). The page is the one Viva names
+    # for the transaction, never the one the event does.
+    _status, verified_data = reported
+    if is_retired(order, verified_data["order_code"]):
+        logger.info(
+            "Ignoring payment_failed (Viva) for order %s: its pay way was "
+            "changed since",
+            order.id,
         )
         return VivaWebhookEvent.OUTCOME_SKIPPED
 

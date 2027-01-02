@@ -66,16 +66,27 @@ def for_nothing_q() -> Q:
 
 
 def ships_nothing_q(prefix: str = "") -> Q:
-    """Orders no parcel is to leave for: canceled, or refunded as an order
-    (``ORDER_STATUSES_SHIPPING_NOTHING``), or paid online and the store
-    keeps nothing of the payment (``PAYMENT_STATUSES_KEEPING_NOTHING``),
-    whatever their own status. Online only: a cash or terminal payment is
-    collected when the parcel arrives, so before it leaves it has nothing
-    to have gone back. ``prefix`` reaches the order from a related model
-    (``"order__"``). The database form of ``Order.ships_nothing``."""
-    return Q(**{f"{prefix}status__in": ORDER_STATUSES_SHIPPING_NOTHING}) | (
-        Q(**{f"{prefix}pay_way__settlement": PaySettlement.ONLINE})
-        & Q(**{f"{prefix}payment_status__in": PAYMENT_STATUSES_KEEPING_NOTHING})
+    """Orders no parcel is to leave for, whatever their own status:
+
+    * canceled, or refunded as an order (``ORDER_STATUSES_SHIPPING_NOTHING``);
+    * paid, and the payment went back whole, whatever the pay way: an order
+      for cash can have been paid online before its parcel left
+      (``order.lifecycle.pay_way_change``), and a transfer comes before the
+      parcel;
+    * to be paid online, and the payment was canceled. Online only: that of a
+      cash order is canceled when its parcel came back uncollected.
+
+    ``prefix`` reaches the order from a related model (``"order__"``). The
+    database form of ``Order.ships_nothing``."""
+    return (
+        Q(**{f"{prefix}status__in": ORDER_STATUSES_SHIPPING_NOTHING})
+        | Q(**{f"{prefix}payment_status": PaymentStatus.REFUNDED})
+        | Q(
+            **{
+                f"{prefix}pay_way__settlement": PaySettlement.ONLINE,
+                f"{prefix}payment_status": PaymentStatus.CANCELED,
+            }
+        )
     )
 
 

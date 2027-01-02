@@ -24,7 +24,7 @@ from datetime import UTC, datetime, timedelta
 from celery.schedules import crontab
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
-from django.db.models import DateTimeField, ExpressionWrapper, F, QuerySet
+from django.db.models import DateTimeField, ExpressionWrapper, F, Q, QuerySet
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
@@ -296,7 +296,11 @@ def unpaid_online_orders() -> QuerySet[Order]:
 
 
 def failed_payment_orders() -> QuerySet[Order]:
-    """PENDING orders whose last payment attempt failed, of any pay way.
+    """PENDING orders with a failed online payment or a missing pay way.
+
+    A missing pay way can be a deleted online method. With an explicit
+    offline method the store still expects payment outside checkout: staff
+    changed it (``order.lifecycle.pay_way_change``).
 
     The sweep's second bucket: a failed attempt does not end the payment
     (another card on the same PaymentIntent, a retry on the same Viva
@@ -304,7 +308,9 @@ def failed_payment_orders() -> QuerySet[Order]:
     ``ORDER_AUTO_CANCEL_FAILED_PAYMENT_MINUTES`` for one.
     """
     return Order.objects.filter(
-        status=OrderStatus.PENDING, payment_status=PaymentStatus.FAILED
+        Q(pay_way__isnull=True) | Q(pay_way__settlement=PaySettlement.ONLINE),
+        status=OrderStatus.PENDING,
+        payment_status=PaymentStatus.FAILED,
     )
 
 

@@ -38,8 +38,10 @@ Exception Hierarchy:
         ├── CheckoutSessionFailedError
         ├── OrderChangedDuringPaymentError
         ├── PaymentInProgressError
+        │   └── PaymentUnreadableError
         ├── PaymentStatusUnavailableError
         │   └── ProviderTransactionUnknownError
+        ├── PayWayNotChangedError
         └── WebhookVerificationError
 """
 
@@ -803,6 +805,18 @@ class PaymentInProgressError(PaymentError):
     twice. The client asks again a little later
     (``create_checkout_session``'s 409 ``payment_in_progress``).
     """
+
+
+class PaymentUnreadableError(PaymentInProgressError):
+    """Raised where a payment must be ended and its provider did not answer
+    in time: a payment may have been made, so nobody acts as if none was
+    (``order.checkout.supersede.end_payments``)."""
+
+
+class PayWayNotChangedError(PaymentError):
+    """Raised when the pay way of an order stays as it is
+    (``order.lifecycle.pay_way_change``). Its text is for staff: why, and what
+    to do about it."""
 
 
 class OrderHasNoPaymentError(PaymentError):

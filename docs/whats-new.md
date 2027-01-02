@@ -1,201 +1,141 @@
-# What's New (`releases`)
+# What's New
 
-Store staff see a plain-words What's New feed inside the admin. Entries live as
-bilingual YAML files committed in each service repository (`whats-new/<slug>.yaml`)
-and are synced into Django when their release is live in an environment.
+Store staff see a plain-words "What's new" feed in the admin. Read this when you write an entry, declare
+one in a pull request, or change how entries are checked, synced or shown.
 
-## Pipeline
+An entry is a bilingual YAML file, `whats-new/<slug>.yaml`, in the repository that completes the change for
+its users. It reaches the admin when its release is live in an environment.
 
-1. A feature PR adds one YAML file under `whats-new/<slug>.yaml` in the
-   repository that completes the change for its users.
-2. CI validates the YAML file against `whats-new/entry.schema.json` and the
-   canonical terminology glossary `whats-new/glossary.yaml`.
-3. When a deployment becomes live, the deployment recorder sends the full
-   desired state for that environment to `PUT /api/v1/internal/releases/sync`.
-4. Django validates every entry in memory against the generated schema, upserts
-   `Release` and `WhatsNewEntry` rows in a single transaction, and withdraws any
-   entry absent from the batch.
+## Write an entry
 
-## Entry file and generated schema
+```yaml
+kind: fixed
+area: content
+audience: staff
+feature: blog
+el:
+  title: Μια νέα σειρά άρθρων αποθηκεύεται
+  body: Η προσθήκη μιας νέας σειράς στο Blog έβγαζε σφάλμα. Τώρα αποθηκεύεται.
+en:
+  title: A new series of blog posts is saved
+  body: Adding a new series to the blog ended in an error. It is saved now.
+```
 
-- Schema builder: `src/releases/schema.py` (`build_entry_schema`,
-  `render_entry_schema`).
-- Management command: `src/releases/management/commands/whats_new_schema.py`
-  (`uv run python manage.py whats_new_schema`), which writes the committed
-  `whats-new/entry.schema.json`.
-- Freshness test: `tests/unit/releases/test_schema.py` fails whenever the
-  committed `whats-new/entry.schema.json` drifts from the live enums,
-  `settings.LANGUAGES`, or `tenant.features.STORE_FEATURES`.
-- Terminology glossary: `whats-new/glossary.yaml`.
+| Key | Required | Value |
+|---|---|---|
+| `kind` | yes | `new`, `improved`, `fixed` or `removed` |
+| `area` | yes | The admin sidebar section: `releases.enum.Area` |
+| `audience` | yes | The lowest role that can use the change: `staff`, `admin`, `owner`, or `platform` for the control plane |
+| `feature` | yes | A `STORE_FEATURES` key, or `null` |
+| `el`, `en` | yes | One `{title, body}` for each `settings.LANGUAGES` code. Plain text, title at most 80 characters, body at most 280 |
+| `guide` | no | The English admin-guide path, `/admin/...` |
+| `requires` | no | `<repo>#<n>` of pull requests that must be live too |
 
-Required keys: `kind`, `area`, `audience`, `feature` (a `STORE_FEATURES` key or
-`null`), and one `{title, body}` object for every code in `settings.LANGUAGES`
-(`title` <= 80 chars, `body` <= 280 chars, plain text). Optional keys: `guide`
-(English admin-guide path `/admin/...`) and `requires` (list of `<repo>#<pr>`
-dependencies). Extra keys are rejected.
+Extra keys are rejected. The schema is `whats-new/entry.schema.json`, and `whats-new/glossary.yaml` fixes the
+Greek words for product terms.
 
-## Models and read watermark
+- **Use the glossary.** When the English text uses a glossary term, the Greek text must use its Greek form.
+- **No placeholders** (`TODO`, `TBD`, `XXX`, lorem ipsum) in a title or body.
+- The file name is lower-case words joined by `-`, unique in the folder.
+- `requires` may name only `grooveshop-django-api`, `grooveshop-storefront-ui-node-nuxt`,
+  `grooveshop-agent-gateway` and `grooveshop-media-stream`. The publisher holds an entry until it sees that
+  repository's live tag, and a workflow token cannot read the private repositories.
 
-- `src/releases/models.py`: `Release` and `WhatsNewEntry` (parler
-  `TranslatableModel` with `WhatsNewEntryTranslation`), registered in
-  `SHARED_APPS` only (`src/settings/application.py`), living in the `public`
-  schema. `feature` stores `""` when un-gated (ingest maps JSON `null` to `""`)
-  to keep string columns non-nullable.
-- `src/releases/enum.py`: `Environment`, `Service`, `Kind`, `Area` (reusing the
-  sidebar section strings from `src/admin/navigation.py`), `Audience`, and
-  `STORE_FEATURE_CHOICES`.
-- `src/releases/managers.py`: `ReleaseManager` and `WhatsNewEntryManager`
-  (`for_list()` prefetches translations and `release`; `live()` filters
-  `withdrawn_at__isnull=True`).
-- Read watermark: `UserAccount.whats_new_seen_at` in `src/user/models/account.py`
-  (`DateTimeField(default=timezone.now, db_default=Now())`). Existing accounts
-  receive the migration timestamp; new accounts start with nothing unread.
+CI runs `scripts/whats_new_check.py` (with `--check-prs`, each `requires` must exist).
 
-## Sync endpoint
+## Declare it in the pull request
 
-- Path: `PUT /api/v1/internal/releases/sync`
-- Source: `src/releases/sync.py` (`sync_releases_payload`,
-  `handle_sync_request`), `src/releases/views.py`, `src/releases/urls.py`, and
-  the pre-tenant route table in `src/tenant/internal.py`
-  (`InternalRoutesMiddleware`).
-- Auth: `X-Internal-Token` header compared in constant time on bytes against
-  `settings.RELEASES_SYNC_SECRET` (`src/settings/domain.py`) via
-  `tenant.internal.is_internal_caller`. Missing/wrong token or an empty secret
-  answers 404 so the endpoint does not advertise itself. Excluded from
-  `schema.yml`.
-- Environment check: `src/releases/environment.py` (`expected_sync_environment`).
-  In `production` and `staging`, the body's `environment` must match
-  `settings.SYSTEM_ENV`; in `dev` and `ci`, either enum value is accepted.
-- Atomicity: every entry is validated before any write. The first error returns
-  `422` with `{detail, code: "invalid_entry", entry: <id or null>}` and applies
-  nothing. On success, returns `204`.
-- Lifecycle:
-  - New `entry_id`: created with `published_at = now` and `release` pointing to
-    its service's current `Release`.
-  - Existing `entry_id`: fields and every `settings.LANGUAGES` translation are
-    updated; `published_at` and `release` stay untouched.
-  - Absent `entry_id`: `withdrawn_at` is set to `now` once (subsequent syncs do
-    not overwrite it).
-  - Returning `entry_id`: `withdrawn_at` is cleared while `published_at` stays
-    untouched.
+A pull request titled `feat`, `fix` or `perf` has exactly one of these lines in its body, with nothing after
+it. Other titles need none.
 
-## Visibility rule and unread count
+| Line | When |
+|---|---|
+| `What's new: whats-new/<slug>.yaml` | The entry is in this PR. The file must be among its changed files |
+| `What's new: in <repo>#<number>` | The entry is in another GrooveShop PR |
+| `What's new: none` | Store staff will not notice the change |
 
-- Source: `src/releases/visibility.py` (`visible_entries(request)`,
-  `unread_count(request)`).
-- An entry is visible when:
-  1. `withdrawn_at` is null and `environment` matches `active_environment()`.
-  2. `audience` is at or below the user's role in the current store
-     (`STAFF < ADMIN < OWNER` via `tenant.membership.get_membership`).
-     `platform` entries are shown only in the control plane (public schema,
-     platform superuser).
-  3. On a store host, `feature` is empty or `admin.features.store_features(request)`
-     admits it via `StoreFeatures.shows(..., kind=Kind.SETUP)` — i.e.
-     `Availability.LIVE`, or `Availability.SETTING_OFF` when the user holds
-     `CONFIGURE_PERMISSION`.
-- `unread_count(request)` counts `visible_entries(request)` with
-  `published_at > request.user.whats_new_seen_at`.
+A PR that adds several entries declares one of them. `scripts/whats_new_declaration.py` checks the line.
 
-## CI checks and PR declaration
+## The reusable workflow
 
-- **Entry validator**: `scripts/whats_new_check.py` (PEP 723 `uv run --script`
-  inline script). For every `whats-new/<slug>.yaml` in the checked repository
-  (ignoring `README.md`, `entry.schema.json`, and `glossary.yaml`), it enforces:
-  1. valid single-mapping YAML matching `whats-new/entry.schema.json` (Draft
-     2020-12);
-  2. filename matches `^[a-z0-9]+(-[a-z0-9]+)*\.yaml$` and slugs are unique
-     case-insensitively;
-  3. glossary rule from `whats-new/glossary.yaml`: when the English `title` or
-     `body` uses a glossary term (case-insensitive, whole word), the Greek
-     `title` or `body` must contain its approved Greek form;
-  4. no placeholder text (`TODO`, `TBD`, `XXX`, `lorem ipsum`,
-     case-insensitive) in any `title` or `body`;
-  5. `requires` entries are `<repo>#<n>` naming one of the four public
-     services (django-api, storefront-ui-node-nuxt, agent-gateway,
-     media-stream): the publisher can only hold an entry for a pull request
-     whose repository's live tag it reads, and a workflow token cannot read
-     the private docs and infrastructure repositories. With `--check-prs` each
-     resolves against the GitHub REST API.
-- **PR declaration validator**: `scripts/whats_new_declaration.py`. Pull
-  requests whose title starts with `feat`, `fix`, or `perf` (Angular format,
-  optional scope and `!`) must include exactly one line in the PR body:
-  - `What's new: whats-new/<slug>.yaml` — the declared file must be among the
-    PR's changed files;
-  - `What's new: in <repo>#<number>` — when the entry is committed in another
-    GrooveShop repository;
-  - `What's new: none` — for internal or non-user-facing changes.
-  The line is exactly one of these, with nothing after it (a typographic
-  apostrophe is read as `'`); a `What's new:` line in another shape is
-  reported as malformed. A PR that adds several entries declares one of them.
-  Other PR titles (`docs:`, `chore:`, `ci:`, `refactor:`, `test:`, etc.) pass
-  without a declaration.
-- **Reusable workflow**: `.github/workflows/whats-new-check.yml`
-  (`workflow_call`). It checks out the caller repository plus this repository's
-  `scripts/` and `whats-new/` at the ref the workflow was called with, runs
-  `scripts/whats_new_check.py --check-prs`, and on `pull_request` events runs
-  `scripts/whats_new_declaration.py` with the PR title, body, and changed files.
-  This repository calls it from `.github/workflows/whats-new.yml` on every pull
-  request (`opened`, `edited`, `synchronize`, `reopened`) and push to `main`.
-  Other GrooveShop repositories call it pinned by commit SHA:
+`.github/workflows/whats-new-check.yml` checks out the calling repository and this one's `scripts/` and
+`whats-new/`, runs the entry check, and on pull requests the declaration check. This repository runs it from
+`whats-new.yml` on every pull request and push to `main`. The others call it pinned to a commit SHA:
 
-  ```yaml
-  permissions:
-    contents: read
-    pull-requests: read
+```yaml
+permissions:
+  contents: read
+  pull-requests: read
 
-  jobs:
-    whats-new:
-      uses: vasilistotskas/grooveshop-django-api/.github/workflows/whats-new-check.yml@<commit-sha>
-  ```
+jobs:
+  whats-new:
+    uses: vasilistotskas/grooveshop-django-api/.github/workflows/whats-new-check.yml@<commit-sha>
+```
 
-- **CodeRabbit review instructions**: `.coderabbit.yaml` configures
-  `reviews.path_instructions` for `whats-new/**` to review bilingual parity,
-  natural Greek for shop owners, exact UI labels, glossary compliance, length
-  and plain-text limits, and `audience`/`feature`/`area` accuracy.
+`.coderabbit.yaml` has review instructions for `whats-new/**`.
 
-## Admin surface
+## How an entry reaches the admin
 
-- Source: `src/admin/whats_new.py` (`AdminWhatsNewMixin`, `WhatsNewView`),
-  mixed into both `MyAdminSite` (`src/admin/admin.py`) and
-  `PlatformAdminSite` (`src/admin/platform_site.py`).
-- Templates: `src/core/templates/admin/base_site.html` (`nav-global-side`
-  header button and unread badge) and `src/core/templates/admin/whats_new.html`.
-- Header button: rendered in both the store admin and the platform control
-  plane with the unread count badge shown only while `whats_new_unread > 0`.
-  `AdminWhatsNewMixin.each_context` computes `unread_count(request)` in one
-  query and skips it on popups (`_popup`) and for callers without admin
-  access.
-- Page (`/admin/whats-new/`, `/en/admin/whats-new/`): mounted behind
-  `admin_view` (`admin:whats-new` and `platform_admin:whats-new`) with two
-  tabs:
-  - **What's new**: unread visible entries (`published_at > whats_new_seen_at`),
-    grouped by `Area` in sidebar order, with a `Kind` badge, title, body, and
-    a "Read the guide" link (`DOCS_URL` + `/el` when the reader's active
-    language is `el` + `guide`, omitted when `DOCS_URL` or `guide` is
-    empty).
-  - **Changelog**: every visible entry, newest first, grouped by localised
-    month and year.
-- Reader language: text and guide links follow the reader's active admin
-  language (via django-parler translations), never the store's
-  `available_locales`.
-- Watermark update: opening the page reads the unread entries first, then
-  advances only the caller's own `UserAccount.whats_new_seen_at` to the newest
-  `published_at` read (skipped when nothing newer was read) in a single
-  public-schema `UPDATE`.
+1. The deployment recorder (`grooveshop-infrastructure`) sends the full desired state of one environment to
+   `PUT /api/v1/internal/releases/sync`.
+2. Django validates every entry, then in one transaction upserts `Release` and `WhatsNewEntry` rows.
+3. An entry absent from the batch is withdrawn.
 
-## Editor summary endpoint
+| The entry in a sync | Result |
+|---|---|
+| New `id` (`<service>/<slug>`) | Created, `published_at` is now, linked to its service's release |
+| Known `id` | Fields and translations updated. `published_at` and release stay |
+| Missing | `withdrawn_at` set once |
+| Back again | `withdrawn_at` cleared, `published_at` stays |
 
-- Path: `GET /api/v1/whats-new/summary` (operation ID `getWhatsNewSummary`,
-  documented in `schema.yml`).
-- Source: `src/releases/views.py` (`WhatsNewSummaryView`,
-  `WhatsNewSummarySerializer`), mounted in the tenant URLconf
-  (`src/urls/__init__.py`, `_storefront_i18n_patterns`).
-- Response: `{unread: int, url: str}` where `unread` is
-  `unread_count(request)` and `url` is the absolute URL of the store admin's
-  What's New page on the store's API host (`get_tenant_api_base_url()`).
-- Auth & permissions: uses `STAFF_AUTHENTICATION` (`src/builder/views/base.py`)
-  and `[AgentBuilderAccess, StoreStaffModelPermissions]` over
-  `BuilderDocument`, matching the builder's staff endpoints.
-  `src/tenant/api_tokens.py` (`BUILDER_SESSION_EXTRA_ROUTES`) admits
-  `StaffTokenScope.BUILDER` tokens on this route so the storefront editor can
-  read the badge count with its builder session token.
+- The first invalid entry answers `422 {detail, code: "invalid_entry", entry}` and nothing is applied.
+  Success is `204`.
+- `X-Internal-Token` must equal `RELEASES_SYNC_SECRET`. A wrong or missing token, or an empty secret, answers
+  `404`, so the route does not show itself. It is not in `schema.yml`.
+- On `production` and `staging` the body's `environment` must match `SYSTEM_ENV`. `dev` and `ci` accept
+  either.
+- `InternalRoutesMiddleware` (`src/tenant/internal.py`) serves the route before tenant resolution.
+
+## Who sees an entry
+
+`releases.visibility` is the one predicate: `visible_entries(request)` and `unread_count(request)`. The
+admin page, the header badge and the editor all use it. An entry shows when:
+
+- it is not withdrawn and belongs to this deployment's environment;
+- its `audience` is at or below the user's role in the store (`STAFF < ADMIN < OWNER`). `platform` entries
+  show only to a platform superuser in the control plane;
+- on a store host, its `feature` is empty, live, or switched off by a setting the user may change
+  (`store_features(request).shows(..., kind=Kind.SETUP)`).
+
+An entry is unread when `published_at` is after `UserAccount.whats_new_seen_at`. Existing accounts got the
+time of that column's migration, and a new account starts with nothing unread.
+
+## The admin page
+
+`/admin/whats-new/` is in the store admin and the platform control plane (`src/admin/whats_new.py`).
+
+- The header button shows the unread count when it is above 0.
+- The **What's new** tab lists unread entries by area. The **Changelog** tab lists every visible entry by
+  month.
+- A "Read the guide" link goes to `DOCS_URL` plus `/el` for a Greek reader plus `guide`. It is hidden when
+  either is empty.
+- Text follows the reader's admin language, not the store's languages.
+- Opening the page marks as read only what it read, and only for you. An entry synced meanwhile stays
+  unread.
+
+## The editor's badge
+
+`GET /api/v1/whats-new/summary` (`getWhatsNewSummary`) answers `{unread, url}`, where `url` is the What's new
+page on the store's API host. The permissions are those of the builder's staff endpoints, and
+`BUILDER_SESSION_EXTRA_ROUTES` lets a builder session token call it.
+
+## Source
+
+| File | What it does |
+|---|---|
+| `src/releases/schema.py`, `whats_new_schema` command | Builds and writes `entry.schema.json`. `tests/unit/releases/test_schema.py` fails when it is stale |
+| `src/releases/models.py` | `Release`, `WhatsNewEntry`, in `public` (`SHARED_APPS`) |
+| `src/releases/sync.py` | The sync |
+| `src/releases/visibility.py` | The one predicate |
+| `src/releases/views.py` | The sync and summary views |
+| `src/admin/whats_new.py`, `src/core/templates/admin/` | The page and header button |

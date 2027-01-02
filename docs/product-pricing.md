@@ -81,7 +81,7 @@ later reduction counts, and the offer's row on the product page shows what it co
   price (section 2.2).
 - An order-wide promotion does not put every product "on offer": the `onOffer` filter, the discounted rail and
   the badge (`offer_kind`) stay with markdowns and promotions on products or categories.
-- The offers of a product (`GET /api/v1/promotions/product/{id}`) leave out those its price already holds
+- The offers of a product (`GET /api/v1/promotion/product/{id}`) leave out those its price already holds
   (`promotion.product_offers`), so none reads as a second discount. The Code of Conduct (ΦΕΚ Β' 1140/2025, par.
   38) bars saying that a discount is already in the price.
 

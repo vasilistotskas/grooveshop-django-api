@@ -1,94 +1,90 @@
 # The scheduler
 
-`celery beat` runs the periodic tasks, with our own scheduler
-(`src/scheduler/beat.py: CodeOwnedScheduler`, a `celery.beat.Scheduler` subclass)
-in place of django-celery-beat, whose `Django<x` cap would block every Django
-upgrade until it published a release.
+How the periodic tasks run and how to change, switch off or add one. Read it before you touch
+`CELERY_BEAT_SCHEDULE`, write a task that beat sends, or find a job that did not run.
+
+`celery beat` runs them with our own scheduler, `scheduler.beat.CodeOwnedScheduler`, a
+`celery.beat.Scheduler` subclass. We do not use `django-celery-beat`: it caps the newest Django it
+accepts, which would block a Django upgrade until it published a release.
 
 ## Where things live
 
 | What | Where |
 |---|---|
-| What runs and when | `CELERY_BEAT_SCHEDULE` (`src/settings/schedule.py: get_celery_beat_schedule()`) |
+| What runs and when | `CELERY_BEAT_SCHEDULE` (`src/settings/schedule.py`, `get_celery_beat_schedule()`) |
 | Whether a slot is due | Celery's `crontab` |
-| Switched on or off, last run, run count | `scheduler.PeriodicTask`, one row per entry, in `public` |
+| On or off, last run, run count | `scheduler.PeriodicTask`, one row per entry, in the `public` schema |
 
-To change when a job runs, change the settings and deploy. To remove a job,
-remove its entry: beat deletes every row the settings do not declare when it
-starts, so no migration is needed. `celery.backend_cleanup` is the one entry
-not in the settings, because Celery installs it while
-`CELERY_RESULT_EXPIRES` is set.
+- **To change when a job runs**, change the settings and deploy.
+- **To remove a job**, remove its entry. Beat deletes every row the settings do not declare when it
+  starts, so no migration is needed.
+- `celery.backend_cleanup` is the one entry not in the settings. Celery installs it while
+  `CELERY_RESULT_EXPIRES` is set.
 
 ## What beat guarantees
 
-- **A restart loses nothing.** A run is saved as soon as it is sent, and a new
-  pod sends an overdue entry once, however many slots passed. Beat is one pod
-  with the `Recreate` strategy, so every deploy leaves a short gap.
-- **A restart repeats nothing**, except in the moment between a send and its
-  save, if the process dies right there. A task must tolerate that, which
-  `CELERY_TASK_ACKS_LATE` requires anyway.
-- **A failed publish is retried** every `PUBLISH_RETRY_SECONDS`, so a broker
-  restart does not cost a daily job its day. The entry waits on its own, so one
-  that cannot be sent never holds up the others, and logs an error each time.
-- **A database outage does not stop sending.** Beat keeps its last known
-  switches and saves the runs when the database is back. At start, though, it
-  needs the database, and the container restarts until it has it.
-- **`options` in an entry apply.** `expires` means a message waiting longer than
-  that is discarded, not run, and it counts from the send, with the run already
-  recorded. So only an entry that runs again within the hour may set it, which a
-  test enforces: a daily job discarded because a worker was down would lose its
-  day.
+- **A restart loses nothing.** A run is saved as soon as it is sent. A new pod sends an overdue entry
+  once, however many slots passed.
+- **A restart repeats nothing**, unless the process dies between a send and its save. A task must
+  tolerate that, which `CELERY_TASK_ACKS_LATE` requires anyway.
+- **A failed publish is retried** every `PUBLISH_RETRY_SECONDS` and logs an error each time. So a broker
+  restart does not cost a daily job its day, and one entry that cannot be sent holds up no other.
+- **A database outage does not stop sending.** Beat keeps its last known switches and saves the runs when
+  the database is back. At start it needs the database, and the container restarts until it has it.
 
-## Money jobs
+**`expires` in an entry's `options` discards a late message.** It counts from the send, and the run is
+already recorded. Set it only on an entry that runs again within the hour, which a test enforces: a daily
+job discarded because a worker was down would lose its day.
 
-`reconcile-pending-refunds` runs hourly through
-`tenant.tasks.fanout_reconcile_pending_refunds` (one run per store, suspended stores included: their PENDING refunds hold the customer's money too). It asks the
-payment provider what became of each refund attempt still `PENDING` after
-`REFUND_RECONCILE_AFTER_MINUTES`, and settles or declines only on an
-unambiguous answer (`src/order/refunds/refund_reconciliation.py`,
-`docs/order/refund-execution.md` §7.2). It is safe to repeat and has no `expires`: a run lost to a restart is
-caught by the next hour. An attempt it cannot decide stays `PENDING`, holds its
-money and shows on the store dashboard until staff record its outcome.
+## Run one beat
 
-`allocate-credit-sources` runs every five minutes through
-`tenant.tasks.fanout_allocate_credit_sources` (one run per store, suspended
-stores included). The write paths that need an order's books complete decide its unallocated sources first (`credit_allocation.allocation.allocate_order`); this task runs the same function for every order that still has a refund, refund attempt or returned chargeback that owes a credit document and has no allocation (`src/order/accounting/credit_allocation_backfill.py`): for instance a source that waited for a refund claim still PENDING to resolve. When it decides a source of an order that has a receipt it asks for the credit documents, and an order whose receipt was deferred for that reason (`metadata["receipt_deferred"]`) is issued its receipt once nothing is undecided. It is idempotent and takes each order's row lock.
+Neither Celery nor this scheduler stops two beats from sending the same tick. The Deployment has one
+replica and the `Recreate` strategy, so every deploy leaves a short gap. Run one beat locally too.
 
-## Time zones
+## Time zones and clock changes
 
-Times are Athens local (`CELERY_TIMEZONE`). Celery's crontab decides around a
-clock change:
+Times are Athens local (`CELERY_TIMEZONE`). Around a clock change Celery's crontab decides:
 
-- **Autumn, 04:00 back to 03:00.** The repeated hour is skipped: a `*/5` job
-  has a 65-minute gap, a `*/15` job 75 and an hourly job 120. Nothing runs twice. `GrooveShopBeatSilent` fires for that hour, truthfully, and needs
-  no action.
-- **Spring, 03:00 to 04:00.** A job in the missing hour runs once at 04:00.
+| Change | What happens |
+|---|---|
+| Autumn, 04:00 back to 03:00 | The repeated hour is skipped and nothing runs twice. A `*/5` job has a 65-minute gap, a `*/15` job 75, an hourly job 120. |
+| Spring, 03:00 to 04:00 | A job in the missing hour runs once at 04:00. |
 
-`tests/integration/scheduler/test_beat.py` replays both, so a Celery upgrade
-that changes this fails a test.
+`GrooveShopBeatSilent` fires during the skipped autumn hour. The alert is correct and needs no action.
+`tests/integration/scheduler/test_beat.py` replays both changes, so a Celery upgrade that changes them
+fails a test.
 
 ## The admin
 
-`Background Jobs → Periodic Tasks` on the platform console reads the schedule,
-switches an entry off or on, and runs one by hand. `enabled` survives a restart.
-Switching on sends no slot missed while off (`resumed_at`). A run by hand is not
-recorded as a run, so it does not move the next slot.
+`Background Jobs → Periodic Tasks` on the platform console reads the schedule, switches an entry off or
+on, and runs one by hand.
 
-`emails.gates.ScheduleGate`, `paymentDecidedBy` (`docs/order/cancel.md`) and
-`payment_hold.answer_overdue` (`docs/order/creation-repeats.md`) ask
-`PeriodicTask.objects.is_on`: the settings declare the entry and its row is
-enabled. An entry a deploy removed is off at once, though its row stays until
-beat restarts. "Did it run?" is `last_run_at`.
+- Off survives a restart. Switching on sends no slot missed while off (`resumed_at`).
+- A run by hand is not recorded as a run, so it does not move the next slot.
+- "Did it run?" is answered by `last_run_at`.
 
-## Running one beat
+## Asking whether a job is on
 
-Celery has no protection against two beats sending the same tick, and neither
-does this. The Deployment has one replica and the `Recreate` strategy, so run it
-that way locally too.
+Code that promises a customer something a job will do asks `PeriodicTask.objects.is_on(name)`: the
+settings declare the entry and its row is enabled. An entry a deploy removed is off at once, although its
+row stays until beat restarts.
+
+Callers: `emails.gates.ScheduleGate`, `paymentDecidedBy` ([order cancel](order/cancel.md)) and
+`payment_hold.answer_overdue` ([repeats](order/creation-repeats.md)).
+
+## The two money jobs
+
+Both run once per store, suspended stores included, since their customers' money is at stake too.
+Neither has `expires`, so the next run catches a lost one.
+
+| Entry | Every | What it does | Read |
+|---|---|---|---|
+| `reconcile-pending-refunds` | Hour | Asks the payment provider what became of each overdue `PENDING` refund attempt | [Refund execution](order/refund-execution.md) |
+| `allocate-credit-sources` | 5 minutes | Decides refunds and chargebacks that owe a credit document and have no allocation | [Credit VAT split](order/fiscal-credit-vat-split.md) |
 
 ## Source
 
-| File | Role |
+| File | What it does |
 |---|---|
 | `src/scheduler/beat.py` | The scheduler |
 | `src/scheduler/models.py` | `PeriodicTask`, `is_on`, `switch_on`, `switch_off` |

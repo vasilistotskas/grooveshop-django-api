@@ -25,6 +25,7 @@ from order.models.order import Order
 from order.payments.offline_settlement import OfflineSettlementService
 from order.payments.payment_ledger import PaymentLedger
 from order.tasks.shipping_email import shipping_email_settled
+from shipping.services import ShippingService
 from shipping.voucher_requests import REQUEST_WILL_BE_DROPPED, drops_a_request
 
 #: The button that records money no provider or courier of ours reports.
@@ -67,6 +68,21 @@ def why_not_sent(order: Order) -> StrOrPromise | None:
     return _(
         "This order is not to be sent: its online payment was canceled and "
         "nothing was collected."
+    )
+
+
+def voucher_to_cancel(order: Order) -> StrOrPromise | None:
+    """What staff do about the courier voucher of an order that is not to be
+    sent (:func:`why_not_sent`), or ``None``: nothing cancels it by itself,
+    and its courier delivers the parcel and collects what the voucher says."""
+    if why_not_sent(order) is None or not ShippingService.has_live_voucher(
+        order
+    ):
+        return None
+    return _(
+        "The order has a courier voucher, or one was just asked for. Cancel it "
+        "on the order's courier shipment, so that no parcel leaves and no "
+        "courier asks the customer for cash."
     )
 
 

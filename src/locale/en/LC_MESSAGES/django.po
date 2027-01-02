@@ -21161,6 +21161,9 @@ msgstr "The customer pays"
 msgid "The customer sees the name and the number, without a link to the parcel's page."
 msgstr "The customer sees the name and the number, without a link to the parcel's page."
 
+msgid "The customer submitted an online payment that takes days to be confirmed, and your store cannot ask its provider any more how it ended, so the payment method does not change. Look for it in the provider's own dashboard. If nothing was paid, cancel the order and ask the customer to place it again."
+msgstr "The customer submitted an online payment that takes days to be confirmed, and your store cannot ask its provider any more how it ended, so the payment method does not change. Look for it in the provider's own dashboard. If nothing was paid, cancel the order and ask the customer to place it again."
+
 msgid "The customer this code was assigned to deleted their account. Assign it again before you switch it on."
 msgstr "The customer this code was assigned to deleted their account. Assign it again before you switch it on."
 
@@ -22019,6 +22022,9 @@ msgstr "The order counts as delivered and paid from now on, and its sale counts 
 #
 msgid "The order has a courier voucher, or one was just asked for, that collects what its payment method says now. Cancel the voucher first, then change the payment method."
 msgstr "The order has a courier voucher, or one was just asked for, that collects what its payment method says now. Cancel the voucher first, then change the payment method."
+
+msgid "The order has a courier voucher, or one was just asked for. Cancel it on the order's courier shipment, so that no parcel leaves and no courier asks the customer for cash."
+msgstr "The order has a courier voucher, or one was just asked for. Cancel it on the order's courier shipment, so that no parcel leaves and no courier asks the customer for cash."
 
 msgid "The order has a courier voucher, so it takes no other tracking number. If the parcel goes another way, cancel the voucher first."
 msgstr "The order has a courier voucher, so it takes no other tracking number. If the parcel goes another way, cancel the voucher first."

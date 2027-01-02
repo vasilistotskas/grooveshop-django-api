@@ -56,7 +56,11 @@ from order.admin.order_payment_actions import OrderPaymentActionsMixin
 from order.admin.order_status_actions import OrderStatusActionsMixin
 from order.checkout.google_ads_context import order_click_id
 from order.enum.document_type import OrderDocumentTypeEnum
-from order.lifecycle.next_steps import dispute_note, why_not_sent
+from order.lifecycle.next_steps import (
+    dispute_note,
+    voucher_to_cancel,
+    why_not_sent,
+)
 from order.models.invoice import Invoice
 from order.models.order import Order
 from order.models.retail_credit import RetailCredit
@@ -591,7 +595,11 @@ class OrderAdmin(
             context["customer_not_told"] = shipped_email_waits(obj)
             context["order_warnings"] = [
                 why
-                for why in (why_not_sent(obj), *dispute_note(obj))
+                for why in (
+                    why_not_sent(obj),
+                    voucher_to_cancel(obj),
+                    *dispute_note(obj),
+                )
                 if why is not None
             ]
             context["next_steps"] = self._steps_on_the_page(

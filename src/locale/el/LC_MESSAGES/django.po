@@ -21166,6 +21166,9 @@ msgstr "Ο πελάτης πληρώνει"
 msgid "The customer sees the name and the number, without a link to the parcel's page."
 msgstr "Ο πελάτης βλέπει το όνομα και τον αριθμό, χωρίς σύνδεσμο προς τη σελίδα του δέματος."
 
+msgid "The customer submitted an online payment that takes days to be confirmed, and your store cannot ask its provider any more how it ended, so the payment method does not change. Look for it in the provider's own dashboard. If nothing was paid, cancel the order and ask the customer to place it again."
+msgstr "Ο πελάτης υπέβαλε online πληρωμή που χρειάζεται μέρες για να επιβεβαιωθεί, και το κατάστημά σας δεν μπορεί πια να ρωτήσει τον πάροχό της πώς κατέληξε, οπότε ο τρόπος πληρωμής δεν αλλάζει. Αναζητήστε την στον πίνακα του παρόχου. Αν δεν πληρώθηκε τίποτα, ακυρώστε την παραγγελία και ζητήστε από τον πελάτη να παραγγείλει ξανά."
+
 msgid "The customer this code was assigned to deleted their account. Assign it again before you switch it on."
 msgstr "Ο πελάτης στον οποίο είχε ανατεθεί ο κωδικός διέγραψε τον λογαριασμό του. Αναθέστε τον ξανά πριν τον ενεργοποιήσετε."
 
@@ -22024,6 +22027,9 @@ msgstr "Από εδώ και πέρα η παραγγελία μετράει ω�
 #
 msgid "The order has a courier voucher, or one was just asked for, that collects what its payment method says now. Cancel the voucher first, then change the payment method."
 msgstr "Η παραγγελία έχει voucher μεταφορικής, ή μόλις ζητήθηκε ένα, που εισπράττει ό,τι ορίζει ο τωρινός τρόπος πληρωμής της. Ακυρώστε πρώτα το voucher και μετά αλλάξτε τον τρόπο πληρωμής."
+
+msgid "The order has a courier voucher, or one was just asked for. Cancel it on the order's courier shipment, so that no parcel leaves and no courier asks the customer for cash."
+msgstr "Η παραγγελία έχει voucher μεταφορικής, ή μόλις ζητήθηκε ένα. Ακυρώστε το στην αποστολή courier της παραγγελίας, ώστε να μη φύγει δέμα και να μη ζητήσει κανένας courier μετρητά από τον πελάτη."
 
 msgid "The order has a courier voucher, so it takes no other tracking number. If the parcel goes another way, cancel the voucher first."
 msgstr "Η παραγγελία έχει voucher courier, οπότε δεν γράφεται άλλος αριθμός παρακολούθησης. Αν το δέμα φεύγει με άλλον τρόπο, ακυρώστε πρώτα το voucher."

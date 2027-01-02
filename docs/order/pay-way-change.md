@@ -59,7 +59,8 @@ off. The dialog says so.
 | never opened | made | nobody is asked |
 | a page that works, its card declined or not | made | ended, and read back |
 | being paid, or its end not confirmed | refused, try again in minutes | as it was |
-| a bank debit that takes days | refused, also when nobody can be asked about it any more | noted on the order (`record_payment_submitted`) |
+| a bank debit that takes days | refused | noted on the order (`record_payment_submitted`) |
+| the same, and its pay way was deleted or the store's credentials were taken out | refused while that is so, and the button says why: nobody can be asked how it ended. Staff look in the provider's dashboard, and cancel the order when nothing was paid | as it was: a payment that lands is settled |
 | paid, its webhook late or lost | refused | settled: the order is paid, confirmed and shipped |
 | paid another amount | refused | booked and flagged for review |
 | no answer, or none in time | refused, try again in minutes | as it was |
@@ -119,10 +120,12 @@ went back whole ships nothing, whatever its pay way** (`Order.ships_nothing`,
 | a transfer, confirmed and refunded | the same; until now it was sent for nothing | as it is |
 | paid whole by gift cards or points that went back | the same | as it is |
 | online, refunded | the same, as before | as it is |
+| any of these, with a voucher made before (a change to cash asks for one at once) | no step, and its page asks staff to cancel the voucher: nothing cancels it by itself | the courier collects the cash the voucher names, if any. It is booked as a second payment, and the payment stays REFUNDED ([§7.3](payment-ledger.md)) |
 | cash that a courier collected, refunded | only when the cash of another of its parcels came first: no voucher, no step | its receipt is still issued (`receipt_issuable` asks the status first), the parcel still arrives, and no second voucher is made for it |
 | the same, and another parcel goes in the place of the first ([§5.6](replaced-parcel.md)) | – | no voucher of ours is made; one that staff write by hand stands |
 | for cash, closed unpaid: its parcel came back | – | payment CANCELED, which says nothing here; no voucher is made because the order left (`may_request`) |
 | closed unpaid, its goods kept and paid ([§7.4](kept-goods.md)) | – | as it is: nothing is sent for it |
+| paid in part by gift card or points, the rest online, and only that rest went back | sent, and the courier asks for nothing. The ledger of an order that had one article refunded looks the same, because a refund pays the provider's money back first ([§7.2](refunds.md)): what the gift card paid for still leaves | as it is |
 | only its gift card's part went back, the cash never collected | sent, and the courier asks for what is due: the payment is still PENDING | as it is |
 
 Who reads it: both couriers' requests (`ShipmentNotNeededError`) and their

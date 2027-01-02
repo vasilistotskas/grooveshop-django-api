@@ -330,7 +330,10 @@ class TestNobodyCanBeAsked:
                 "live_mode": False,
             },
         ):
-            assert _refused(order, cash()) == pay_way_change.TAKES_DAYS
+            why = pay_way_change.NOBODY_KNOWS_ITS_END
+            assert _refused(order, cash()) == why
+            # The button says it before anyone tries.
+            assert pay_way_change.why_not_changed(order) == why
 
         assert row(order) == before
 

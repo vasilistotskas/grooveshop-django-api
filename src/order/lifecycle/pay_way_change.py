@@ -124,6 +124,13 @@ MAY_STILL_PAY = _(
     "Nothing was changed: the customer may be paying online right now. Try "
     "again in a few minutes."
 )
+NOBODY_KNOWS_ITS_END = _(
+    "The customer submitted an online payment that takes days to be confirmed, "
+    "and your store cannot ask its provider any more how it ended, so the "
+    "payment method does not change. Look for it in the provider's own "
+    "dashboard. If nothing was paid, cancel the order and ask the customer to "
+    "place it again."
+)
 TAKES_DAYS = _(
     "Nothing was changed: the customer submitted an online payment that takes "
     "days to be confirmed. The order waits for its result."
@@ -174,7 +181,24 @@ def _why_it_stays(order: Order) -> StrOrPromise | None:
         or PaymentLedger.captured(order) > 0
     ):
         return OTHER_AMOUNT
+    if PAYMENT_SUBMITTED_KEY in (order.metadata or {}):
+        # It lands or fails in days, whatever became of its page.
+        provider_class = _provider_of(order)
+        if (
+            provider_class is None
+            or not provider_class.is_configured_for_tenant()
+        ):
+            return NOBODY_KNOWS_ITS_END
     return None
+
+
+def _provider_of(order: Order) -> type[PaymentProvider] | None:
+    """The provider *order* waits for its payment from, if it does."""
+    if order.pay_way is None or not order.awaits_online_payment:
+        return None
+    return payment_module.get_payment_provider_class(
+        order.pay_way.provider_code
+    )
 
 
 def offered_pay_ways(order: Order) -> list[PayWay]:
@@ -311,19 +335,9 @@ def _end_open_payment(
     """End what the customer could still pay *order* with, and answer what the
     order recorded then, with the provider class that reads it. Raises
     ``PayWayNotChangedError`` unless nobody can pay it any more."""
-    provider_class = (
-        payment_module.get_payment_provider_class(order.pay_way.provider_code)
-        if order.pay_way is not None and order.awaits_online_payment
-        else None
-    )
+    provider_class = _provider_of(order)
     reads = provider_class or PaymentProvider
     seen = OpenPayment.of(order, reads)
-    if PAYMENT_SUBMITTED_KEY in (order.metadata or {}) and (
-        provider_class is None or not provider_class.is_configured_for_tenant()
-    ):
-        # It lands or fails in days, whatever became of its page, and nobody
-        # can say which.
-        raise PayWayNotChangedError(TAKES_DAYS)
     if provider_class is None:
         # A page opened before the pay way was deleted, or taken off the order
         # without this step, works until its own expiry.

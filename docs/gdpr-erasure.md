@@ -284,7 +284,7 @@ The same sweep then finishes orders left half done (`order.privacy.finish_earlie
 `deleted-<hex>@deleted.invalid` and no `personal_data_erased_at`, found by the trigram index.
 
 - It works in transactional batches of 50: carrier records are cleared, the cancel reason's copies and every
-  address in the history are redacted, `PERSONAL_METADATA` is dropped, the billing rule applied, and the stamp
+  email address in the history are redacted, `PERSONAL_METADATA` is dropped, the billing rule applied, and the stamp
   written last.
 - A failed batch is rolled back, logged and left for the next day; later batches still run.
 - A stamped order is never matched again. The sweep can be run by hand from the platform admin's schedule page

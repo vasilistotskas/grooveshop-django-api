@@ -142,7 +142,8 @@ Both reach the password check through `PlatformStaffBackend.authenticate_staff`,
 | account (`MAX_FAILURES_PER_ACCOUNT`, 50) | guesses spread over many addresses. Past it the account is locked for everyone until the window ends: the remaining denial-of-service bound, which takes 50 attempts over addresses. The only account limit without a proven address |
 | proven address (`MAX_FAILURES_PER_IP`, 20) | guesses across accounts. A success gives back only the attempt it counted and never clears it, or one valid login of the attacker's own would reset the run |
 
-- A success clears both account counts. So do a password reset and `reset_staff_mfa`.
+- A success clears the account-wide count and that proven address's pair count. A password reset and
+  `reset_staff_mfa` clear every count for the account across all addresses.
 - The window is `STAFF_LOGIN_WINDOW_SECONDS` (900). The settings are env vars with the `STAFF_LOGIN_` prefix.
   The endpoint's `staff_login` throttle (10 an hour) sits in front.
 - An address is proven by the edge's `X-Origin-Verify` (`edge_client_ip`); IPv6 counts on its /64. Without the proof

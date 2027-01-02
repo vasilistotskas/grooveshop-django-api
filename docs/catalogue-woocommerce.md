@@ -21,8 +21,8 @@ The facts about the file come from WooCommerce's exporter
 
 ## When a file counts as a WooCommerce export
 
-The headings must include `Type`, `ID` or `SKU`, and at least two headings that only WooCommerce
-writes (`headings.is_export`).
+The headings must include `Type`, at least one of `ID` or `SKU`, and at least two headings that only
+WooCommerce writes (`headings.is_export`).
 
 - WooCommerce writes headings in the language of the user who exports. A heading with no translation
   stays in English, so each column is found by its English or Greek name.

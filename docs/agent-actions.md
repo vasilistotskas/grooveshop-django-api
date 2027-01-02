@@ -265,7 +265,8 @@ itself) and date.
 - State shows `effective_status`, so an overdue proposal reads Expired before the sweep, in the list and the
   filter.
 - **Approve** and **Decline** are on the change's page, not the list (Unfold cannot check permission per row), while
-  it waits, for a person holding `agent.change_agentchange` and the action's permission.
+  it waits, for a person holding `agent.change_agentchange` and the action's permission (or only
+  `agent.change_agentchange` to decline once the action is gone).
 - The page never writes the row: no Save, and a posted form is 405, because a form saved during an approval would
   write old values back. Only the actions change rows, and they lock them.
 - A refused approval says why and changes nothing. A service error shows its detail, a `ValidationError` its

@@ -304,7 +304,7 @@ Apply and Stop, per-row transactions, resume, 7 days) but reads no file, so take
 | changed a column | restores it while the product still has the imported value, else leaves it and says so. Price, discount, VAT; highlights; quantity and unit go together |
 | changed stock | takes off what it added (`quantity_delta` of its stock log row), never below 0. A stock someone set since (a log row with a reason code) stays, unless that was an import itself undone |
 | added a name in a new language | deletes the translation, unless it has other texts now |
-| made a product | removes it for good when nothing points at it and nobody saved or moved it; else hides it. One a page shows stays |
+| made a product | removes it for good when nothing points at it and nobody saved it or moved its stock; else hides it. One a page shows stays |
 | made a brand, tag, category, attribute, value or group | removes it after the rows when nothing uses it and nobody edited it; else leaves it and says why |
 | gave a group a new title | restores the old while it has the new |
 | added a picture | removes it unless someone worked on it (text, file, made main). A product the import made is then hidden, not removed |

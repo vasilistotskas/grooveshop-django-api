@@ -165,7 +165,7 @@ def _validates(
         catalogue=catalogue,
         feature_on=known_feature_on,
         # No node is kept: a catalogue or platform mismatch stops a rewrite
-        # (docs/builder/documents.md). An icon name that does not exist does
+        # (docs/builder/upgrades.md). An icon name that does not exist does
         # not: the document held it before, and it draws no icon.
         kept=Kept(icons=held_icons(data)),
     )
@@ -261,7 +261,7 @@ def _rewritten(
         catalogue=catalogue,
         feature_on=known_feature_on,
         # No node is kept: a catalogue or platform mismatch stops a rewrite
-        # (docs/builder/documents.md). An icon name that does not exist does
+        # (docs/builder/upgrades.md). An icon name that does not exist does
         # not: the document held it before, and it draws no icon.
         kept=Kept(icons=held_icons(data)),
     )

@@ -11,8 +11,8 @@ tools: Read, Grep, Glob, Bash
 # Migration Safety Reviewer
 
 The grooveshop-django-api Argo CD application runs a **PreSync hook Job**
-(`grooveshop-infrastructure/manifests/app-constructs/grooveshop/prepare-helm/templates/job.yaml`) that executes `migrate` *before* the new image
-rolls out. While the new schema is being applied, the *old* application pods
+(`grooveshop-infrastructure/manifests/app-constructs/grooveshop/prepare-helm/templates/job.yaml`) that runs `migrate_schemas` (through
+`manage.py prepare_release`) *before* the new image rolls out. While the new schema is being applied, the *old* application pods
 are still serving traffic.
 
 This means any migration that breaks the old code's queries will produce

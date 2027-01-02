@@ -107,13 +107,19 @@ class TestYourModelManager(TestCase):
         self.instance2 = YourModelFactory()
         self.instance3 = YourModelFactory()
 
-    def test_for_list_returns_queryset(self):
+    def test_for_list_returns_every_row(self):
         qs = YourModel.objects.for_list()
-        self.assertGreaterEqual(qs.count(), 3)
+        self.assertEqual(
+            set(qs.values_list("pk", flat=True)),
+            {self.instance1.pk, self.instance2.pk, self.instance3.pk},
+        )
 
-    def test_for_detail_returns_queryset(self):
+    def test_for_detail_returns_every_row(self):
         qs = YourModel.objects.for_detail()
-        self.assertGreaterEqual(qs.count(), 3)
+        self.assertEqual(
+            set(qs.values_list("pk", flat=True)),
+            {self.instance1.pk, self.instance2.pk, self.instance3.pk},
+        )
 
     def test_for_list_includes_translations(self):
         """Verify for_list() prefetches translations."""
@@ -124,9 +130,11 @@ class TestYourModelManager(TestCase):
                 _ = list(item.translations.all())
 
     def test_custom_queryset_method(self):
-        """Test app-specific queryset methods."""
+        """Include a row the method must leave out, and assert the exact ids."""
         qs = YourModel.objects.get_queryset().with_related_entity()
-        self.assertTrue(qs.exists())
+        self.assertEqual(
+            set(qs.values_list("pk", flat=True)), {self.instance1.pk}
+        )
 ```
 
 ### Soft Delete Manager Tests
@@ -265,7 +273,10 @@ class YourModelViewSetTestCase(TestURLFixerMixin, APITestCase):
         self.assertIn("results", response.data)
         self.assertIn("count", response.data)
         self.assertIn("links", response.data)
-        self.assertGreaterEqual(len(response.data["results"]), 1)
+        self.assertEqual(
+            {row["id"] for row in response.data["results"]},
+            {self.instance.pk, self.instance2.pk},
+        )
 
     def test_list_contains_expected_fields(self):
         url = self.get_list_url()
@@ -386,21 +397,31 @@ def test_custom_action_with_request_body(self):
 def test_search_by_name(self):
     url = self.get_list_url()
     name = self.instance.safe_translation_getter("name", any_language=True)
-    response = self.client.get(url, {"search": name[:5]})
+    response = self.client.get(url, {"search": name})
     self.assertEqual(response.status_code, status.HTTP_200_OK)
-    self.assertGreaterEqual(response.data["count"], 1)
+    self.assertEqual(
+        [row["id"] for row in response.data["results"]], [self.instance.pk]
+    )
 
 
 def test_filter_by_field(self):
+    # ``instance2`` is the row the filter must leave out.
     url = self.get_list_url()
     response = self.client.get(url, {"slug": self.instance.slug})
     self.assertEqual(response.status_code, status.HTTP_200_OK)
+    self.assertEqual(
+        [row["id"] for row in response.data["results"]], [self.instance.pk]
+    )
 
 
 def test_ordering(self):
     url = self.get_list_url()
     response = self.client.get(url, {"ordering": "-created_at"})
     self.assertEqual(response.status_code, status.HTTP_200_OK)
+    self.assertEqual(
+        [row["id"] for row in response.data["results"]],
+        [self.instance2.pk, self.instance.pk],
+    )
 ```
 
 ### Using setUp() (When Tests Modify Data)
@@ -706,11 +727,12 @@ exact code.
 ### Standard List Assertions
 
 ```python
-def assert_list_response(self, response, min_results=1):
+def assert_list_response(self, response, expected_ids):
     self.assertEqual(response.status_code, status.HTTP_200_OK)
-    self.assertIn("results", response.data)
-    self.assertIn("count", response.data)
-    self.assertGreaterEqual(len(response.data["results"]), min_results)
+    self.assertEqual(
+        {row["id"] for row in response.data["results"]}, set(expected_ids)
+    )
+    self.assertEqual(response.data["count"], len(expected_ids))
 ```
 
 ### Field Presence Assertions

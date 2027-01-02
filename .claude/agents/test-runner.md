@@ -37,8 +37,9 @@ Exceptions:
 
 ## Prerequisites
 
-- PostgreSQL must be running (tests use a real database)
+- The test database server must be running, never the development server: `docker compose -f infra.compose.yml up -d --wait test_db`
 - Redis must be running (`tests/settings.py` declares `CACHES` as the Redis-backed `tests.cache.WorkerScopedCache`)
+- The translation catalogues are compiled: `uv run python manage.py compilemessages` once in a fresh checkout, since the `.mo` files are not in git
 - Meilisearch is NOT required (tests run with `MEILISEARCH["OFFLINE"] = True`)
 - Celery tasks run synchronously (`CELERY_TASK_ALWAYS_EAGER = True`)
 
@@ -50,7 +51,7 @@ Exceptions:
 - **Stop on first failure**: add `-x` flag
 - **Show local variables on failure**: add `-l` flag
 - **Run tests matching a pattern**: `uv run pytest -k "test_list" tests/unit/product/`
-- **Skip Meilisearch tests**: they auto-skip when offline (via `requires_meilisearch` marker)
+- **Meilisearch tests**: a `@requires_meilisearch` test skips when no engine is reachable
 - **Coverage for a single app**: `uv run pytest tests/unit/product/ --cov=src/product --cov-report=term -n0`
 
 ## Two concurrent pytest runs need different `DB_NAME`s

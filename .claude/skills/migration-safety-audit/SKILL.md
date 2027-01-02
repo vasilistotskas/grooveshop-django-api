@@ -92,7 +92,7 @@ For each UNSAFE op, output:
   `AlterField(db_column=<old column>)` touches no column and is safe in
   one release.
 
-`docs/migrations.md` has the full rule and the worked SEO example.
+`docs/migrations.md` has the full rule and worked examples.
 
 ### 6. Check for long-running operations on hot tables
 

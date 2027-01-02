@@ -6,7 +6,7 @@ dotted path, and ``tenant.settings_metadata.sync_setting_metadata`` writes
 that path into every store's ``extra_settings.Setting`` row on each
 ``migrate``. This module is the address the data uses: it never moves, and a
 function added here is named by a declaration one release later
-(``docs/store-features.md``).
+(``docs/store-settings.md``).
 """
 
 from __future__ import annotations

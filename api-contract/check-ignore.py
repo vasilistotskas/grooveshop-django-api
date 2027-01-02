@@ -9,7 +9,7 @@ not in the required form, so overrides cannot accumulate.
 
     python3 -I check-ignore.py --ignore ignore.txt --live live.env
 
-``live.env`` is what live-state.sh wrote. The check is conservative: with
+``live.env`` is what live_state.py wrote. The check is conservative: with
 several tags recorded for a service (a rollout in flight), the lowest one
 decides.
 

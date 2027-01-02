@@ -1,9 +1,8 @@
 # Promotions: which one a product in the cart gets
 
-A promotion takes money off (a percentage, a fixed amount, a buy-X-get-Y), gives
-a free gift, or waives shipping. This page is the reference for what happens when
-several cover one cart. The code wins over the page; every claim names its file.
-What a promotion does to the price a product page shows is in
+A promotion takes money off (a percentage, a fixed amount, a buy-X-get-Y), gives a free gift, or waives
+shipping. Read this before you change what happens when several cover one cart: a benefit, a condition or
+`stackable`. What a promotion does to the price a product page shows is in
 [`docs/product-pricing.md`](product-pricing.md).
 
 ## The rule
@@ -39,7 +38,8 @@ What a promotion does to the price a product page shows is in
 
 Of two that save the shopper the same, a promotion that does not combine holds the
 line before the combining ones, one without a code before a code, then the lower
-priority number, then the older.
+priority number, then the older. The combining ones apply in the order of their
+priority.
 
 ## Where it lives
 

@@ -1,9 +1,12 @@
 # API contract
 
-The one rule that decides whether this API and its consumers (the storefront,
-including its allauth parsers, and the agent gateway) can be live at the same
-time, and the tooling around it. Django defines the API, so the rule lives
-here, next to `schema.yml` and `allauth-schema.yml`.
+The rule that decides whether this API and its consumers can be live at the same
+time, and the tooling that runs it. The consumers are the storefront, its allauth
+parsers and the agent gateway. Read it when the API contract check fails, or
+before you remove, loosen or add to a response.
+
+Django defines the API, so the rule lives here, next to `schema.yml` and
+`allauth-schema.yml`.
 
 | File | What it is |
 |---|---|
@@ -90,16 +93,15 @@ repository with the Actions token and normally 5,000 per hour per user
 with a personal token. A rate limit or unavailable API leaves the gate
 without a verdict and blocks the merge or deploy.
 
-The pauses between attempts are 5, 15, 30 and 60 seconds, shared across
-all files to fit the deploy gate's five-minute deadline. A 4xx ends the
-attempts for that read immediately. Only a 404 means the file is absent. A gateway release without a contract is reported
-as unchecked. The gate asks for its levels only after receiving the
-contract, and then requires them.
+The pauses between attempts are 5, 15, 30 and 60 seconds. One list serves the
+whole run, so the waits fit the deploy gate Job's `activeDeadlineSeconds`. A 4xx
+ends the attempts for that read immediately. Only a 404 means the file is
+absent. A gateway release without a contract is reported as unchecked. The gate
+asks for its levels only after receiving the contract, and then requires them.
 
 ## Moving the oasdiff pin
 
-Take the newest release that has been out for at least two weeks, by tag and
-digest. `tests/compare.sh`, `tests/replay.sh` and the live pairings must pass on
+Take the newest stable release, by tag and digest. `tests/compare.sh`, `tests/replay.sh` and the live pairings must pass on
 it. A new finding on a live pairing is a document to correct at its cause, or a
 level to set in that consumer's levels file with the reason. A consumer that has
 to change first ships before this pin moves, because its document and levels are
@@ -134,8 +136,8 @@ schema declared none such, and that the live consumers' routes never read the
 status or the body (or read a body of the same shape).
 
 **A success body the consumers stopped reading, replaced by a `204`.** An
-action stops sending a body that no consumer uses (django #1004: counting a
-view sent the whole post or product back). The consumers stop reading it
+action stops sending a body that no consumer uses, such as the whole post or
+product that counting a view returned. The consumers stop reading it
 first, and that release reaches production, as for a removed field. Even so
 no order passes the gate: their documents are generated from this schema, so
 they cannot declare the `204` before Django does, and Django first adds a
@@ -145,7 +147,7 @@ that the response judge receives the `204` in the suite.
 
 **A refusal with a body of its own.** An action answers a status it already
 declares (a `400`) with one more body, which adds fields to `detail` and
-`code` (django #1385: `limit` of a full cart). The consumers' documents are
+`code`, such as the `limit` of a full cart. The consumers' documents are
 generated from this schema, so they cannot declare it first, and Django first
 adds a shape they do not list. The pull request must show that the live
 consumers' routes hand a refusal on or read only `detail` and `code`, and

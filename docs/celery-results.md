@@ -1,49 +1,66 @@
 # Celery task results
 
-What the result backend stores, where, and what to ask it. Source:
-`src/settings/celery.py` (the `CELERY_*` result settings), `src/core/result_backend.py`
-(`TenantDatabaseBackend`), `src/admin/system.py` (`TaskResultAdmin`),
-`tests/settings.py`. The code wins over this page.
+What the result backend stores, and where to look for "did it fail?" and "did it run?". Read it before you
+add a `chord()` or `group()`, or read `django_celery_results`.
 
-**Only task FAILURES are stored.** `CELERY_TASK_IGNORE_RESULT` is on, so a
-successful task writes nothing; `CELERY_TASK_STORE_ERRORS_EVEN_IF_IGNORED`
-keeps failures and retries, which land in `django_celery_results` in the
-**public schema only** (the app is in SHARED_APPS, deliberately not
-TENANT_APPS) and are surfaced by the platform dashboard and its Task
-Results page. The result backend is `core.result_backend.TenantDatabaseBackend`
-(not an environment setting — Celery prefers a `CELERY_RESULT_BACKEND` env var
-over the Django setting, so `tests/settings.py` pins it): it writes the
-`_schema_name` header a task was published with into `TaskResult.meta`, so
-every failure row says which store it ran for, hard time limits included. The
-Task Results admin (`admin.system.TaskResultAdmin`, platform-only) shows a Store
-column and a Store filter built on it. Consequences: adding a `chord()` or `group()` — which do
-need results — means setting `ignore_result=False` on that task, not
-flipping the global; and "did the nightly task run?" is answered by
-`scheduler.PeriodicTask.last_run_at` or `MonitoredTask`'s log line, never by that
-table. The reasoning is spelled out where the settings are defined.
+## What is stored
 
-**A `RETRY` row means a task retrying now.** A retry keeps the task id and
-stores the row as `RETRY`; a final failure overwrites it as `FAILURE`. A
-final success of an ignored result stores nothing, so
-`TenantDatabaseBackend.mark_as_done` deletes the row of a task that succeeded
-after a retry (`forget`). Without that, every task that recovered kept a
-`RETRY` row for the 30 days of `CELERY_RESULT_EXPIRES`: 219 of 235 rows in
-production in the 30 days to 2026-12-03. A task that keeps its result
-(`ignore_result=False`) stores its success over the row instead.
+- **Only failures and retries.** `CELERY_TASK_IGNORE_RESULT` is on, so a successful task writes nothing
+  unless it sets `ignore_result=False`.
+  `CELERY_TASK_STORE_ERRORS_EVEN_IF_IGNORED` keeps the rest.
+- **One table, in the `public` schema** (`django_celery_results` is in `SHARED_APPS` only). The platform
+  dashboard and its Task Results page show it (`admin.system.TaskResultAdmin`).
+- **Every row names its store.** The backend `core.result_backend.TenantDatabaseBackend` copies the
+  `_schema_name` header of the message into `TaskResult.meta`, hard time limits included. Task Results
+  has a Store column and filter.
+- **A lost worker leaves no row.** The message is requeued, and its next run is stored or not.
+- **Rows expire** after `CELERY_RESULT_EXPIRES` (30 days).
 
-**A retry can happen before the body runs.** `TenantTask` opens a store before
-it runs the body: a session for the store's lock, the lock, the store's row. A
-database that is away then does not end the task. Nothing has run, so nothing can
-happen twice, and it is tried again with waits that outlast a restart or a planned
-move of the database (`DB_OUTAGE_*` in `src/core/retry.py`: up to ten times, 30 s
-at most for the first, doubling to ten minutes). This is for every task that
-declares `autoretry_for`, whichever errors it names, or its own `max_retries`. A
-task that declares neither (a sweep, a fan-out) fails, and its schedule runs it
-again. So a task that nobody repeats declares one of the two. These tries are
-counted in a header of their own (`STORE_ENTRY_TRIES`): the body starts with
-`request.retries` at its own count, so it has all of its tries left, and a task that
-asks whether an earlier run of it left something behind is told no. A destroyed
-store is skipped with a warning.
+The backend is not an environment setting. Celery prefers a `CELERY_RESULT_BACKEND` environment variable
+over the Django setting, so `tests/settings.py` sets that variable to the setting's value.
 
-While the database is away the `RETRY` row cannot be stored either, and after
-about 30 s Celery logs the task as failed although its next try is queued.
+## Where to look
+
+| Question | Answer |
+|---|---|
+| Did the task fail? | Task Results |
+| Did a scheduled task run? | `scheduler.PeriodicTask.last_run_at`, or the success log line of `MonitoredTask` |
+| Do I need the result (`chord()`, `group()`)? | Set `ignore_result=False` on that task. Do not change the global. |
+
+## `RETRY` rows
+
+A `RETRY` row means a task that is retrying now.
+
+- A retry keeps the task id and stores the row as `RETRY`. A final failure overwrites it as `FAILURE`.
+- A final success of an ignored result stores nothing, so `TenantDatabaseBackend.mark_as_done` deletes the
+  row. A task with `ignore_result=False` stores its success over it instead.
+
+## A database that is away when a task starts
+
+`TenantTask` opens the store before the body runs: a database session for the store's lock, the lock and
+the store's row. If the database is away then, nothing has run, so the task is published again.
+
+| | |
+|---|---|
+| Which tasks | Those that declare `autoretry_for`, whatever errors it names, or their own `max_retries` |
+| Which not | A sweep or fan-out that declares neither (its schedule runs it again), one with `max_retries=0`, and an error named in `dont_autoretry_for` |
+| Waits | Up to `DB_OUTAGE_MAX_RETRIES` (10) tries: at most 30 s before the first, doubling to ten minutes (`src/core/retry.py`) |
+
+- A new task that nothing runs again must declare one of the two, or a database outage loses it.
+- These tries are counted in their own header, `STORE_ENTRY_TRIES`. The body starts with all of its
+  retries, and a task that asks whether an earlier run left something behind is told no.
+- A store destroyed meanwhile is skipped with a warning.
+- While the database is away the `RETRY` row cannot be stored either, and Celery can log the task as
+  failed although its next try is queued.
+
+## Source
+
+| File | What it does |
+|---|---|
+| `src/settings/celery.py` | The `CELERY_*` result settings, with their reasons |
+| `src/core/result_backend.py` | The store tag and the `RETRY` cleanup |
+| `src/tenant/celery.py` | `TenantTask`: the store entry and its retries |
+| `src/admin/system.py` | `TaskResultAdmin` |
+| `tests/settings.py` | The test backend |
+
+The code wins over this page.

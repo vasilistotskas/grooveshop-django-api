@@ -1,78 +1,316 @@
-# Core Base Classes and Patterns
+# Core base classes and patterns
 
-Reference for the shared abstract models, base viewsets, managers, filters, pagination, serializer helpers, permissions, and Unfold admin action rules in `src/core/` and each app's admin (`src/*/admin.py`, or the package `src/*/admin/`).
+The shared models, viewsets, managers, filters, permissions and admin rules of `src/core/` and each app's
+admin. Read the section you need before you write a model, an endpoint, a filter, a permission or an admin
+page.
 
-**Abstract models** (all in `src/core/models.py`):
-- `TimeStampMixinModel` — `created_at`/`updated_at` with indexes
-- `UUIDModel` — UUID4 field for external/guest access
-- `SeoTranslationModel` — `seo_title`, `seo_description`, `seo_keywords`, for a model's parler **translations** model (never the shared row): inherit it on an explicit `TranslatedFieldsModel`, or spread `**SeoTranslationModel.translated_fields()` into `TranslatedFields(...)`. The fields are NOT NULL with `default=""` and `db_default=""`, so they can join a table that already exists while the release still serving inserts without them (`docs/migrations.md`)
-- `SortableModel` — a place in a list (`sort_order`), among the rows that share the fields named in `ordering_scope` (a category's parent, a photo's product, a region's country; none: the whole table)
-  - **Only the order of the places means anything.** Order by `("sort_order", "pk")`, never by the place alone (`tests/unit/core/test_places_in_a_list.py`), and never show a place as a rank. A deletion leaves a gap, and two rows added at the same moment can get one place, which the key settles, so nobody locks or waits. A tree lists its nodes by the same two fields: `order_insertion_by = ["sort_order", "id"]`. A new node that brings a place another one has is the exception: it has no key yet when MPTT looks for its spot, so the tree has it before the older one and the list after it, until `put_in_order` parts them
-  - A new row without a place, and one given to another list, goes last there; a new row with a place keeps it. `put_in_order(pks)` is the one way to move: *pks* can be only a page of the list, whose other rows keep their spots (the drag in the admin's lists, the blog's `reorder`, the pictures of an import)
-- `TreeModel` — a node of an MPTT tree (product and blog categories, blog comments). A node that comes, goes or moves writes the tree numbers of others, so such writers take turns: one lock for each model and store, held to the commit. `save()`, `delete()` and a queryset's `delete()` take it. Code that locks a row and may then move or delete it calls `lock_trees_of(model)` before (the API's updates, the undo of an import; the admin's change page does for its own model and for its sections, so a post's page takes the comments' tree), or the two could wait for each other (`tests/integration/core/test_tree_writers_take_turns.py`)
-- `PublishableModel` — `is_published`/`published_at` with `PublishableManager.published()` queryset
-- `MetaDataModel` — `metadata`/`private_metadata` JSONFields with GinIndex
-- `SoftDeleteModel` — `is_deleted`/`deleted_at` with `SoftDeleteManager` (`.all_with_deleted()` and `.deleted_only()` on the manager, `.restore()` and `.hard_delete()` on its querysets); the queryset and manager behaviour is `core.mixins.soft_delete` (`SoftDeleteQuerySetMixin`, `SoftDeleteManagerMixin`), so a bulk `queryset.delete()` soft-deletes as `instance.delete()` does and only `hard_delete()` removes rows
-- `TranslatableModel` — django-parler's, for every model with translated texts. `delete()` keeps the row's texts on the instance, as Django keeps its columns: the admin's history names a row after it is deleted, and parler can read nothing of a row without a key. A `__str__` reads a translated text in any language and has words of its own for a row without one; `tests/unit/core/test_names_of_translated_rows.py` holds every translated model to both
+## Abstract models
 
-Domain models compose multiple mixins, e.g. `Product(SoftDeleteModel, TranslatableModel, TimeStampMixinModel, UUIDModel, MetaDataModel, TaggedModel)` with `ProductTranslation(TranslatedFieldsModel, SeoTranslationModel, IndexMixin)`.
+All in `src/core/models.py`. A domain model composes several, for example
+`Product(SoftDeleteModel, TranslatableModel, TimeStampMixinModel, UUIDModel, MetaDataModel, TaggedModel)` with
+`ProductTranslation(TranslatedFieldsModel, SeoTranslationModel, IndexMixin)`.
 
-**Base ViewSet** (`src/core/api/views.py: BaseModelViewSet`):
-- A row that another request deleted between its lookup and its deletion answers 404, as one deleted earlier does; `BaseModelAdmin` shows Django's "doesn't exist" message and leaves no second line in the row's history. Both read the count that `delete()` returns, so an override of `delete()` returns it
-- Combines `RequestResponseSerializerMixin`, `TranslationsModelViewSet`, `PaginationModelViewSet`
-- Uses `serializers_config` dict mapping actions to `ActionConfig` objects (separate request/response serializers per action)
-- Supports three pagination strategies via `?pagination_type=` query param: `pageNumber` (default), `cursor`, `limitOffset`
-- Handles multipart translation data via `TranslationsProcessingMixin`
-- Atomic transactions on create/update: every write action on the row the URL addresses reads it with `LockObjectForUpdateMixin.get_object_for_update()` inside its transaction: `BaseModelViewSet.update` (an `update` override reaches it through `super()`), `TenantAdminViewSet.update` (not a `BaseModelViewSet`) and custom write actions such as the blog likes. It locks the addressed row with a bare `SELECT … FOR NO KEY UPDATE` before `get_object()` reads it, so the full-row save cannot overwrite a concurrent write, and when the lock matched no row it locks the row `get_object()` resolved and reads it again, so a row committed after the first lock query is not read unlocked; a service that saves a whole row it was handed (`builder.media_services.update_asset`) locks the row and reads it again first. The lock is held through validation and file handling (an image upload in a PATCH), so a long upload delays a settlement that needs the same row
-- URL confs wire actions by hand (`ViewSet.as_view({"post": "create_checkout_session"})`), not through a router; `RouterActionOverridesMixin` (in `BaseModelViewSet`) applies each extra action's `@action(...)` arguments — `throttle_classes`, `permission_classes`, `pagination_class`, `queryset` — the way DRF's router would. A viewset not built on `BaseModelViewSet` must include it; `tests/unit/core/test_routes_apply_action_overrides.py` fails for any route that drops an override
+| Model | Gives |
+|---|---|
+| `TimeStampMixinModel` | `created_at` and `updated_at`, indexed |
+| `UUIDModel` | A UUID4 for external and guest access |
+| `PublishableModel` | `is_published`, `published_at`, and `PublishableManager.published()` |
+| `MetaDataModel` | `metadata` and `private_metadata` JSON fields with GIN indexes |
+| `SeoTranslationModel` | `seo_title`, `seo_description`, `seo_keywords` ([below](#seo-fields)) |
+| `SortableModel` | A place in a list ([below](#places-in-a-list)) |
+| `TreeModel` | A node of an MPTT tree ([below](#trees)) |
+| `SoftDeleteModel` | `is_deleted` and `deleted_at` ([below](#soft-delete)) |
+| `TranslatableModel` | django-parler's, for every model with translated texts ([below](#translated-models)) |
 
-**Optimized Managers** (`src/core/managers/`):
-- `OptimizedManager`/`OptimizedQuerySet` — Override `for_list()` and `for_detail()` for select_related/prefetch_related
-- `TranslatableOptimizedManager`/`TranslatableOptimizedQuerySet` — Adds `with_translations()` for parler
-- `TreeTranslatableManager`/`TreeTranslatableQuerySet` — For MPTT + Parler models (categories)
-- ViewSets call `Model.objects.for_list()` or `.for_detail()` based on action
+### SEO fields
 
-**Composable FilterSets** (`src/core/filters/`):
-- Mixin-based (`src/core/filters/core.py`): `TimeStampFilterMixin`, `UUIDFilterMixin`, `SortableFilterMixin`, `MetaDataFilterMixin` — each a real `FilterSet` subclass, because plain-class mixins were silently dropped by django-filter (see the module docstring)
-- `DaysFilter` (`src/core/filters/days.py`): a "last N days" window as a whole number from 0 to `settings.MAX_WINDOW_DAYS`; anything else is a 400, so the date it reaches back to exists (a plain `NumberFilter` hands the method a `Decimal`, which `timedelta` refuses). Blog trending's `days` reads the same bound
-- CamelCase variants (`src/core/filters/camel_case_filters.py`): `CamelCaseFilterMixin` auto-converts query param names; bases `CamelCaseTimeStampFilterSet` and `CamelCasePublishableTimeStampFilterSet`
+Put them on the parler **translations** model, never on the shared row. Inherit the class on an explicit
+`TranslatedFieldsModel`, or spread `**SeoTranslationModel.translated_fields()` into `TranslatedFields(...)`. The
+fields are NOT NULL with `default=""` and `db_default=""`, so they can join an existing table while the release
+still serving inserts without them ([migrations](migrations.md)).
 
-**Numbers from a request** (`src/core/utils/ids.py`, `sizes.py`): `int()` raises `ValueError` for a decimal string of more than 4300 digits, and `str.isdigit()` is true for `²`, so a number read from a query string, a form, a header or a remote answer goes through `parse_id` (a positive record id), `parse_count` (0 or more) or `parse_size` (a byte count that saturates, since a length past every limit is over each of them), never through `isdigit()` and `int()`. They return `None` for what is no such number; the caller answers 400 (or ignores a malformed header).
+### Places in a list
 
-**Pagination** (`src/core/pagination/`): `PageNumberPaginator`, `CursorPaginator`, `LimitOffsetPaginator` — all return consistent envelope: `{links, count, total_pages, page_size, page_total_results, page, results}`
+`sort_order` is a place among the rows that share the fields in `ordering_scope` (a category's parent, a
+photo's product, a region's country; none means the whole table).
 
-**Action config** (`src/core/api/action_config.py`; the shared serializer field `TranslatedFieldExtended` is in `src/core/utils/serializers.py`):
-- `ActionConfig` dataclass — per-action request/response serializer + OpenAPI metadata
-- `crud_config()` — shorthand for standard CRUD serializer mapping
-- `create_schema_view_config()` — auto-generates `@extend_schema` decorators from model verbose names
+- **Only the order of places means anything.** Order by `("sort_order", "pk")`, never by the place alone
+  (`tests/unit/core/test_places_in_a_list.py`), and never show a place as a rank. A deletion leaves a gap and
+  two new rows can get the same place; the key settles it, so nothing locks or waits.
+- A tree lists its nodes the same way: `order_insertion_by = ["sort_order", "id"]`. A new node that brings a
+  place another has is the exception: it has no key yet when MPTT finds its spot, so the tree has it before
+  the older one and the list after it, until `put_in_order` parts them.
+- A new row without a place, or a row moved to another list, goes last there. A new row with a place keeps it.
+- `put_in_order(pks)` is the one way to move rows. `pks` may be one page of the list; the other rows keep their
+  spots (the admin's drag, the blog's `reorder`, the pictures of an import).
 
-**Translation validation** (`src/core/api/serializers.py`): `RequiredDefaultTranslationMixin` — mix into a `TranslatableModelSerializer` and set `required_translation_field` to require the `settings.PARLER_DEFAULT_LANGUAGE_CODE` translation (with that field non-empty); other locales stay optional. Never hardcode a language code (e.g. `if "en" in value`) — the default is `el` and the locale set can change.
+### Trees
 
-**Email addresses** (`src/core/utils/email.py`): one mailbox, one rule. ASCII letters fold, and so does the case of a domain's letters; every other letter before the `@` makes another mailbox (`fold_mailbox`, never `str.lower` or `casefold`, whose mappings turn some non-ASCII letters into ASCII ones). `core.signals.address` stores every `EmailField` whose domain holds a non-ASCII letter with that domain lower-cased (`normalise_address`: `str.lower` on the domain as one string, since a Greek sigma's small form depends on its neighbours), as allauth and Django store an account's, so SQL only folds ASCII: `email__same_mailbox` (never `__iexact`) and the unique index `user_sub_unique_guest_mailbox_topic` both use `AsciiLower`. `queryset.update()` and `bulk_create` send no signal: pass them only addresses that are already stored or blank. A key derived from an address (`emails.optout.address_hash`) hashes `fold_mailbox`. `UserAccount.clean()` normalises it as well, so the admin's add and change forms ask whether an address is taken in the form the save will write (`tests/unit/core/test_stored_addresses.py`).
+A node that comes, goes or moves writes the tree numbers of other nodes. So such writers take turns, with one
+lock per model and store, held to the commit. `save()`, `delete()` and a queryset `delete()` take it.
 
-**Custom fields**: `ImageAndSvgField` (images + SVG), `MeasurementField` (physical measurements with unit conversion)
+**Code that locks a row and may then move or delete it calls `lock_trees_of(model)` first**, or the two can wait
+for each other. The API's updates and the undo of an import do. The admin's change page does for its model and
+its inlines, so a post's page takes the comments' tree
+(`tests/integration/core/test_tree_writers_take_turns.py`).
 
-**Permissions** (`src/core/api/permissions.py`): `IsOwnerOrAdmin`, `IsOwnerOrAdminOrGuest` — checks `user`, `owner`, or `created_by` fields; the staff bypass is `tenant.membership.is_store_staff` (a provenance-stamped platform identity with a staff role in the current tenant, or a superuser), reached only where the view names the action in `staff_actions`: without that, a platform identity is a visitor on the route (`docs/api-staff-identity.md`). `request.user.is_staff` is never an authorization signal on its own — on a tenant-schema row it is customer residue (see `IsPlatformSuperuser`); the platform API's `IsPlatformOperator` (`src/tenant/views.py`) accepts it only together with `is_superuser` and a platform staff session. Store-scoped write routes use `StoreStaffModelPermissions`. **Anonymous access in the OpenAPI document:** a public view spells its permission `[AllowAny]`, never `[]`, and a permission class of ours whose `has_permission` can answer True without a signed-in user (`IsOwnerOrAdminOrGuest`, the feature gates `IsTenantFeatureEnabled` and `IsSettingEnabled`, `AgentBuilderAccess`) sets `admits_anonymous = True`. `core.api.permissions.admits_anonymous` is true when every permission of the view's action is `AllowAny` or carries the marker, and `core.api.schema.AutoSchema.get_auth` then adds `{}` (no credentials) beside the token schemes, as drf-spectacular does itself for `AllowAny`; a class that requires a sign-in never sets it, and a view that lists it beside `IsAuthenticated` stays credentialed. `tests/integration/core/test_public_endpoints_documented.py` holds every operation of the document to it. `IsOwnerOrAdminOrGuest` additionally handles guest orders: when `obj.user is None`, it verifies `request.query_params.get("uuid") == str(obj.uuid)`.
+### Soft delete
 
-**Numbers typed in the admin** (`src/core/utils/numbers.py`): the marks decide, never the page's language. `24,90` and `24.90` are one price, `1.234,50` and `1,234.50` are both 1234.50, and a price of `1.234` or `1,234` is refused, because it is a thousand to one person and one and a bit to another; the module's docstring holds the whole table. The one unclear text a field accepts is the one its own box showed (a weight of 1.234 g), so a page saved untouched keeps its values; how many decimals the column has says nothing, because the store settings keep their euros in a column with ten. A whole number of `1.000` is refused too: Django reads it as 1. `admin.base.NUMBER_OVERRIDES` gives these fields (`src/core/forms/numbers.py`) to every whole, decimal, float and money column of a `BaseModelAdmin` and of its inlines, and a form that declares its own decimal field uses `TypedDecimalField`. `tests/unit/admin/test_form_fields.py` fails for a form that does not. A from/to list filter over a number is `admin.filters.NumberRangeFilter` (or `NumberRangeListFilter` / `AnnotatedRangeFilter` for an annotated value, with `whole_numbers = True` for counts): it reads its bounds the same way, refuses decimals on whole-number columns, and an unreadable bound shows no row and says why (Unfold drops it and shows the whole list). Unfold's slider draws the same two boxes and drops the same bounds, so no admin uses it. The B2B price list reads its lines by the same rule and refuses more decimals than a price keeps, and the catalogue import shares its refusal of `1.234`.
+- `SoftDeleteManager` has `.all_with_deleted()` and `.deleted_only()`. Its querysets have `.restore()` and
+  `.hard_delete()`.
+- A bulk `queryset.delete()` soft-deletes row by row, as `instance.delete()` does. Only `hard_delete()` removes
+  rows. The behaviour is in `core.mixins.soft_delete`.
 
-**A refused admin form answers on its page.** A `clean` or a save may be asked about a form that was refused: read `cleaned_data` with `.get`, a relation only after its `_id`, and rows of the parent only once it is saved (`instance._state.adding`). `BaseModelAdmin` settles two cases for every admin: an emptied JSON box of a column that is never null is that column's default (`src/core/forms/json_value.py`), and a key people type (a country's code) is read-only once the row is saved, because Django inserts a second row for another one. An admin of rows nobody adds by hand takes `admin.mixins.NotAddedByHandMixin`, or `ReadOnlyRecordMixin` where nobody changes them either; neither says anything of deleting, which is `has_delete_permission`'s. `tests/unit/admin/test_refused_forms.py` posts an empty form to the add page of every admin.
+### Translated models
 
-**Text on a chart**: no option names its colour. `src/static/admin/js/chart_colors.js` gives the axes and the legend the colour the stylesheet puts on the canvas (`canvas.chart` in `src/static/css/admin.css`), and reads the `var(--color-…)` of each dataset again whenever the chart is drawn, so all of it follows the theme switch.
+- `delete()` keeps the row's texts on the instance, so the admin history can name a deleted row.
+- A `__str__` reads a translated text in any language and has words of its own for a row without one
+  (`tests/unit/core/test_names_of_translated_rows.py`).
 
-**Amounts on a chart**: `admin.dashboard.base.bar_chart_options(currency=True)` hands the symbol and the language to `src/static/admin/js/chart_money.js`, which writes the axis and the tooltip as `admin.displays.money` does (€4.000 in Greek). `Intl` alone puts the euro sign after a Greek amount. A format Django has wrong for a language is corrected in `src/core/formats/<language>/formats.py` (`FORMAT_MODULE_PATH`): the Greek week starts on Monday.
+## API views
 
-**A change page saved over a row that moves** (`src/admin/older_page.py`): a form posts what it showed when it was opened, so an older page saved as it is undoes what a colleague, an order or a task wrote meanwhile. `BaseModelAdmin` gives every change page, and every row of its inlines, one rule per field. The page says what each box showed (a keyed digest in a hidden `_shown` box, drawn by `src/core/templates/admin/change_form.html`). A box nobody edited keeps the value the row has now and is not in the history as a change. One that both edited is refused: the message names what was typed and what the row holds, a text over 100 characters or a rich text is shown below it to copy from, and the box holds the value of now, so that saving again without looking undoes nothing. One that already holds what was typed is saved (the second click on Save). Boxes that say one thing together (a net quantity and its unit, what a promotion gives and how much) are judged as one: the form names them in `judged_together`, and one message shows both. An inline's row that somebody deleted stays deleted, and is refused only when it was edited here. "Delete" of a row that somebody rewrote, and "Clear" beside a file that somebody replaced, are asked about once. A page without `_shown` (opened before the release that brought it) is refused for every value that is not the one of now. The row is locked from before the form reads it to the commit (`admin.mixins.RowLockedOnSaveAdmin`; the order's and the carriers' admins lock the order first, `shipping.admin_locks`). A model whose other writers take another lock before the row's names it in its admin's `lock_first` (a post's series, which the API, a like and the AI apps lock first too through `BlogPost.lock_series_of`; the store's redirects; a membership's store), or two saves at once could wait for each other.
+`BaseModelViewSet` (`src/core/api/views.py`) combines `LockObjectForUpdateMixin`, `RouterActionOverridesMixin`,
+`RequestResponseSerializerMixin`, `TranslationsModelViewSet` and `PaginationModelViewSet`.
 
-- A whole section (an inline) can come or go while a page is open: the courier's when the courier changes, a feature's (`FeatureInline`) with its setting or its last row. One that came was not on the page, so none of its rows is judged or saved, and a refused page shows it as it is now. One that went is never saved. What somebody entered in it, a chosen file by its name, refuses the save once, in one message for the section (`src/admin/gone_sections.py`), and the next save goes on without it. A section nobody edited goes, or follows the new courier, in silence, as every box does. A section that only shows its rows says nothing in `_shown`, and is read only where the person may change it by their own permissions. An admin whose `get_inlines` adds sections to `inlines` names them in `possible_inlines()`, beside it (`OrderAdmin`), and one that overrides `get_form` passes `change` on: `tests/unit/admin/test_older_page_of_every_admin.py` holds both.
-- A message names a row (a customer, a category) only to somebody who may view its model; others read the key that was typed (`OlderPageForm.may_see`).
-- Nothing to do for a new admin, form or field: `tests/unit/admin/test_older_page_of_every_admin.py` opens each change page as a browser reads it, and fails for a widget whose untouched box would count as an edit. A widget that writes its value anew in the browser (TinyMCE, the JSON forms) is compared in `older_page._plain`.
-- Not covered: a form that code fills in instead of a page (its data is no `QueryDict`), a chosen file (the box is empty until somebody chooses one, and the file chosen last is kept), a hidden box (a form's own note of what it showed, as in `src/blog/admin/series.py`), the blocks of a newsletter campaign, which are no form field and refuse the whole save (`older_page.RefusedWholeForm`: the page then says that alone, and what was typed stays in its boxes), and the history's "Revert" page, which writes the old version on purpose, stock aside.
-- A list with editable cells sends what each showed (`BaseModelAdmin.get_changelist_formset`), so a row nobody touched is not saved. Each such list has one editable cell.
-- `admin.bulk.update_each` locks its rows before it reads them, because the history row of a save copies the whole object.
+- `serializers_config` maps each action to an `ActionConfig`: its request and response serializers.
+- It handles multipart translation data (`TranslationsProcessingMixin`).
+- A row that another request deleted between lookup and deletion answers `404`. The count `delete()` returns
+  tells, so an override of `delete()` returns it. `BaseModelAdmin` shows Django's "doesn't exist" message and
+  writes no second history line.
 
-**The admin on a phone**: under Unfold's `sm` width (640 px) every list lays its rows out as cards. `src/admin/cards.py` decides what a card shows, `src/core/templates/admin/change_list_results.html` marks each header and cell with its place (`data-card`) and its column's name (`data-label`), and `src/static/css/admin.css` does the layout; from 640 px up nothing changes. It is one table with one set of cells, and every part says its ARIA role, because a browser may drop a table's meaning with its `display`. A `ModelAdmin` names its card in `card_columns`: at most four names out of `list_display`, the first one the title, which has to be a column that links to the record. Left empty, the card shows the first four columns, without the hidden one that keeps the order of a list whose rows are dragged (`hide_ordering_field`). `card_subtitle` puts one more column under the title without its name, such as an order's date. `tests/unit/admin/test_cards.py` walks every registered admin and fails for a name that is not in its list, and for a title that opens nothing: a first column that is itself a link to another record needs `list_display_links`. A column that the list edits in place (`list_editable`) has to be on the card. An admin that overrides an inherited `list_display` overrides `card_columns` too.
+### Lock the row before you write it
 
-Below 1024 px Save alone sticks to the bottom of the window and the form's other buttons stand at its end. `src/static/admin/js/button_names.js` opens to the keyboard what only a pointer could press (an `x-on:click` on a `span`, a `div` or a link with no address), and gives a button that shows only an icon its name, by the icon; its words are in `src/core/templates/admin/button_names.html`, so a new icon-only button of Unfold's needs one line there, and a button of our own its own `aria-label`. `admin.css` is in no cascade layer and wins over Unfold's utilities; a rule for a phone goes there, never into a copy of a template. The card rules reach the list's own rows through child selectors (`.card-list > table > ...`), because what a row opens (`list_sections`) can hold a table of its own. The four templates of Unfold's that we do keep a changed copy of are listed in `tests/unit/admin/test_unfold_copies.py`, which fails when an upgrade changes one.
+Create and update are atomic. **Every write action on the row the URL names reads it with
+`get_object_for_update()` inside its transaction**, so a full-row save cannot overwrite a concurrent write.
 
-**Admin actions** (`src/*/admin.py`, or the package `src/*/admin/`): every action passes `permissions=[...]` in its decorator: `change` for an edit, `add` for a copy, `delete` for a deletion, `view` only for a named read-only one. Unfold serves list, row and detail actions at URLs of their own, behind the admin login and that argument alone; `tests/unit/admin/test_actions_declare_permissions.py` fails for an action without one. A list, row or detail action confirms first and acts only on a POST: give it `dialog=ActionDialog(...)` (Unfold then runs the body only for the posted form, and the body answers with `admin.responses.hx_redirect`), or, if it is a download or a redirect, name it in its admin's `read_actions` (the ACS voucher download is one that can also stamp the label as printed); `tests/unit/admin/test_actions_confirm.py` fails for any other. A detail action's `has_<perm>_permission` receives the object id (a string), never the object: look the row up by it (`OrderAdmin.has_confirm_payment_permission`). A package's admin on the store site belongs to an app in `tenant.role_scopes.PLATFORM_ONLY_APP_LABELS` and is named in that test's `THIRD_PARTY_ADMINS`; a URL it serves itself is named in `THIRD_PARTY_URLS` with its check (dj-stripe's: `admin.mixins.StripeMirrorModelAdmin`).
+- `BaseModelViewSet.update` does it, and an override reaches it through `super()`. So do
+  `TenantAdminViewSet.update` and custom write actions such as the blog likes.
+- It locks with `SELECT ... FOR NO KEY UPDATE` before `get_object()` reads. If no row matched, it locks the row
+  `get_object()` found and reads it again.
+- A service that saves a whole row it was handed (`builder.media_services.update_asset`) locks and re-reads it
+  first.
+- The lock is held through validation and file handling. A long upload in a `PATCH` delays whatever needs the
+  same row, such as a settlement.
+
+### Extra actions and URL confs
+
+URL confs wire actions by hand (`ViewSet.as_view({"post": "create_checkout_session"})`), not through a router.
+`RouterActionOverridesMixin` applies each `@action(...)` argument (`throttle_classes`, `permission_classes`,
+`pagination_class`, `queryset`) as a router would. A viewset not built on `BaseModelViewSet` includes it.
+`tests/unit/core/test_routes_apply_action_overrides.py` fails for a route that drops one.
+
+### Action config
+
+- `ActionConfig` (`src/core/api/action_config.py`): per-action serializers and OpenAPI metadata.
+- `crud_config()`: the shorthand for the standard CRUD mapping.
+- `create_schema_view_config()`: builds `@extend_schema` decorators from the model's verbose names.
+- The shared translations field is `TranslatedFieldExtended` (`src/core/utils/serializers.py`).
+
+## Managers and querysets
+
+In `src/core/managers/`. ViewSets call `Model.objects.for_list()` or `.for_detail()` by action.
+
+| Classes | Use for |
+|---|---|
+| `OptimizedManager`, `OptimizedQuerySet` | Override `for_list()` and `for_detail()` with `select_related` and `prefetch_related` |
+| `TranslatableOptimizedManager`, `TranslatableOptimizedQuerySet` | Parler models; adds `with_translations()` |
+| `TreeTranslatableManager`, `TreeTranslatableQuerySet` | MPTT plus parler (categories) |
+
+## Filters
+
+In `src/core/filters/`.
+
+- `TimeStampFilterMixin`, `UUIDFilterMixin`, `SortableFilterMixin`, `MetaDataFilterMixin` (`core.py`). Each is a
+  real `FilterSet`, because django-filter silently drops plain-class mixins.
+- `CamelCaseFilterMixin` converts query parameter names. Bases: `CamelCaseTimeStampFilterSet`,
+  `CamelCasePublishableTimeStampFilterSet` (`camel_case_filters.py`).
+- `DaysFilter` (`days.py`): a "last N days" window, a whole number from 0 to `MAX_WINDOW_DAYS`. Anything else is a
+  `400`, so the date it reaches back to exists. A plain `NumberFilter` hands over a `Decimal`, which
+  `timedelta` refuses.
+
+## Pagination
+
+`?pagination_type=` selects `pageNumber` (default), `cursor` or `limitOffset` (`src/core/pagination/`). All
+answer `{links, count, total_pages, page_size, page_total_results, results}`, and all but `cursor` add
+`page`.
+
+## Reading input
+
+### Numbers from a request
+
+Use `parse_id` (a positive record id), `parse_count` (0 or more) from `src/core/utils/ids.py`, or `parse_size`
+(`sizes.py`) for a number from a query string, form, header or remote answer. Never `isdigit()` then `int()`:
+`"²".isdigit()` is true, and `int()` raises on more than 4300 digits.
+
+They return `None` for a bad value; the caller answers `400`, or ignores a malformed header. `parse_size`
+saturates, since a length past every limit is over each of them.
+
+### Default translation
+
+Mix `RequiredDefaultTranslationMixin` into a `TranslatableModelSerializer` and set
+`required_translation_field`. It requires the `PARLER_DEFAULT_LANGUAGE_CODE` translation with that field
+filled; other languages stay optional. Never hardcode a language code: the default is `el` and the set can
+change.
+
+### Email addresses
+
+One mailbox has one form (`src/core/utils/email.py`). ASCII letters fold, and so does the case of a domain's
+letters. Any other difference before the `@` is another mailbox.
+
+- Fold with `fold_mailbox`, never `str.lower` or `casefold`, which turn some non-ASCII letters into ASCII ones.
+- Compare in the database with `email__same_mailbox`, never `__iexact`. The unique index
+  `user_sub_unique_guest_mailbox_topic` uses the same `AsciiLower`.
+- `core.signals.address` stores a domain with non-ASCII letters lower-cased (`normalise_address`), as allauth
+  and Django store accounts. `str.lower` runs on the domain as one string, since a Greek sigma's small form
+  depends on its neighbours.
+- `queryset.update()` and `bulk_create` send no signal. Pass them only addresses already stored, or blank.
+- A key derived from an address (`emails.optout.address_hash`) hashes `fold_mailbox`.
+- `UserAccount.clean()` normalises too, so the admin forms check "taken" in the form that is saved
+  (`tests/unit/core/test_stored_addresses.py`).
+
+## Permissions
+
+`src/core/api/permissions.py`.
+
+- **`request.user.is_staff` alone is never an authorization signal.** On a store it is a customer row. The
+  platform API's `IsPlatformOperator` (`src/tenant/views.py`) accepts it only with `is_superuser` and a platform
+  staff session.
+- `IsOwnerOrAdmin` and `IsOwnerOrAdminOrGuest` check `user`, `owner` or `created_by`. The staff bypass is
+  `tenant.membership.is_store_staff`, and it applies only where the view names the action in `staff_actions`.
+  Elsewhere a platform identity is a visitor ([staff identity](api-staff-identity.md)).
+- Store-scoped write routes use `StoreStaffModelPermissions`.
+- `IsOwnerOrAdminOrGuest` also opens a guest order with `?uuid=` or a `uuid` URL argument
+  (`Order.opens_for_guest`).
+
+### Anonymous access in the OpenAPI document
+
+A public view spells `[AllowAny]`, never `[]`. A permission of ours that can pass an anonymous caller sets
+`admits_anonymous = True` (`IsOwnerOrAdminOrGuest`, `IsTenantFeatureEnabled`, `IsSettingEnabled`,
+`AgentBuilderAccess`); one that needs a sign-in never does.
+
+The schema then lists `{}` (no credentials) beside the token schemes when every permission of the action is
+`AllowAny` or carries the marker. `tests/integration/core/test_public_endpoints_documented.py` checks every
+operation.
+
+## Custom fields
+
+`ImageAndSvgField` takes images and SVG. `MeasurementField` stores a physical measurement with unit conversion.
+
+## Admin
+
+### Numbers typed in the admin
+
+The marks decide, never the page's language: `24,90` and `24.90` are one price, and `1.234,50` and
+`1,234.50` are both 1234.50. `1.234` and `1,234` are refused, since each can be 1234 or 1.234. A whole number
+written `1.000` is refused too. The full table is in the docstring of `src/core/utils/numbers.py`.
+
+- `admin.base.NUMBER_OVERRIDES` gives the typed fields (`src/core/forms/numbers.py`) to every whole, decimal,
+  float and money column of a `BaseModelAdmin` and its inlines. A form's own decimal field uses
+  `TypedDecimalField` (`tests/unit/admin/test_form_fields.py`).
+- A box accepts the unclear text it showed itself (a weight of 1.234 g), so an untouched page saves.
+- A from-to list filter is `admin.filters.NumberRangeFilter`, or `NumberRangeListFilter` /
+  `AnnotatedRangeFilter` for an annotated value, with `whole_numbers = True` for counts. An unreadable bound shows
+  no row and says why. Unfold's slider drops bad bounds, so no admin uses it.
+- The B2B price list and the catalogue import follow the same rules.
+
+### A refused form
+
+A `clean` or save may be asked about a refused form. Read `cleaned_data` with `.get`, a relation only after its
+`_id`, and a parent's rows only once it is saved (`instance._state.adding`).
+
+- An emptied JSON box of a never-null column is the column's default (`src/core/forms/json_value.py`).
+- A key people type (a country's code) is read-only once saved, since Django would insert a second row.
+- An admin of rows nobody adds by hand takes `admin.mixins.NotAddedByHandMixin`, or `ReadOnlyRecordMixin` where
+  nobody changes them either. Deleting is `has_delete_permission`'s.
+
+`tests/unit/admin/test_refused_forms.py` posts an empty form to every add page.
+
+### A change page saved over a row that moves
+
+A form posts what it showed when it was opened, so saving an older page would undo what others wrote.
+`BaseModelAdmin` judges every change page and inline field by field (`src/admin/older_page.py`). Each page sends
+a keyed digest of what each box showed, in a hidden `_shown` box.
+
+| The box | What a save does |
+|---|---|
+| Nobody edited it | Keeps the value the row has now; not logged as a change |
+| You edited it and so did someone else | Refused. The box holds the new value, the message what you typed (long or rich text is shown to copy) |
+| The row already holds what you typed | Saved, such as a second click on Save |
+| The page sends no `_shown` | Refused for every value that differs from now |
+
+- Boxes that mean one thing together (a net quantity and unit) go in the form's `judged_together`.
+- A deleted inline row stays deleted; it is refused only if edited here. Deleting a rewritten row, or "Clear"
+  of a replaced file, asks once.
+- The row is locked from before the form reads it to the commit (`admin.mixins.RowLockedOnSaveAdmin`). Order
+  and carrier admins lock the order first (`shipping.admin_locks`). An admin whose model has writers that
+  take another lock first names it in `lock_first` (a post's series, redirects, a membership's store).
+- A list with editable cells sends what each showed, and each such list has one editable cell.
+- `admin.bulk.update_each` locks its rows before reading, since a save's history row copies the whole object.
+
+**Whole sections (inlines)** can appear or vanish while a page is open (the courier's, a feature's
+`FeatureInline`).
+
+- One that appeared is not judged or saved.
+- One that vanished is never saved. Anything entered in it, a chosen file included, refuses the save once with
+  one message (`src/admin/gone_sections.py`).
+- An admin whose `get_inlines` adds sections names them in `possible_inlines()` (`OrderAdmin`), and one that
+  overrides `get_form` passes `change` on.
+- A read-only section says nothing in `_shown`.
+
+A message names a row (a customer, a category) only to someone who may view its model
+(`OlderPageForm.may_see`). A new admin or field needs nothing:
+`tests/unit/admin/test_older_page_of_every_admin.py` opens every change page and fails for a widget whose
+untouched box counts as an edit. Widgets that rewrite their value in the browser (TinyMCE, JSON forms) are
+compared in `older_page._plain`.
+
+Not covered: forms filled by code, chosen files, hidden boxes, the blocks of a newsletter campaign (the whole
+save is refused, `RefusedWholeForm`), and the history's "Revert" page.
+
+### The admin on a phone
+
+Under 640 px (Unfold's `sm`) lists show rows as cards (`src/admin/cards.py`,
+`src/core/templates/admin/change_list_results.html`, `src/static/css/admin.css`). It stays one table with ARIA
+roles, because a browser may drop a table's meaning with its `display`.
+
+- `card_columns` names at most four columns of `list_display`. The first is the title and must link to the
+  record; a first column that links to another record needs `list_display_links`. Empty means the first four
+  columns, not counting a hidden ordering column.
+- `card_subtitle` adds one column under the title without its name.
+- A `list_editable` column must be on the card. An override of `list_display` overrides `card_columns` too.
+- `tests/unit/admin/test_cards.py` checks every registered admin.
+
+Below 1024 px only Save sticks to the bottom. `src/static/admin/js/button_names.js` makes pointer-only
+controls usable by keyboard and names icon-only buttons by icon. A new icon of Unfold's needs a line in
+`src/core/templates/admin/button_names.html`; a button of ours gets its own `aria-label`.
+
+- `admin.css` is in no cascade layer, so it beats Unfold's utilities. A phone rule goes there, never into a
+  copied template.
+- Card rules reach the list's rows with child selectors (`.card-list > table > ...`), because an expanded row
+  can hold its own table.
+- `tests/unit/admin/test_unfold_copies.py` lists the copied Unfold templates and fails when an upgrade changes
+  one.
+
+### Admin actions
+
+- **Every action passes `permissions=[...]`:** `change` for an edit, `add` for a copy, `delete` for a deletion,
+  `view` only for a named read-only one. Unfold serves list, row and detail actions at their own URLs behind
+  the login and that argument alone (`tests/unit/admin/test_actions_declare_permissions.py`).
+- A list, row or detail action confirms first and acts only on `POST`. Give it `dialog=ActionDialog(...)`, and the
+  body answers with `admin.responses.hx_redirect`. A download or redirect is named in the admin's
+  `read_actions` instead (`tests/unit/admin/test_actions_confirm.py`).
+- A detail action's `has_<perm>_permission` receives the object id, a string. Look the row up by it
+  (`OrderAdmin.has_confirm_payment_permission`).
+- A third-party package's admin on a store site belongs to an app in
+  `tenant.role_scopes.PLATFORM_ONLY_APP_LABELS` and is named in `THIRD_PARTY_ADMINS`. A URL it serves itself is
+  in `THIRD_PARTY_URLS` with its check (dj-stripe: `admin.mixins.StripeMirrorModelAdmin`).
+
+### Charts
+
+- No option names a colour. `src/static/admin/js/chart_colors.js` reads the canvas colour
+  (`canvas.chart` in `admin.css`) and each dataset's `var(--color-...)` again on every draw, so charts follow the
+  theme.
+- Amounts: `admin.dashboard.base.bar_chart_options(currency=True)` passes the symbol and language to
+  `chart_money.js`, which formats like `admin.displays.money` (`€4.000` in Greek). `Intl` alone puts the euro
+  sign after a Greek amount.
+- A format Django has wrong for a language is corrected in `src/core/formats/<language>/formats.py` (the Greek
+  week starts on Monday).

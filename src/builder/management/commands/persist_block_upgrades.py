@@ -22,7 +22,7 @@ waits until the release it follows has proved itself. An older storefront
 leaves out a node newer than it knows, and Django refuses to save a page that
 holds a block that storefront does not have, so going back to the older
 storefront after a run means restoring the run's backup too.
-(``docs/builder/documents.md``.)
+(``docs/builder/upgrades.md``.)
 What each draft and version held is kept as a backup of the run, whose id is
 printed: ``builder_rewrite_backups`` puts a run back, and deletes its backups
 once they are no longer wanted.

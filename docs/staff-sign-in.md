@@ -163,7 +163,7 @@ form says "Sign-in is temporarily unavailable, try again shortly.", the endpoint
 attacker could lift the limits by overloading Redis. Customer sign-in behaves the same.
 
 The way in during a Redis incident is the cluster. From a `grooveshop-infrastructure` checkout, a command runs
-in its own pod (`docs/deploying.md`, "Running `manage.py`" there):
+in its own pod (`grooveshop-infrastructure/docs/deploying.md`, "Running `manage.py`"):
 
 ```bash
 uv run -q scripts/manage-pod.py production changepassword <email>

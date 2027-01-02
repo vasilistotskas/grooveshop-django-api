@@ -10,7 +10,7 @@ would refuse when the image is shown.
 ## The limits are the media service's
 
 `src/core/data/image-limits.json` is a pinned copy of `contract/image-limits.json` in
-`grooveshop-media-stream` (per-format byte caps and a pixel limit; `docs/image-limits.md` there says what
+`grooveshop-media-stream` (per-format byte caps and a pixel limit; `grooveshop-media-stream/docs/image-limits.md` says what
 is refused). Nothing reads the media service at runtime, and nobody writes the limits a second time.
 
 - `.github/scripts/sync_upstream_sources.py` writes the copy.

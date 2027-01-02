@@ -123,7 +123,7 @@ clear by itself:** free broker memory or raise its watermark.
 
 - **Missed heartbeats never fail a publishing connection** (`PublishingConnection`). Nothing reads it
   between publishes. A worker checks its event connection's heartbeats but reads only the socket it started
-  with, so a failure there restarted the consumer and redelivered every running `acks_late` task. A dead
+  with, so a failure there would restart the consumer and redeliver every running `acks_late` task. A dead
   broker is still found by the next publish and by the consuming connection's heartbeats.
 - **A query gets no answer** (`GrooveShopControl`: `inspect` commands such as `hello`, `ping`,
   `stats`), with a `WARNING`. So a worker that starts during an alarm goes on "all alone" instead of exiting
@@ -217,8 +217,8 @@ Two examples:
 
 ## What the table cannot see
 
-A worker killed between the commit and the publish loses the dispatch without raising. A task whose work is a
-state of a row has a sweep over that state, which is its guarantee:
+A worker killed between the commit and the publish loses the dispatch without raising. Give a task whose
+work is a state of a row a sweep over that state: that sweep is its guarantee. Today:
 
 | Task | Sweep |
 |---|---|

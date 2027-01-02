@@ -106,8 +106,8 @@ Find your area, read its document before you change it, and follow the rules lis
   `user.services.subscription` lifts an opt-out. Read
   [`docs/order/emails-and-notifications.md`](../../docs/order/emails-and-notifications.md) §6 before you touch product
   alerts or opt-outs.
-- **Email templates** (`src/core/templates/emails/**`): an admin-authored HTML field renders as `{{ field|safe }}` in
-  `.html`, after `core.utils.sanitize.resolve_relative_urls` in the context. In `.txt` use a `<field>_text` built in
+- **Transactional email rendering** (`src/core/templates/emails/**`): an admin-authored HTML field renders as
+  `{{ field|safe }}` in `.html`, after `core.utils.sanitize.resolve_relative_urls` in the context. In `.txt` use a `<field>_text` built in
   the context with `unescape(strip_tags(field))` (`order.emails.customer._pay_way_rich_text`). A `.txt` body renders
   without autoescaping. Escaping the HTML field shows literal tags to the customer.
 
@@ -126,7 +126,8 @@ Find your area, read its document before you change it, and follow the rules lis
 - **Unused files** ([`docs/unreferenced-files.md`](../../docs/unreferenced-files.md)): **never delete a replaced file by
   hand**, because rows share files; the weekly sweep does it. Profile photos are the exception
   (`src/user/services/photo_removal.py`, [`docs/gdpr-erasure.md`](../../docs/gdpr-erasure.md)). A new public file field
-  uploads below `uploads/`; a document to keep uses private storage.
+  uploads below `uploads/`; a document to keep uses private storage. A column of a new database type stops the sweep
+  until it is classified in `src/core/unreferenced_files.py`.
 - **allauth schema** ([`docs/allauth-schema.md`](../../docs/allauth-schema.md)): regenerate `allauth-schema.yml` after you
   touch `TenantHeadlessAdapter`, `ACCOUNT_SIGNUP_FIELDS`, the signup form or bump allauth.
 - **Staging anonymisation** ([`docs/staging-anonymise.md`](../../docs/staging-anonymise.md)): give a new model a `Scrub`,
@@ -138,10 +139,10 @@ Find your area, read its document before you change it, and follow the rules lis
 - **Translations:** models with translated text use `core.models.TranslatableModel`; languages are `el` (default) and
   `en`. Read a text with `safe_translation_getter(field, any_language=True)`. A `__str__` has words for a row without
   one. Factories create all languages.
-- **Translation cache:** `PARLER_ENABLE_CACHING` is off, so prefetch every listed translated row with
-  `with_translations()`. In the admin, `BaseModelAdmin` prefetches the model's own, and `prefetch_translations` names
-  related ones (`tests/unit/admin/test_changelist_query_growth.py`). A `queryset.update()` would bypass the cache's
-  invalidation. List-filter dropdowns use `admin.filters.RelatedDropdownFilter`, never Unfold's.
+- **Translation cache:** `PARLER_ENABLE_CACHING` is off, because parler's copy costs more than the row it saves. So
+  prefetch every listed translated row with `with_translations()`. In the admin, `BaseModelAdmin` prefetches the
+  model's own, and `prefetch_translations` names related ones (`tests/unit/admin/test_changelist_query_growth.py`).
+  List-filter dropdowns use `admin.filters.RelatedDropdownFilter`, never Unfold's.
 - **Annotated counts:** a model property reads the annotation from `__dict__` first. Never add an aggregate join to a
   queryset that carries `with_offer_kind`: the promotion subplan then runs once per joined row. Count with
   correlated subqueries (`src/product/managers/product.py`,

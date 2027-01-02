@@ -93,8 +93,9 @@ To clear sample data first, use `seed_all --schema local --reset`, or name apps
 with `--reset-apps tag,product,order`.
 
 - **A reset deletes rows permanently**, including rows you added yourself.
-- It empties this project's own store-schema apps. Accounts and how they sign
-  in, the tables all stores share and installed packages' rows stay.
+- It empties this project's own apps that live in store schemas alone. Accounts
+  and how they sign in, the tables all stores share and installed packages' rows
+  stay.
 - What belongs to a deleted row goes with it, in other apps too: an order takes
   its shipments.
 - The command refuses, before it deletes anything: the public schema, an app

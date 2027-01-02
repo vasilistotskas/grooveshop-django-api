@@ -24,7 +24,7 @@ en:
 | Key | Required | Value |
 |---|---|---|
 | `kind` | yes | `new`, `improved`, `fixed` or `removed` |
-| `area` | yes | The admin sidebar section: `releases.enum.Area` |
+| `area` | yes | The admin sidebar section (`releases.enum.Area`): `sales`, `catalog`, `customers`, `marketing`, `content`, `shipping`, `settings` or `platform` |
 | `audience` | yes | The lowest role that can use the change: `staff`, `admin`, `owner`, or `platform` for the control plane |
 | `feature` | yes | A `STORE_FEATURES` key, or `null` |
 | `el`, `en` | yes | One `{title, body}` for each `settings.LANGUAGES` code. Plain text, title at most 80 characters, body at most 280 |

@@ -71,8 +71,8 @@ touch the other.
 
 ## Rotating the key
 
-Never add the new key first in one deploy: while it rolls out, a pod with only `<old>` cannot read what a
-new pod wrote.
+Do not join steps 1 and 2 in one deploy: while it rolls out, a pod with only `<old>` cannot read what a new
+pod wrote under `<new>`.
 
 1. Add the new key **last**: `FIELD_ENCRYPTION_KEYS=<old>,<new>`. Update the `backend-secrets`
    SealedSecret in every namespace and deploy. Every backend and Celery pod can now read both keys, and

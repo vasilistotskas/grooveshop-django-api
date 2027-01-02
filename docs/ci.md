@@ -20,13 +20,15 @@ of a skipped workflow "Pending", which blocks the merge forever. A docs-only pul
 `.github/scripts/ignored_paths.sh`, and `tests/unit/core/test_release_target_ignores.py` keeps them equal to
 `on.push.paths-ignore`.
 
+Keep `paths-ignore` on `push`: `release_target.sh` relies on a docs-only push starting no run.
+
 `ci.yml` has no `merge_group` trigger. Add it before you enable a merge queue, or the gate never reports.
 
 ## When a branch is behind `main`
 
 You may merge a branch that is behind `main` when its files do not overlap what landed since it branched.
-`main` then runs the full suite before it releases, so nothing untested ships. It can be red for that one
-run.
+Unless its test merge was into the tip of `main` it lands on, `main` runs the full suite before it releases,
+so nothing untested ships. `main` can be red for that one run.
 
 **Update the branch first** when the files overlap, or when either side touched a migration, `schema.yml`
 or `uv.lock`.
@@ -49,6 +51,9 @@ A new push cancels the superseded run of a pull request. A run on `main` is neve
 | Coverage figures, Coverage badge | `main` only: draw the README badge |
 | CI Gate | The one required check |
 | Release | `main` only ([below](#releases)) |
+
+A new job that tests code goes in the gate's `needs` and, by its name, in `REQUIRED_JOBS` of
+`.github/scripts/tested_in_pr.sh`. `tests/unit/core/test_release_target_ignores.py` fails otherwise.
 
 ### Testing
 
@@ -80,7 +85,7 @@ commit in `github.sha`. So a push to `main` is "already tested" when all of thes
 1. The sha is the merge commit of one merged pull request.
 2. The push changes nothing under `.github/`.
 3. The newest run of `ci.yml` for that PR head succeeded, on its first attempt, from this repository.
-4. Every job that tests code succeeded in it. A docs-only run is green with them skipped.
+4. Every job that tests code succeeded in it. So a green docs-only run, which skipped them, does not count.
 5. Its test merge was of the previous tip of `main` and the PR head.
 6. That test merge and the push have the same tree.
 

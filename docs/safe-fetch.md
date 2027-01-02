@@ -59,7 +59,7 @@ Each choice below closes a hole. Keep them when you change the module.
   name again. DNS cannot answer differently between the check and the connect (rebinding). When a host
   has several public addresses, a refused connection moves to the next.
 - **The hostname is kept for TLS and `Host`.** The connection is built on the IP with
-  `server_hostname` (SNI) and `cert_reqs="CERT_REQUIRED"`, and sends `Host: &lt;hostname&gt;`.
+  `server_hostname` (SNI) and `cert_reqs="CERT_REQUIRED"`, and sends `Host: <hostname>`.
 - **`assert_hostname` is not set.** It would turn `check_hostname` off and make urllib3 match the name
   itself, raising a `ValueError` subclass. With `server_hostname` alone, `ssl` checks the certificate
   and raises `SSLCertVerificationError`.

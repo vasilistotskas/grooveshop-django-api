@@ -18,5 +18,3 @@ what that does not cover, found through `extra-paths`.
   `django.db.connection`, `UserAccount` as the user model, Celery tasks from `shared_task`, `CustomCache`, a private
   member the project uses), `typings/` holds a copy of that stub file with only those statements changed.
 - `tests/unit/test_typing_stubs.py` fails when a copy differs from its installed original in anything else.
-- A string foreign-key target needs an explicit annotation, and so does a translated field read on its model
-  (nullable where the column is).

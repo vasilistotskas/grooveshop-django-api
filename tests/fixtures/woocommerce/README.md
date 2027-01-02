@@ -10,7 +10,7 @@ them again.
 
 The products are ours, written in `make.php` for the catalogue import's cases, with no merchant's data.
 WooCommerce's own sample files are GPL-3.0-or-later and are not copied here. The tests that read them are in
-`tests/integration/product/catalogue/`.
+`tests/integration/product/catalogue/` and `tests/unit/product/catalogue/test_woocommerce.py`.
 
 ## Make them again
 

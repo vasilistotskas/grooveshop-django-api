@@ -225,7 +225,7 @@ A `clean` or save may be asked about a refused form. Read `cleaned_data` with `.
 
 `tests/unit/admin/test_refused_forms.py` posts an empty form to every add page.
 
-### A page opened earlier
+### A change page saved over a row that moves
 
 A form posts what it showed when it was opened, so saving an older page would undo what others wrote.
 `BaseModelAdmin` judges every change page and inline field by field (`src/admin/older_page.py`). Each page sends

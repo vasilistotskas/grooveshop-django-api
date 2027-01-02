@@ -10,9 +10,9 @@ Never read `REMOTE_ADDR`, `X-Forwarded-For` or `X-Real-IP` yourself to identify 
 
 | You need | Call | It returns |
 |---|---|---|
-| A key for a limit, a dedupe or an audit row | `client_ip_or_peer(request)` | The proven visitor, else the rightmost `X-Forwarded-For` hop, else `REMOTE_ADDR` |
+| A key for a rate limit | `rate_limit_network(client_ip_or_peer(request))` | The whole IPv4 address, or the `/64` of an IPv6 one. A throttle's `get_ident` does this already |
+| A key for a dedupe or an audit row | `client_ip_or_peer(request)` | The proven visitor, else the rightmost `X-Forwarded-For` hop, else `REMOTE_ADDR` |
 | An address stated as the visitor's own | `edge_client_ip(request)` | The proven visitor, else `None` |
-| The key an address counts under in a rate limit | `rate_limit_network(address)` | The whole IPv4 address, or the `/64` of an IPv6 one |
 
 - `edge_client_ip` never falls back to `REMOTE_ADDR`. The peer is a proxy, not the visitor.
 - An address sent to a third party as the visitor's is `edge_client_ip` or nothing. One example is

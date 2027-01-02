@@ -54,8 +54,12 @@ uv run python manage.py makemessages -l el -l en
 - Give each new English entry `msgstr = msgid` and drop its fuzzy flag, or
   `tests/unit/test_english_catalogue.py` fails. Run both tests after every `makemessages`.
 
-**Meilisearch:** `meilisearch_sync_all_indexes` and `meilisearch_sync_index product.ProductTranslation`, with
-`--tenant <schema>` or `--all-tenants`.
+**Meilisearch** (each takes `--all-tenants` or `--tenant <schema>`):
+
+```bash
+uv run python manage.py meilisearch_sync_all_indexes --all-tenants
+uv run python manage.py meilisearch_sync_index product.ProductTranslation --all-tenants
+```
 
 ## Architecture
 
@@ -82,8 +86,9 @@ touch.**
 
 ### Imports
 
-- **Imports go at the top of the module** (ruff `PLC0415`). Where a cycle bites only while modules import, or a
-  heavy SDK should load on first use, write `lazy import` or `lazy from` at module level.
+- **Imports go at the top of the module** (ruff `PLC0415`). A function-local import is not the answer to a
+  cycle: fix the import direction. Where a cycle bites only while modules import, or a heavy SDK should load on
+  first use, write `lazy import` or `lazy from` at module level.
 - An unaliased `lazy import a.b` resolves only `a`: write `lazy import a.b as b` or `lazy from a import b`.
 - A type-only import is a module-level `lazy from`, never `if TYPE_CHECKING:` (ruff `TID251`).
 - The one `PLC0415` ignore is `src/*/apps.py`, for imports inside `AppConfig.ready()`. Never add another, or a
@@ -108,7 +113,8 @@ touch.**
 - Authentication: Knox tokens (`Bearer`, 7 days, refreshed after 1), django-allauth (Google, Facebook, MFA,
   passkeys) and Django sessions.
 - `DEFAULT_PERMISSION_CLASSES` is `IsAuthenticatedOrReadOnly`. An endpoint with anonymous writes sets
-  `permission_classes = [AllowAny]`, never an empty list.
+  `permission_classes = [AllowAny]`, never an empty list, or a permission of ours that sets
+  `admits_anonymous = True` ([core patterns](docs/core-patterns.md#anonymous-access-in-the-openapi-document)).
 - Separate List, Detail and Write serializers per model. Pages are 12 items, 100 at most.
 - Payments: Viva Wallet (primary), Stripe through dj-stripe, and cash on delivery.
 - Docs at `/api/v1/schema/swagger-ui` and `/redoc`. Health at `/api/v1/health` (database, Redis, Celery).
@@ -135,11 +141,12 @@ The app is configured in `src/core/celery.py`. Tasks use `MonitoredTask` (`src/c
 success and failure.
 
 - **Retries are per task.** Each decorator sets `autoretry_for`, `retry_backoff`, `retry_jitter` and its own
-  `max_retries` (2 to 5). `autoretry_for` names a transient set from `src/core/retry.py`, never `Exception`
+  `max_retries`. `autoretry_for` names a transient set from `src/core/retry.py`, never `Exception`
   (`tests/unit/core/test_celery_tasks_do_not_retry_everything.py`). `MonitoredTask.retry` also stops on an SMTP
   5xx or an HTTP 4xx.
 - **Queue a task that follows a change with `tenant.celery.dispatch_on_commit`.** It pins the store, and a publish
-  the broker refuses is kept and sent again. The task can run more than once, so key a non-idempotent effect on the task id or claim a state; never check and then act. Read
+  that cannot reach the broker is kept and sent again. The task can run more than once, so key a non-idempotent
+  effect on the task id or claim a state; never check and then act. Read
   [`docs/deferred-dispatch.md`](docs/deferred-dispatch.md).
 - **The schedule is code:** change `CELERY_BEAT_SCHEDULE` and deploy ([`docs/scheduler.md`](docs/scheduler.md)).
 - Only failures and retries are stored, in the `public` schema. "Did it run?" is `PeriodicTask.last_run_at`. A `chord()` or
@@ -169,7 +176,7 @@ success and failure.
 - Read [`docs/testing.md`](docs/testing.md) before you write a test that commits or touches seeds, settings or the
   cache, and before you change `tests/settings.py` or a `conftest.py`.
 - Before you push, run the static gates and the tests of what you touched. Run the full suite only for a wide
-  change.
+  change (settings, a `conftest.py`, a shared base class, moved code) or when CI is unavailable.
 
 ### Docker
 
@@ -188,7 +195,8 @@ success and failure.
 
 The PreSync hook migrates before the new image rolls, so the previous release queries the new schema. **A
 migration may only add.** Removing, renaming or tightening ships in two releases: release N takes it out of
-Django's state, and release N+1 drops it with `contract_of`. A new NOT NULL column needs `db_default`, and a
+Django's state (every column the new code stops writing gets a `db_default` or `null=True`), and release N+1,
+once N runs in production, drops it with `contract_of`. A new NOT NULL column needs `db_default`, and a
 constraint on an existing table is a contract too. `manage.py migration_preflight` enforces this in CI and
 PreSync, and `accepted_downtime` on a migration is the reported escape hatch. Read [`docs/migrations.md`](docs/migrations.md)
 before you write a migration.
@@ -216,8 +224,11 @@ Nothing untested is released, and nothing is released while `main` is red. Jobs,
 - Ruff, line length 80. At most 6 positional arguments (`PLR0917`; keyword-only ones do not count; tests are
   exempt). Migrations are not linted.
 - `ty` is the type checker (`[tool.ty]`). The edit hook reports per file and never blocks, so run
-  `uv run ty check`. Stubs for untyped or wrongly typed dependencies are in `typings/`.
-- **Moving a Celery task** keeps its name with `name="<its old dotted path>"`: queued messages, the schedule and
+  `uv run ty check`. Stubs for untyped or wrongly typed dependencies are in `typings/`; read
+  [`.claude/rules/typing-stubs.md`](.claude/rules/typing-stubs.md) before you change one.
+- A string foreign-key target needs an explicit annotation, and so does a translated field read on its model
+  (nullable where the column is).
+- **Moving a Celery task** keeps its name with `name="<the name it has today>"`: queued messages, the schedule and
   `DeferredDispatch` rows address it by that string
   (`tests/unit/core/test_celery_task_names_are_locked.py`).
 - A doc, rule or skill that names a moved file changes in the same pull request

@@ -66,6 +66,8 @@ touch.**
 - Every app, `src/settings/`, `src/urls/` and `asgi` are in `src/`, which is on the Python path. So an import names
   the app, never `src` (`from order.checkout.service import ...`). A command other than `manage.py`, `gunicorn`,
   pytest or the images needs `PYTHONPATH=src`.
+- `SRC_DIR` is `src/`, for what Django loads from source. `BASE_DIR` is the repository root (`/home/app` in the
+  image), for `.env`, `pyproject.toml` and what is written at run time.
 - `SHARED_APPS` live in the `public` schema, `TENANT_APPS` in every store's schema, and `user`, `emails` and
   `admin` are in both (`src/settings/application.py`). The list decides which host can serve an app.
 - **`tenant/` is the control plane.** Read a per-tenant field through `tenant.membership.bound_tenant()`, never
@@ -124,18 +126,20 @@ yourself before you design a change from other files.
   `src/core/middleware/channels.py`). Knox tokens and cookies are rejected.
 - Groups are `tenant_{schema}_user_{id}` (`src/notification/groups.py`). Socket identities are store customers,
   so there is no staff group.
-- CORS admits the platform origins and the current store's own domains. Never set `CORS_ALLOW_ALL_ORIGINS`.
+- CORS admits the static `CORS_ALLOWED_ORIGINS` (platform) and, through `tenant.signals.allow_tenant_origin`, the
+  current store's own domains. Never set `CORS_ALLOW_ALL_ORIGINS`.
 
 ### Celery
 
-The app is configured in `src/core/celery.py`.
+The app is configured in `src/core/celery.py`. Tasks use `MonitoredTask` (`src/core/monitored_task.py`), which logs
+success and failure.
 
 - **Retries are per task.** Each decorator sets `autoretry_for`, `retry_backoff`, `retry_jitter` and its own
   `max_retries` (2 to 5). `autoretry_for` names a transient set from `src/core/retry.py`, never `Exception`
   (`tests/unit/core/test_celery_tasks_do_not_retry_everything.py`). `MonitoredTask.retry` also stops on an SMTP
   5xx or an HTTP 4xx.
-- **Queue a task that follows a change with `tenant.celery.dispatch_on_commit`.** It can run more than once, so
-  key a non-idempotent effect on the task id or claim a state; never check and then act. Read
+- **Queue a task that follows a change with `tenant.celery.dispatch_on_commit`.** It pins the store, and a publish
+  the broker refuses is kept and sent again. The task can run more than once, so key a non-idempotent effect on the task id or claim a state; never check and then act. Read
   [`docs/deferred-dispatch.md`](docs/deferred-dispatch.md).
 - **The schedule is code:** change `CELERY_BEAT_SCHEDULE` and deploy ([`docs/scheduler.md`](docs/scheduler.md)).
 - Only failures are stored, in the `public` schema. "Did it run?" is `PeriodicTask.last_run_at`. A `chord()` or
@@ -176,6 +180,7 @@ The app is configured in `src/core/celery.py`.
 - **Rebuild every app service together:**
   `docker compose build backend backend-init celery_worker celery_beat celery_flower`. A half-rebuilt stack
   fails like a permissions bug.
+- `Dockerfile` is the production image, `dev.Dockerfile` the development one.
 - If the container ignores a change, check it runs your code (`docker compose exec backend grep <text> <file>`)
   before you debug it.
 
@@ -183,8 +188,9 @@ The app is configured in `src/core/celery.py`.
 
 The PreSync hook migrates before the new image rolls, so the previous release queries the new schema. **A
 migration may only add.** Removing, renaming or tightening ships in two releases: release N takes it out of
-Django's state, and release N+1 drops it with `contract_of`. A new NOT NULL column needs `db_default`.
-`manage.py migration_preflight` enforces it in CI and PreSync. Read [`docs/migrations.md`](docs/migrations.md)
+Django's state, and release N+1 drops it with `contract_of`. A new NOT NULL column needs `db_default`, and a
+constraint on an existing table is a contract too. `manage.py migration_preflight` enforces this in CI and
+PreSync, and `accepted_downtime` on a migration is the reported escape hatch. Read [`docs/migrations.md`](docs/migrations.md)
 before you write a migration.
 
 ### API fields follow the same rule, storefront first
@@ -203,7 +209,7 @@ change the shape of a response.
 ### CI/CD
 
 `ci.yml` runs on pull requests and pushes to `main`. **CI Gate** and **API contract** are the required checks.
-Nothing untested is released. Jobs, test skipping and release rules: [`docs/ci.md`](docs/ci.md).
+Nothing untested is released, and nothing is released while `main` is red. Jobs, test skipping and release rules: [`docs/ci.md`](docs/ci.md).
 
 ## Code Style
 

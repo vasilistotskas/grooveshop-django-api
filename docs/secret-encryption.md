@@ -85,8 +85,8 @@ new pod wrote.
    uv run -q scripts/manage-pod.py production rotate_tenant_secrets
    ```
 
-   It runs in its own pod with the Deployment's keys (that repository's `docs/deploying.md`, "Running
-   `manage.py`"). It re-encrypts every token an older key wrote: on the `Tenant` rows and on the
+   It runs in its own pod with the Deployment's keys (`grooveshop-infrastructure/docs/deploying.md`,
+   "Running `manage.py`"). It re-encrypts every token an older key wrote: on the `Tenant` rows and on the
    authenticator rows of `public` and of every store's schema, suspended stores included. It prints only
    counts:
 

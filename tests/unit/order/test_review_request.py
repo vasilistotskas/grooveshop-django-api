@@ -361,7 +361,7 @@ class TestWhoIsAsked:
         EmailSwitch.objects.create(type_key="order.review_request")
         # The switches are cached per cache generation, which the write
         # moves in the store's row; this test holds the row it loaded.
-        store.cache_generation += 1
+        store.refresh_from_db(fields=["cache_generation"])
 
         assert send_review_request_emails.run()["sent"] == 0
         assert mail.outbox == []

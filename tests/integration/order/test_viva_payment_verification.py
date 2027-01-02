@@ -41,6 +41,7 @@ class TestVivaPaymentFailedVerification:
             status=OrderStatus.PENDING,
             payment_status=PaymentStatus.PENDING,
             payment_id="viva_txn_2",
+            pay_way=PayWayFactory.create_online_payment("viva_wallet"),
             metadata={"viva_order_codes": ["OC2"]},
         )
 

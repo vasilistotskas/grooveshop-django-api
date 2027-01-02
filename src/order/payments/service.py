@@ -439,7 +439,9 @@ class PaymentSettlementService:
 
         Only while the order still holds that session: a late answer about
         an older one says nothing of the link opened since, which can still
-        be paid. Returns whether the order's own session was meant.
+        be paid. Nor does one about an order that staff gave another pay way
+        (``order.lifecycle.pay_way_change``), which ended the session first.
+        Returns whether the order's own session was meant.
 
         The order stays PENDING: its webhook settles it, and the sweep
         reads it until then and cancels it if the payment fails. Its lines
@@ -448,7 +450,14 @@ class PaymentSettlementService:
         (``unpaid_orders.left_alone``). Recording it again changes nothing.
         """
         held = StripePaymentProvider.recorded_checkout_session(order.metadata)
-        if held is None or held != session_id:
+        if (
+            held is None
+            or held != session_id
+            or (
+                order.pay_way is not None
+                and not StripePaymentProvider.takes_payment_of(order)
+            )
+        ):
             logger.info(
                 "Checkout session %s of order %s is not its current one: "
                 "its slow payment is not recorded",

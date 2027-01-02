@@ -9,14 +9,14 @@ said for certain.
 from __future__ import annotations
 
 from datetime import timedelta
-from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import pytest
 import requests
 import stripe
 from django.utils import timezone
 from django.utils.formats import date_format
+from djstripe.models import Event
 
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
@@ -25,6 +25,12 @@ from order.lifecycle import pay_way_change
 from order.models.order import PAYMENT_SUBMITTED_KEY, Order
 from order.models.payment_transaction import PaymentTransaction
 from order.payments import payment_hold
+from order.payments.payment_binding import PaymentPurpose, binding_metadata
+from order.webhooks.stripe.checkout import (
+    handle_stripe_checkout_completed,
+    handle_stripe_checkout_expired,
+)
+from order.webhooks.stripe.payments import handle_stripe_payment_failed
 from order.webhooks.viva.payments import _handle_payment_failed
 from pay_way.models import PayWay
 from tests.integration.order.pay_way_change.support import (
@@ -201,6 +207,26 @@ class TestAPaymentThatMayLandKeepsThePayWay:
         assert order.pay_way_key == "STRIPE"
         assert order.metadata[PAYMENT_SUBMITTED_KEY]["session_id"] == "cs_1"
 
+    @pytest.mark.usefixtures("stripe_credentials")
+    def test_one_that_was_refused_since_is_forgotten(self):
+        """The next checkout of the cart and the next change read the mark as
+        a debit still on its way."""
+        order = an_order(
+            stripe_way(),
+            metadata={
+                "stripe_checkout_session_id": "cs_1",
+                PAYMENT_SUBMITTED_KEY: {"session_id": "cs_1"},
+            },
+        )
+        fake = FakeStripeClient(
+            session="complete", intent="requires_payment_method"
+        )
+
+        with patch.object(stripe, "StripeClient", return_value=fake):
+            change(order, cash())
+
+        assert PAYMENT_SUBMITTED_KEY not in row(order)["metadata"]
+
 
 class TestAPaymentThatLanded:
     """Its webhook may be lost: what the provider took is settled now."""
@@ -280,6 +306,34 @@ class TestNobodyCanBeAsked:
         change(order, transfer())
         assert row(order)["pay_way_key"] == "BANK_TRANSFER"
 
+    @pytest.mark.parametrize(
+        "now", [None, stripe_way], ids=["deleted", "no credentials"]
+    )
+    def test_a_bank_debit_still_on_its_way(self, now):
+        """It lands or fails in days, long after its page stopped working."""
+        order = an_order(
+            now and now(),
+            metadata={
+                "stripe_checkout_session_id": "cs_1",
+                PAYMENT_SUBMITTED_KEY: {"session_id": "cs_1"},
+            },
+            payment_hold_expires_at=timezone.now() - timedelta(days=1),
+        )
+        before = row(order)
+
+        with patch(
+            "order.payments.stripe_provider.tenant_credentials"
+            ".stripe_credentials",
+            return_value={
+                "secret_key": "",
+                "publishable_key": "",
+                "live_mode": False,
+            },
+        ):
+            assert _refused(order, cash()) == pay_way_change.TAKES_DAYS
+
+        assert row(order) == before
+
 
 class TestAnOrderThatNoLongerChanges:
     @pytest.mark.parametrize(
@@ -323,21 +377,111 @@ class TestAnOrderThatNoLongerChanges:
         assert _refused(order, transfer()) == pay_way_change.OTHER_AMOUNT
 
 
-def test_a_late_failure_of_the_old_payment_changes_nothing():
-    """Viva reports a refused card minutes later. The order is for cash now,
-    and its customer would read that their payment failed."""
-    order = with_link(an_order(viva()))
-    with FakeVivaApi(payment_orders={LINK: PENDING}):
-        change(order, cash())
-    order.refresh_from_db()
+class TestALateEventOfTheOldPayment:
+    """It comes minutes after the change, and is about a payment nobody can
+    make any more: the customer would read of the new one what it says."""
 
-    with patch(
-        "order.webhooks.viva.payments._verify_viva_terminal_transaction",
-        return_value=True,
-    ):
-        outcome = _handle_payment_failed(
-            order, SimpleNamespace(), "another-transaction"
+    @staticmethod
+    def _viva_reports_a_refused_card(order: Order) -> str | None:
+        with patch(
+            "order.webhooks.viva.payments._verify_viva_terminal_transaction",
+            return_value=True,
+        ):
+            return _handle_payment_failed(
+                Order.objects.get(pk=order.pk), {}, "another-transaction"
+            )
+
+    @pytest.mark.parametrize("to", [cash, stripe_way], ids=["cash", "stripe"])
+    @pytest.mark.usefixtures("stripe_credentials")
+    def test_viva_fails_no_order_it_does_not_take_the_money_of(self, to):
+        order = with_link(an_order(viva()))
+        with FakeVivaApi(payment_orders={LINK: PENDING}):
+            change(order, to())
+
+        assert self._viva_reports_a_refused_card(order) == "skipped"
+
+        assert row(order)["payment_status"] == PaymentStatus.PENDING
+
+    def test_an_order_whose_pay_way_was_deleted_still_fails(self):
+        """Nobody changed it: its card was refused."""
+        order = with_link(an_order(None))
+
+        assert self._viva_reports_a_refused_card(order) is None
+
+        assert row(order)["payment_status"] == PaymentStatus.FAILED
+
+    @pytest.fixture
+    def once_stripes(self, stripe_credentials):
+        """An order changed from Stripe, whose session ended with its bank
+        debit refused."""
+
+        def changed_to(to) -> Order:
+            order = an_order(
+                stripe_way(),
+                payment_id="pi_older",
+                metadata={"stripe_checkout_session_id": "cs_1"},
+            )
+            fake = FakeStripeClient(
+                session="complete", intent="requires_payment_method"
+            )
+            with (
+                FakeVivaApi(),
+                patch.object(stripe, "StripeClient", return_value=fake),
+            ):
+                change(order, to())
+            return order
+
+        return changed_to
+
+    @pytest.mark.parametrize("to", [cash, viva], ids=["cash", "viva"])
+    def test_stripe_submits_none(self, to, once_stripes):
+        """The session's completion can come last: taken for the order's own,
+        it kept the order waiting for a debit that was refused."""
+        order = once_stripes(to)
+        event = Mock(spec=Event, id="evt_late", livemode=False)
+        event.data = {
+            "object": {
+                "id": "cs_1",
+                "payment_status": "unpaid",
+                "payment_intent": "pi_debit",
+                "metadata": {"order_id": str(order.pk)},
+            }
+        }
+
+        handle_stripe_checkout_completed(sender=None, event=event)
+
+        assert PAYMENT_SUBMITTED_KEY not in row(order)["metadata"]
+
+    @pytest.mark.parametrize("to", [cash, viva], ids=["cash", "viva"])
+    @pytest.mark.parametrize("intent", ["pi_older", "pi_debit"])
+    def test_stripe_fails_none(self, to, intent, once_stripes):
+        order = once_stripes(to)
+        event = Mock(spec=Event, id="evt_late", livemode=False)
+        event.data = {
+            "object": {
+                "id": intent,
+                "metadata": binding_metadata(PaymentPurpose.ORDER, order.uuid),
+            }
+        }
+
+        handle_stripe_payment_failed(sender=None, event=event)
+
+        assert row(order)["payment_status"] == PaymentStatus.PENDING
+
+    @pytest.mark.parametrize("to", [cash, viva], ids=["cash", "viva"])
+    def test_stripe_expires_none(self, to, once_stripes):
+        order = once_stripes(to)
+        before = row(order)
+        event = Mock(spec=Event, id="evt_late", livemode=False)
+        event.data = {
+            "object": {"id": "cs_1", "metadata": {"order_id": str(order.pk)}}
+        }
+
+        handle_stripe_checkout_expired(sender=None, event=event)
+
+        after = row(order)
+        assert after["payment_status"] == before["payment_status"]
+        assert (
+            after["payment_hold_expires_at"]
+            == (before["payment_hold_expires_at"])
         )
-
-    assert outcome == "skipped"
-    assert row(order)["payment_status"] == PaymentStatus.PENDING

@@ -218,6 +218,17 @@ class PaymentProvider(ABC):
         """
         return True
 
+    @classmethod
+    def takes_payment_of(cls, order: Order) -> bool:
+        """Whether *order* waits for its payment through this provider. Staff
+        can change its pay way (``order.lifecycle.pay_way_change``), and a
+        late event of the old one's says nothing of the new."""
+        return (
+            order.pay_way is not None
+            and order.awaits_online_payment
+            and order.pay_way.provider_code.lower() == cls.code
+        )
+
     def checkout_session_params(self, order) -> dict[str, Any]:
         """Extra ``create_checkout_session`` kwargs this PSP wants.
 

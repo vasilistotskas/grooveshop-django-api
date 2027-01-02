@@ -364,6 +364,41 @@ class TestWhatIsOffered:
         change(order, other_cash)
         assert row(order)["pay_way_id"] == other_cash.pk
 
+    @pytest.mark.parametrize("voucher", ["live", "claim", "unknown"])
+    def test_a_voucher_keeps_an_order_from_an_online_payment(self, voucher):
+        """Its voucher moves it to PROCESSING, where nobody can pay it online
+        and the sweep does not look."""
+        order = an_order(self.ways["transfer"], courier="acs")
+        assert self._offered(order) == {"viva", "stripe", "cash"}
+        add_shipment(order, "acs", voucher)
+
+        assert self._offered(order) == set()
+        for to, says in (
+            # Canceling the voucher would bring staff no further.
+            ("viva", pay_way_change.NOT_OFFERED),
+            ("cash", pay_way_change.HAS_VOUCHER),
+        ):
+            with pytest.raises(PayWayNotChangedError) as refused:
+                change(order, self.ways[to])
+            assert str(refused.value) == says
+        assert row(order)["pay_way_id"] == self.ways["transfer"].pk
+
+    @pytest.mark.parametrize(
+        ("other", "says"),
+        [
+            ("cash", pay_way_change.HAS_VOUCHER),
+            ("viva", pay_way_change.NOTHING_FITS),
+        ],
+    )
+    def test_why_an_order_with_a_voucher_has_no_other(self, other, says):
+        order = an_order(self.ways["transfer"], courier="acs")
+        add_shipment(order, "acs", "live")
+        type(order.pay_way).objects.exclude(
+            pk__in=(order.pay_way_id, self.ways[other].pk)
+        ).delete()
+
+        assert pay_way_change.why_not_changed(order) == says
+
     def test_a_canceled_voucher_keeps_nothing(self):
         order = an_order(self.ways["cash"], courier="acs")
         add_shipment(order, "acs", "canceled")

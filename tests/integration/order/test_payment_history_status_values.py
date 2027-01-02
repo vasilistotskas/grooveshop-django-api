@@ -24,6 +24,7 @@ from order.payments.service import (
 from order.payments.viva_settlement import handle_payment_created
 from order.webhooks.stripe.payments import handle_stripe_payment_failed
 from order.webhooks.viva import payments as viva_payments
+from pay_way.factories import PayWayFactory
 from tests.utils.settlement import locked_cart
 from tests.utils.viva import verified_payment
 
@@ -144,6 +145,8 @@ class TestVivaWebhookHistory:
     def test_payment_failed(self):
 
         order = _pending_order("viva_hist_failed")
+        order.pay_way = PayWayFactory.create_online_payment("viva_wallet")
+        order.save(update_fields=["pay_way"])
         with (
             patch.object(
                 viva_payments,

@@ -1552,8 +1552,8 @@ msgstr "Μια διαδρομή του καταστήματός σας, όπως
 msgid "A payment for this order was received and is being confirmed. Do not pay again."
 msgstr "Μια πληρωμή για αυτή την παραγγελία ελήφθη και επιβεβαιώνεται. Μην πληρώσετε ξανά."
 
-msgid "A payment that is not this order's total arrived for it. Decide about that payment first: until then the payment method does not change."
-msgstr "Ήρθε για αυτή την παραγγελία πληρωμή με ποσό διαφορετικό από το σύνολό της. Αποφασίστε πρώτα για αυτή την πληρωμή: μέχρι τότε ο τρόπος πληρωμής δεν αλλάζει."
+msgid "A payment that is not this order's total arrived for it, so its payment method does not change any more. Keep the order and settle the difference with the customer, or give the money back, cancel the order and ask the customer to place it again."
+msgstr "Ήρθε για αυτή την παραγγελία πληρωμή με ποσό διαφορετικό από το σύνολό της, οπότε ο τρόπος πληρωμής της δεν αλλάζει πια. Κρατήστε την παραγγελία και τακτοποιήστε τη διαφορά με τον πελάτη, ή επιστρέψτε τα χρήματα, ακυρώστε την και ζητήστε από τον πελάτη να παραγγείλει ξανά."
 
 msgid "A person decides this in the store admin, not an AI app."
 msgstr "Αυτό το αποφασίζει ένας άνθρωπος στο διαχειριστικό του καταστήματος, όχι μια εφαρμογή AI."
@@ -13138,8 +13138,8 @@ msgstr "Καμία παραγγελία σε αυτή την περίοδο"
 msgid "No orders yet"
 msgstr "Δεν υπάρχουν παραγγελίες ακόμα"
 
-msgid "No other payment method of your store fits this order as it is now. The order's courier must take it, and an online payment needs a pending order with time left to pay."
-msgstr "Κανένας άλλος τρόπος πληρωμής του καταστήματός σας δεν ταιριάζει σε αυτή την παραγγελία όπως είναι τώρα. Πρέπει να τον δέχεται η μεταφορική της, και μια online πληρωμή θέλει εκκρεμή παραγγελία που ο πελάτης προλαβαίνει ακόμη να πληρώσει."
+msgid "No other payment method of your store fits this order as it is now. The order's courier must take it, and an online payment needs a pending order without a voucher and with time left to pay."
+msgstr "Κανένας άλλος τρόπος πληρωμής του καταστήματός σας δεν ταιριάζει σε αυτή την παραγγελία όπως είναι τώρα. Πρέπει να τον δέχεται η μεταφορική της, και μια online πληρωμή θέλει εκκρεμή παραγγελία χωρίς voucher, που ο πελάτης προλαβαίνει ακόμη να πληρώσει."
 
 #, python-format
 msgid "No other receipt is issued. %(why)s"

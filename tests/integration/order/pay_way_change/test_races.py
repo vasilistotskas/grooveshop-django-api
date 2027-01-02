@@ -7,8 +7,9 @@ from __future__ import annotations
 from datetime import timedelta
 from unittest.mock import patch
 
+import psycopg
 import pytest
-from django.db import connection
+from django.db import connection, transaction
 from django.utils import timezone
 from django_tenants.utils import schema_context
 
@@ -111,9 +112,18 @@ class TestBeforeTheSave:
 
         assert row(order)["pay_way_id"] == theirs.pk
 
-    def test_its_voucher_is_asked_for(self, monkeypatch):
+    @pytest.mark.parametrize(
+        ("now", "to", "says"),
+        [
+            (cash, transfer, pay_way_change.HAS_VOUCHER),
+            (transfer, viva, pay_way_change.NOT_OFFERED),
+        ],
+        ids=["the cash differs", "to an online payment"],
+    )
+    def test_its_voucher_is_asked_for(self, now, to, says, monkeypatch):
         """Judged again once the order and its shipment are locked."""
-        order = an_order(cash(), courier="acs")
+        order = an_order(now(), courier="acs")
+        pay_way_id = order.pay_way_id
         add_shipment(order, "acs", None)
         lock = pay_way_change.lock_cart_for_order_id
 
@@ -126,13 +136,13 @@ class TestBeforeTheSave:
         monkeypatch.setattr(
             pay_way_change, "lock_cart_for_order_id", asked_first
         )
-        new = transfer()
+        new = to()
 
-        with pytest.raises(PayWayNotChangedError) as refused:
+        with FakeVivaApi(), pytest.raises(PayWayNotChangedError) as refused:
             change(order, new)
 
-        assert str(refused.value) == pay_way_change.HAS_VOUCHER
-        assert row(order)["pay_way_key"] == "PAY_ON_DELIVERY"
+        assert str(refused.value) == says
+        assert row(order)["pay_way_id"] == pay_way_id
 
 
 @pytest.mark.parametrize("to", [cash, viva], ids=["cash", "another card way"])
@@ -268,6 +278,34 @@ class TestTheSweepIsRunning:
         ):
             assert auto_cancel_stuck_pending_orders()["canceled_failed"] == 0
         self._keeps(order, new)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_its_shipment_is_locked_while_it_is_written():
+    """A carrier path that writes the shipment alone waits for the change, or
+    the sum it stamped would be written over."""
+    order = an_order(cash(), courier="acs")
+    add_shipment(order, "acs", None)
+    new = transfer()
+    schema = connection.schema_name
+    failures: list[BaseException] = []
+
+    def write_the_shipment() -> None:
+        with schema_context(schema), transaction.atomic():
+            AcsShipment.objects.select_for_update(nowait=True).get(order=order)
+
+    follow = ShippingService.follow_pay_way
+
+    def while_it_is_written(changed: Order) -> None:
+        in_thread(write_the_shipment, failures).finish(WAIT)
+        follow(changed)
+
+    with patch.object(ShippingService, "follow_pay_way", while_it_is_written):
+        change(order, new)
+
+    [refused] = failures
+    assert isinstance(refused.__cause__, psycopg.errors.LockNotAvailable)
+    assert row(order)["pay_way_id"] == new.pk
 
 
 @pytest.mark.django_db(transaction=True)

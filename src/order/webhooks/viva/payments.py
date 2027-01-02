@@ -148,12 +148,15 @@ def _handle_payment_failed(order, event_data, transaction_id, *, reported=None):
         return VivaWebhookEvent.OUTCOME_SKIPPED
 
     # Nor may an attempt made on the page of its old pay way fail an order
-    # that staff changed to cash or a transfer since
-    # (``order.lifecycle.pay_way_change``).
-    if order.pay_way is not None and not order.awaits_online_payment:
+    # that staff gave another since (``order.lifecycle.pay_way_change``). One
+    # whose pay way was deleted has no other.
+    if (
+        order.pay_way is not None
+        and not VivaWalletPaymentProvider.takes_payment_of(order)
+    ):
         logger.info(
             "Ignoring payment_failed (Viva) for order %s: it is not paid "
-            "online any more",
+            "through Viva any more",
             order.id,
         )
         return VivaWebhookEvent.OUTCOME_SKIPPED

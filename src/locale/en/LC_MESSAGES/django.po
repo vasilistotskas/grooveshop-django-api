@@ -1546,8 +1546,8 @@ msgstr "A path of your store, like /products/12/blue-shoes. Anyone can see the l
 msgid "A payment for this order was received and is being confirmed. Do not pay again."
 msgstr "A payment for this order was received and is being confirmed. Do not pay again."
 
-msgid "A payment that is not this order's total arrived for it. Decide about that payment first: until then the payment method does not change."
-msgstr "A payment that is not this order's total arrived for it. Decide about that payment first: until then the payment method does not change."
+msgid "A payment that is not this order's total arrived for it, so its payment method does not change any more. Keep the order and settle the difference with the customer, or give the money back, cancel the order and ask the customer to place it again."
+msgstr "A payment that is not this order's total arrived for it, so its payment method does not change any more. Keep the order and settle the difference with the customer, or give the money back, cancel the order and ask the customer to place it again."
 
 msgid "A person decides this in the store admin, not an AI app."
 msgstr "A person decides this in the store admin, not an AI app."
@@ -13128,8 +13128,8 @@ msgstr "No orders in this period"
 msgid "No orders yet"
 msgstr "No orders yet"
 
-msgid "No other payment method of your store fits this order as it is now. The order's courier must take it, and an online payment needs a pending order with time left to pay."
-msgstr "No other payment method of your store fits this order as it is now. The order's courier must take it, and an online payment needs a pending order with time left to pay."
+msgid "No other payment method of your store fits this order as it is now. The order's courier must take it, and an online payment needs a pending order without a voucher and with time left to pay."
+msgstr "No other payment method of your store fits this order as it is now. The order's courier must take it, and an online payment needs a pending order without a voucher and with time left to pay."
 
 #, python-format
 msgid "No other receipt is issued. %(why)s"

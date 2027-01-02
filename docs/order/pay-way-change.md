@@ -41,15 +41,15 @@ off. The dialog says so.
 | The order | Answer |
 |---|---|
 | paid, in full or with a part given back | refused: its payment is recorded |
-| its payment went back in full | refused: nothing is due |
+| its payment went back in full | refused: nothing is due, and nothing is sent ([below](#an-order-whose-payment-went-back)) |
 | canceled, returned | refused: closed |
-| a charge of another amount waits for review, or is held | refused: that payment is decided first |
+| a charge of another amount waits for review, or is held | refused, for good: staff keep the order and settle the difference, or give the money back, cancel it and ask the customer to order again |
 | unpaid otherwise | the pay ways below are offered |
 
 | The new pay way | Offered |
 |---|---|
 | any | when the order's courier can perform it (`supported_settlements`): no cash at a BOX NOW locker, no payment at a locker for ACS. One switched off at checkout is offered too, and marked: staff agree on a transfer that shoppers are not shown |
-| online | when the customer could open a payment page: the order is PENDING, its payment window still fits one (an hour from its creation by default, and 31 minutes for Stripe), the store holds the provider's credentials. Later, the next sweep would cancel the order before the customer heard of it |
+| online | when no voucher was made or asked for, and the customer could open a payment page: the order is PENDING, its payment window still fits one (an hour from its creation by default, and 31 minutes for Stripe), the store holds the provider's credentials. Later, the next sweep would cancel the order before the customer heard of it. A voucher takes the order on to PROCESSING, where nobody can pay it online and the sweep does not look |
 | one that collects on delivery where the old one does not, or the reverse | not once a voucher was made or asked for (`has_live_voucher`): the parcel carries the old sum. Staff cancel the voucher first |
 
 ## The old payment
@@ -59,7 +59,7 @@ off. The dialog says so.
 | never opened | made | nobody is asked |
 | a page that works, its card declined or not | made | ended, and read back |
 | being paid, or its end not confirmed | refused, try again in minutes | as it was |
-| a bank debit that takes days | refused | noted on the order (`record_payment_submitted`) |
+| a bank debit that takes days | refused, also when nobody can be asked about it any more | noted on the order (`record_payment_submitted`) |
 | paid, its webhook late or lost | refused | settled: the order is paid, confirmed and shipped |
 | paid another amount | refused | booked and flagged for review |
 | no answer, or none in time | refused, try again in minutes | as it was |
@@ -70,6 +70,13 @@ off. The dialog says so.
 A request for a payment page that began before the save records nothing
 (`PaymentStartService.open_hosted_checkout`): its session is ended and the buyer
 gets 409 `order_changed_during_payment`.
+
+**A late event of the old payment** changes nothing of the new one
+(`PaymentProvider.takes_payment_of`): a card Viva reports as refused does not
+fail an order that is for cash or paid through Stripe now, and a Stripe session
+that completes late submits no debit. A refusal or an expiry that Stripe reports
+leaves its line on the history and no more. An order whose pay way was deleted
+was not changed by anybody: its card still fails.
 
 Viva does not document what its cancel does while a bank still decides. A
 payment that lands all the same is settled on the order, whatever its pay way
@@ -97,6 +104,32 @@ writes it again on a shipment with no live voucher
 (`ShippingCarrierInterface.follow_pay_way`): the COD product of ACS, the
 `paymentMode` of BOX NOW, and the sum to nothing, because it is written as the
 voucher is requested.
+
+## An order whose payment went back
+
+An order changed to cash can be paid online all the same (the last row above),
+and staff can give that money back before its voucher is made. Nothing is due
+for it then, so its parcel would leave for nothing: **an order whose payment
+went back whole ships nothing, whatever its pay way** (`Order.ships_nothing`,
+`order.managers.order.ships_nothing_q`).
+
+| The order | Before it left | After it left |
+|---|---|---|
+| for cash or at the locker, paid online and refunded | no voucher, no step, and its page says why | as it is |
+| a transfer, confirmed and refunded | the same; until now it was sent for nothing | as it is |
+| paid whole by gift cards or points that went back | the same | as it is |
+| online, refunded | the same, as before | as it is |
+| cash that a courier collected, refunded | only when the cash of another of its parcels came first: no voucher, no step | its receipt is still issued (`receipt_issuable` asks the status first), the parcel still arrives, and no second voucher is made for it |
+| the same, and another parcel goes in the place of the first ([§5.6](replaced-parcel.md)) | – | no voucher of ours is made; one that staff write by hand stands |
+| for cash, closed unpaid: its parcel came back | – | payment CANCELED, which says nothing here; no voucher is made because the order left (`may_request`) |
+| closed unpaid, its goods kept and paid ([§7.4](kept-goods.md)) | – | as it is: nothing is sent for it |
+| only its gift card's part went back, the cash never collected | sent, and the courier asks for what is due: the payment is still PENDING | as it is |
+
+Who reads it: both couriers' requests (`ShipmentNotNeededError`) and their
+buttons, a BOX NOW parcel created meanwhile or of unknown outcome (canceled
+there), an ACS request of unknown outcome (closed, not repeated), the held
+requests, the receipt with movement before the pickup, and the steps of the
+order's page, its list and an AI app (`why_not_sent`).
 
 ## Who else could change it
 

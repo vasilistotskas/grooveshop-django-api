@@ -93,8 +93,10 @@ MONEY_WENT_BACK = _(
 )
 CLOSED = _("This order is closed, so its payment method does not change.")
 OTHER_AMOUNT = _(
-    "A payment that is not this order's total arrived for it. Decide about "
-    "that payment first: until then the payment method does not change."
+    "A payment that is not this order's total arrived for it, so its payment "
+    "method does not change any more. Keep the order and settle the difference "
+    "with the customer, or give the money back, cancel the order and ask the "
+    "customer to place it again."
 )
 HAS_VOUCHER = _(
     "The order has a courier voucher, or one was just asked for, that collects "
@@ -104,7 +106,7 @@ HAS_VOUCHER = _(
 NOTHING_FITS = _(
     "No other payment method of your store fits this order as it is now. The "
     "order's courier must take it, and an online payment needs a pending order "
-    "with time left to pay."
+    "without a voucher and with time left to pay."
 )
 NOT_OFFERED = _(
     "Nothing was changed: this payment method does not fit the order as it is "
@@ -154,9 +156,7 @@ def why_not_changed(order: Order) -> StrOrPromise | None:
         return why
     if offered_pay_ways(order):
         return None
-    return (
-        HAS_VOUCHER if ShippingService.has_live_voucher(order) else NOTHING_FITS
-    )
+    return HAS_VOUCHER if _only_its_voucher_keeps(order) else NOTHING_FITS
 
 
 def _why_it_stays(order: Order) -> StrOrPromise | None:
@@ -180,12 +180,44 @@ def _why_it_stays(order: Order) -> StrOrPromise | None:
 def offered_pay_ways(order: Order) -> list[PayWay]:
     """The pay ways that *order* can be changed to now.
 
+    Once a voucher was made or asked for, only those with which the parcel is
+    right as it is: no online one, because the voucher takes the order on to
+    PROCESSING, where the customer cannot pay it and the sweep does not cancel
+    it, and none that collects on delivery where the one of now does not, or
+    the reverse.
+    """
+    fitting = _would_fit(order)
+    if fitting and ShippingService.has_live_voucher(order):
+        collects = _collects(order.pay_way)
+        return [
+            each
+            for each in fitting
+            if not is_online(each) and _collects(each) == collects
+        ]
+    return fitting
+
+
+def _only_its_voucher_keeps(order: Order) -> list[PayWay]:
+    """The pay ways *order* can be changed to once staff canceled its voucher.
+    No online one: canceling it takes no order back to PENDING."""
+    if not ShippingService.has_live_voucher(order):
+        return []
+    collects = _collects(order.pay_way)
+    return [
+        each
+        for each in _would_fit(order)
+        if not is_online(each) and _collects(each) != collects
+    ]
+
+
+def _would_fit(order: Order) -> list[PayWay]:
+    """The pay ways *order* could be changed to if it had no voucher.
+
     Those its courier can perform (``supported_settlements``), one that is
     switched off at checkout included: staff agree with a customer on what
     shoppers are not offered. An online one only while the customer can still
     pay with it: later the order would be canceled as unpaid at the sweep's
-    next run. And, once a voucher was made or asked for, none that collects on
-    delivery where the one of now does not, or the reverse.
+    next run.
     """
     pay_ways = PayWay.objects.exclude(pk=order.pay_way_id)
     carrier = ShippingService.adapter_for_order(order)
@@ -193,15 +225,11 @@ def offered_pay_ways(order: Order) -> list[PayWay]:
         pay_ways = carrier.filter_pay_ways(
             pay_ways, kind=ShippingKind(order.shipping_kind)
         )
-    offered = [
+    return [
         pay_way
         for pay_way in pay_ways.order_by("sort_order", "pk")
         if not is_online(pay_way) or _can_be_paid_online(order, pay_way)
     ]
-    if offered and ShippingService.has_live_voucher(order):
-        collects = _collects(order.pay_way)
-        return [each for each in offered if _collects(each) == collects]
-    return offered
 
 
 def is_online(pay_way: PayWay) -> bool:
@@ -269,14 +297,12 @@ def _fitting(order: Order, pay_way_id: int) -> PayWay:
     for pay_way in offered_pay_ways(order):
         if pay_way.pk == pay_way_id:
             return pay_way
-    chosen = PayWay.objects.filter(pk=pay_way_id).first()
-    if (
-        chosen is not None
-        and _collects(chosen) != _collects(order.pay_way)
-        and ShippingService.has_live_voucher(order)
-    ):
-        raise PayWayNotChangedError(HAS_VOUCHER)
-    raise PayWayNotChangedError(NOT_OFFERED)
+    only_its_voucher = pay_way_id in {
+        each.pk for each in _only_its_voucher_keeps(order)
+    }
+    raise PayWayNotChangedError(
+        HAS_VOUCHER if only_its_voucher else NOT_OFFERED
+    )
 
 
 def _end_open_payment(
@@ -292,6 +318,12 @@ def _end_open_payment(
     )
     reads = provider_class or PaymentProvider
     seen = OpenPayment.of(order, reads)
+    if PAYMENT_SUBMITTED_KEY in (order.metadata or {}) and (
+        provider_class is None or not provider_class.is_configured_for_tenant()
+    ):
+        # It lands or fails in days, whatever became of its page, and nobody
+        # can say which.
+        raise PayWayNotChangedError(TAKES_DAYS)
     if provider_class is None:
         # A page opened before the pay way was deleted, or taken off the order
         # without this step, works until its own expiry.

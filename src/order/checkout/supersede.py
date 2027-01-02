@@ -190,9 +190,10 @@ def end_payments(
     Raises ``PaymentInProgressError`` when a provider does not confirm that
     nobody can pay an order any more: it was paid, a payment is on its way,
     or the provider could not be read inside *budget*
-    (``PaymentUnreadableError``). No order is canceled then. Nothing was ended either when that shows as the payments are read;
-    when one of several could not be ended, those before it stay ended with
-    their hold over, and the next try reads them as ended.
+    (``PaymentUnreadableError``). No order is canceled then. Nothing was
+    ended either when that shows as the payments are read; when one of
+    several could not be ended, those before it stay ended with their hold
+    over, and the next try reads them as ended.
 
     Calls providers: never run it inside a transaction.
     """

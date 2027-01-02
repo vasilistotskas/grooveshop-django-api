@@ -142,7 +142,7 @@ success and failure.
   the broker refuses is kept and sent again. The task can run more than once, so key a non-idempotent effect on the task id or claim a state; never check and then act. Read
   [`docs/deferred-dispatch.md`](docs/deferred-dispatch.md).
 - **The schedule is code:** change `CELERY_BEAT_SCHEDULE` and deploy ([`docs/scheduler.md`](docs/scheduler.md)).
-- Only failures are stored, in the `public` schema. "Did it run?" is `PeriodicTask.last_run_at`. A `chord()` or
+- Only failures and retries are stored, in the `public` schema. "Did it run?" is `PeriodicTask.last_run_at`. A `chord()` or
   `group()` needs `ignore_result=False` ([`docs/celery-results.md`](docs/celery-results.md)).
 - `DATABASE_BACKUPS_ENABLED` (env, default on) keeps the nightly dump in the schedule. Staging turns it off
   ([`docs/staging-anonymise.md`](docs/staging-anonymise.md)).

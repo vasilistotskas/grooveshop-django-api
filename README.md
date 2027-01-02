@@ -27,8 +27,8 @@ for how the services fit together. The developer docs are behind basic auth.
 - **Shipping**: a carrier abstraction with ACS and BoxNow integrations.
 - **Marketing**: a rule-based promotion engine with coupons, gift cards with a
   ledger, loyalty points and tiers, a B2B wholesale program with VIES
-  validation and group pricing, Meta Conversions API events and server-side
-  Google Analytics 4 purchases.
+  validation and group pricing, newsletters, Meta Conversions API events, and
+  server-side Google Analytics 4 and Google Ads purchases.
 - **Search**: Meilisearch product and blog search with Greeklish
   transliteration at index time, facets and search analytics.
 - **Content**: a blog, merchant-editable storefront layouts and navigation,
@@ -89,18 +89,20 @@ uv run python manage.py tenant_create --name "Local store" --slug local \
 uv run python manage.py seed_all --schema local   # optional sample data
 ```
 
-To clear sample data first, use `seed_all --schema local --reset` or name
-apps with `--reset-apps tag,product,order`. A reset deletes rows permanently,
-including rows you added yourself. It empties this project's own apps that
-live in store schemas alone. Accounts and how they sign in, the tables all
-stores share, and every installed package's rows stay. The command refuses
-before it deletes anything: the public schema, an app that stays, a list
-without an app whose rows depend on a named one (it says which to add), and a
-store with [orders the demo tools must keep](docs/order/creation-records.md).
-What belongs to a deleted row goes with it, in other apps too: an order takes
-its shipments.
-Use `--apps` to select which factories run after the reset; answering "no" to
-`--reset` runs none.
+To clear sample data first, use `seed_all --schema local --reset`, or name apps
+with `--reset-apps tag,product,order`.
+
+- **A reset deletes rows permanently**, including rows you added yourself.
+- It empties this project's own store-schema apps. Accounts and how they sign
+  in, the tables all stores share and installed packages' rows stay.
+- What belongs to a deleted row goes with it, in other apps too: an order takes
+  its shipments.
+- The command refuses, before it deletes anything: the public schema, an app
+  that stays, a list missing an app whose rows depend on a named one (it says
+  which to add), and a store with
+  [orders the demo tools must keep](docs/order/creation-records.md).
+- `--apps` selects which factories run after the reset. Answering "no" to
+  `--reset` runs none.
 
 Run the API (HTTP and WebSocket on port 8000), and the Celery worker and beat
 when you need background jobs:
@@ -112,8 +114,8 @@ uv run celery --app core worker --queues celery,meilisearch --loglevel=info
 uv run celery --app core beat --loglevel=info
 ```
 
-`manage.py runserver` is not the dev server: it serves no WebSocket; use
-`PYTHONPATH=src uv run uvicorn asgi:application --reload`.
+`manage.py runserver` is not the dev server: it serves no WebSocket.
+
 `docker compose up -d --build` runs the whole stack in containers instead
 (`docker-compose.yml` includes `infra.compose.yml` and `app.compose.yml`), and
 builds the stylesheet each time it starts.
@@ -160,24 +162,24 @@ configuration, `tests/` and `docs/` stay at the repository root, and
 
 | Area | Apps |
 |---|---|
-| Shared infrastructure | `core`, `devtools`, `admin`, `emails` |
+| Shared infrastructure | `core`, `devtools`, `admin`, `emails`, `scheduler`, `releases` |
 | Multi-tenancy | `tenant` |
-| Catalogue | `product`, `tag`, `recommendation` |
+| Catalogue | `product`, `tag`, `recommendation`, `videos` |
 | Checkout and orders | `cart`, `order`, `pay_way`, `vat`, `country`, `region` |
 | Shipping | `shipping`, `shipping_acs`, `shipping_boxnow` |
-| Marketing | `promotion`, `giftcard`, `loyalty`, `b2b`, `meta_capi`, `ga4_mp` |
-| Content | `blog`, `page_config`, `texts`, `builder`, `contact` |
-| Search | `search`, `meili` |
+| Marketing | `promotion`, `giftcard`, `loyalty`, `b2b`, `meta_capi`, `ga4_mp`, `google_ads_dm`, `newsletter` |
+| Content | `blog`, `page_config`, `texts`, `builder`, `forms`, `contact`, `redirects` |
+| Search | `search`, `meili`, `indexnow` |
 | Accounts and real-time | `user`, `notification`, `agent` |
 
-[AGENTS.md](AGENTS.md) describes the base classes, patterns and conventions in
-detail.
+[docs/app-map.md](docs/app-map.md) says what each app owns. [AGENTS.md](AGENTS.md)
+describes the base classes, patterns and conventions.
 
 ## Deployment and release
 
 - CI (`.github/workflows/ci.yml`) runs a Trivy scan, Ruff, `ty`, a check that
-  the committed `schema.yml` matches the code, a migration replay, five test
-  shards, the multi-tenant lane and a coverage gate.
+  the committed `schema.yml` matches the code, a migration replay, the test
+  shards, the multi-tenant lane and a coverage gate ([docs/ci.md](docs/ci.md)).
 - A separate API contract workflow fails a pull request that breaks the
   schema's clients that are live in production or staging; an accepted break
   is a dated line in `api-contract/ignore.txt`.

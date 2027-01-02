@@ -443,6 +443,34 @@ def test_b22_the_cash_paid_back_after_a_dispute_of_the_first_payment(
     assert _too_much(order) == 0
 
 
+def test_b18_the_duplicate_is_lost_to_a_dispute_after_the_step(
+    calendar: Calendar,
+):
+    """It had paid for nothing, so a refund of the cash still gives the sale
+    back, and is credited."""
+    order = _back_whole_in_october(calendar)
+    calendar.turn_to(NOV)
+    _cash(order)
+    _card_takes(order, TOTAL, "pi_2")
+    calendar.turn_to(DEC)
+    customer_kept_the_goods(_now(order))
+    assert _too_much(order) == TOTAL
+    LedgerEntries.record_chargeback(
+        _now(order),
+        charge=PaymentTransaction.objects.get(provider_reference="pi_2"),
+        amount=eur(str(TOTAL)),
+        reference="dp_2",
+    )
+    decide_chargebacks(order.pk, goods_returned=False, user=None)
+    assert _too_much(order) == 0
+
+    _refund(order, "24.00", how="TRX-1")
+    issue_pending_credits(order.pk)
+
+    assert _credits(order)[-1] == Decimal("24.00")
+    assert _net() == {**OUT_AND_IN, DEC: LESS_24}
+
+
 def test_b1_a_parcel_that_left_after_its_refund_names_no_difference(calendar):
     """Refunded and sent in one month, which counts nothing for it, and has no
     receipt to name."""

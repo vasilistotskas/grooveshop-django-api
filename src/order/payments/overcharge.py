@@ -488,7 +488,9 @@ class Overcharge:
                 charge__created_at__gte=order.closed_unpaid_at
             )
         elif order.sale_restored_at is not None:
-            of_other_money = lost.filter(created_at__lt=order.sale_restored_at)
+            of_other_money = lost.filter(
+                charge__created_at__lt=order.sale_restored_at
+            )
         else:
             of_other_money = lost.none()
         return rows_total(of_other_money) + sum(

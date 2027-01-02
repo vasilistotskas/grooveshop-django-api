@@ -1,198 +1,168 @@
 # Encryption of secrets at rest
 
-A store's third-party credentials live on its `tenant.Tenant` row, in the
-public schema. They are stored as Fernet tokens (`cryptography`:
-AES-128-CBC with an HMAC-SHA256 tag), so a database dump, replica or backup
-that leaves the cluster carries ciphertext only. The application reads and
-writes plain strings: `EncryptedCharField` (`src/core/db/encrypted_fields.py`)
-encrypts on write and decrypts when a row is loaded.
+Which secrets are stored encrypted, which key opens them, and how to rotate or recover it. Read it before
+you add a credential field, rotate `FIELD_ENCRYPTION_KEYS`, roll a release back, or answer a
+`DecryptionError`.
 
-The secrets of authenticator apps and recovery codes, staff's and customers',
-are encrypted with the same keys in allauth's own table: "Authenticator
-secrets" below.
+Secrets are Fernet tokens (`cryptography`: AES-128-CBC with HMAC-SHA256). A database dump, replica or
+backup that leaves the cluster carries ciphertext only.
 
 ## What is encrypted
 
-Every `EncryptedCharField` on `Tenant`: `stripe_secret_key`,
-`vapid_private_key`, `cloudflare_api_token`, `meta_capi_access_token`, `viva_wallet_api_key`,
-`viva_wallet_client_secret`, `viva_wallet_webhook_verification_key`,
-`acs_api_key`, `acs_company_password`, `acs_user_password`,
-`box_now_client_secret`, `box_now_webhook_secret`, `acp_bearer_token`,
-`ai_api_key`, `mydata_subscription_key`,
-`resend_api_key`, `resend_webhook_secret`. Each maps onto a
-`<name>_encrypted` text column (the newest — `ai_api_key`,
-`mydata_subscription_key`, and the two `resend_*` fields — keep their
-own column name). `mydata_user_id` is the TAXISnet username, an
-identifier like `acs_user_id` and `viva_wallet_client_id`, and stays
-plaintext.
+Two places use the same keys.
 
-The fields are excluded from `HistoricalTenant`, so no snapshot table holds
-them either.
+- **A store's third-party credentials** on its `tenant.Tenant` row, in the `public` schema. Every field
+  is an `EncryptedCharField` (`src/core/db/encrypted_fields.py`), which encrypts on write and decrypts
+  when a row is loaded, so code reads and writes plain strings.
+- **Authenticator secrets** of staff and customers, in allauth's own table
+  ([below](#authenticator-secrets)).
 
-Restore the VAPID pair with the store. Losing its private key costs every
-subscription of that store. A new pair requires each browser to subscribe again.
+The `Tenant` fields: `acp_bearer_token`, `acs_api_key`, `acs_company_password`, `acs_user_password`,
+`ai_api_key`, `box_now_client_secret`, `box_now_webhook_secret`, `cloudflare_api_token`,
+`ga4_api_secret`, `meta_capi_access_token`, `mydata_subscription_key`, `resend_api_key`,
+`resend_webhook_secret`, `stripe_secret_key`, `vapid_private_key`, `viva_wallet_api_key`,
+`viva_wallet_client_secret`, `viva_wallet_webhook_verification_key`.
+
+- Each is stored in a `<name>_encrypted` column, except `ai_api_key`, `mydata_subscription_key` and the
+  two `resend_*` fields, which keep their own column name.
+- `mydata_user_id` is an identifier, like `acs_user_id`, and stays plaintext.
+- `HistoricalTenant` excludes all of them, so no history table holds them.
+- **Restore the VAPID pair with the store.** Losing the private key costs every push subscription of the
+  store, and each browser must subscribe again.
 
 ## The key
 
-`FIELD_ENCRYPTION_KEYS` is a comma-separated list of Fernet keys, read in
-`src/settings/env.py`. The first key encrypts; every key decrypts. It is never
-derived from `SECRET_KEY`, so rotating one does not touch the other.
+`FIELD_ENCRYPTION_KEYS` is a comma-separated list of Fernet keys, read in `src/settings/env.py`. The first
+key encrypts and every key decrypts. It is never derived from `SECRET_KEY`, so rotating one does not
+touch the other.
 
-- Production and staging refuse to start without it, and refuse an entry
-  that is not a valid Fernet key. Dev and CI fall back to a fixed,
-  insecure key so a checkout boots; data written under it is not protected.
+- Production and staging refuse to start without it, or with an entry that is not a valid Fernet key.
+- Dev and CI fall back to a fixed, insecure key. Data written under it is not protected.
 - `tests/settings.py` pins a fixed key.
-- Generate a key with
+- Generate one with
   `uv run python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`.
-- **Losing every key loses every secret.** Keep the key in the
-  `backend-secrets` SealedSecret and in the operator's own secret store;
-  a database backup is useless without it. Merchants can re-enter their
-  credentials, but only after the operator tells them to. Nobody with an
-  authenticator app can sign in with it until it is removed: "When no key
-  opens one" below.
-- The key must be present in every namespace and for the PreSync hook that
-  runs the migrations.
+- Keep it in the `backend-secrets` SealedSecret and in the operator's own secret store, in every
+  namespace, and give it to the PreSync migration hook too.
+- **Losing every key loses every secret.** A database backup is useless without it. Merchants can
+  re-enter their credentials once the operator tells them to. Nobody with an authenticator app can sign in
+  with it until it is removed ([When no key opens one](#when-no-key-opens-one)).
 
-## Behaviour to know
+## What to know when you write code
 
-- The empty string stays empty and is never encrypted, so `if
-  tenant.stripe_secret_key` and `exclude(field="")` still work.
-- Fernet is randomised: one plaintext gives a different token each time.
-  A lookup, index or `unique` constraint on a non-empty value can never
-  match. Filter on a plain column and compare in Python (the edge purge in
-  `src/core/cache/edge.py` does).
-- A token no configured key opens raises `DecryptionError` when the row is
-  loaded. That is deliberate: a store never silently runs with a
-  ciphertext as its credential. If the key was lost or replaced, the
-  tenant row cannot be loaded until the right key is back.
-- Every save of a `Tenant` re-encrypts all its secrets (a different token,
-  the same plaintext). Measured on the dev machine: decrypting one token
-  takes about 5 microseconds, a fully populated row about 70 microseconds.
-- `dumpdata` and the admin export the decrypted value of a `Tenant` field,
-  like any read through the model. An authenticator's they give as it is
-  stored, encrypted.
-- A store role never sees a secret the platform sets. On the store's own
-  profile, the encrypted fields that are not in
-  `TENANT_SELF_EDITABLE_FIELDS` (`acp_bearer_token`,
-  `cloudflare_api_token`, `resend_api_key`, `resend_webhook_secret`) are replaced by a read-only "set / not set"
-  column (`<name>_is_set`), because Django renders a read-only field as
-  text, decrypted. The platform operator still edits the real field. A
-  secret the merchant owns and may edit (Stripe, Viva, ACS, BoxNow,
-  myDATA, Meta) is still shown in its form to that store's Admin and
-  Owner. `ai_api_key` is the merchant's too, but write-only: its input
-  never shows the saved key (a blank input keeps it), a view-only page
-  shows `ai_api_key_is_set` instead, and `TenantAdminSerializer` accepts
-  it without returning it (`ai_api_key_set` says whether one is saved).
+| Fact | Consequence |
+|---|---|
+| The empty string is never encrypted | `if tenant.stripe_secret_key` and `exclude(field="")` still work |
+| Fernet is randomised | A lookup, index or `unique` on a non-empty value never matches. Filter on a plain column and compare in Python, as `src/core/cache/edge.py` does |
+| A token no key opens raises `DecryptionError` on load | The `Tenant` row cannot be loaded until the key is back, so a store never runs with ciphertext as its credential |
+| Saving a `Tenant` re-encrypts its secrets | A different token for the same plaintext |
+| `dumpdata` and serializers read through the model | They give the decrypted `Tenant` value. An authenticator comes out as stored, encrypted |
+
+## Who sees a secret in the admin
+
+- **A store's own team sees none of the platform's fields.** The profile shows only
+  `TENANT_SELF_EDITABLE_FIELDS`, the plan and `display_*` rows, so `acp_bearer_token`,
+  `cloudflare_api_token` and the `resend_*` fields never appear. The platform operator edits the real
+  field.
+- **A secret the merchant owns** (Stripe, Viva, ACS, BOX NOW, myDATA, Meta, GA4) is shown in its form to
+  that store's Admin and Owner.
+- **`ai_api_key` is write-only.** Its input never shows the saved key and a blank input keeps it. A
+  view-only page shows `ai_api_key_is_set`. `TenantAdminSerializer` accepts the key without returning it,
+  and `ai_api_key_set` says whether one is saved.
 
 ## Rotating the key
 
-1. Generate a new key and add it **last** in `FIELD_ENCRYPTION_KEYS`:
-   `FIELD_ENCRYPTION_KEYS=<old>,<new>`. Update the `backend-secrets`
-   SealedSecret in every namespace, and deploy. Every backend and Celery pod
-   can then read both keys, and all still write with `<old>`.
-2. Once that rollout has finished, put the new key **first**,
-   `FIELD_ENCRYPTION_KEYS=<new>,<old>`, and deploy again. New writes use
-   `<new>`; the pods this rollout replaces read them, and old tokens still
-   decrypt.
-3. Once the rollout has finished, from a `grooveshop-infrastructure` checkout, run
-   `uv run -q scripts/manage-pod.py production rotate_tenant_secrets` (and the
-   same with `staging` for its key), twice. It runs in a pod of its own, with the
-   Deployment's keys (`grooveshop-infrastructure/docs/deploying.md`, "Running
-   `manage.py`"). It re-encrypts every token an older key wrote, on the
-   `Tenant` rows and on the authenticator rows of `public` and of every
-   store's schema, suspended stores included, and prints only counts:
+Never add the new key first in one deploy: while it rolls out, a pod with only `<old>` cannot read what a
+new pod wrote.
+
+1. Add the new key **last**: `FIELD_ENCRYPTION_KEYS=<old>,<new>`. Update the `backend-secrets`
+   SealedSecret in every namespace and deploy. Every backend and Celery pod can now read both keys, and
+   all still write with `<old>`.
+2. After that rollout, put the new key **first**: `<new>,<old>`, and deploy again.
+3. After that rollout, from a `grooveshop-infrastructure` checkout, run the command below, and again with
+   `staging` for its key. Run it twice.
+
+   ```bash
+   uv run -q scripts/manage-pod.py production rotate_tenant_secrets
+   ```
+
+   It runs in its own pod with the Deployment's keys (that repository's `docs/deploying.md`, "Running
+   `manage.py`"). It re-encrypts every token an older key wrote: on the `Tenant` rows and on the
+   authenticator rows of `public` and of every store's schema, suspended stores included. It prints only
+   counts:
 
    ```text
    Re-encrypted N value(s) across M tenant(s); K already under the primary key.
    Authenticators in S schema(s): re-encrypted N; K already under the primary key.
    ```
 
-   It is idempotent. Go on to step 4 only after a run that reports nothing
-   re-encrypted. A token no configured key opens aborts the run, naming the
-   tenant and the field, or the schema and the authenticator's id, never a
-   value. All of them are read before anything is written, so an aborted run
-   has changed nothing. Put the missing key back, or remove that authenticator
-   ("When no key opens one" below), and run it again.
-4. Remove `<old>` from `FIELD_ENCRYPTION_KEYS` and deploy again. Never
-   before step 3 has finished: whatever only `<old>` opens is lost with it.
+4. Remove `<old>` and deploy again. **Do this only after a run that reports nothing re-encrypted.**
+   Whatever only `<old>` opens is lost with it.
 
-Do not join steps 1 and 2 in one deploy: while it rolls out, a pod that still
-has only `<old>` cannot read a token that a new pod wrote under `<new>`.
+The command is idempotent. A token no key opens aborts the run, naming the tenant and field, or the schema
+and authenticator id, never a value. It reads every value before it writes, so an aborted run changes
+nothing. Put the missing key back, or remove that authenticator, and run it again.
 
 ## Authenticator secrets
 
-allauth keeps the second factor in `mfa_authenticator.data`: the staff's rows
-in `public`, each store's customers' in the store's schema. Three values there
-are secrets, stored as Fernet tokens: the `secret` of an authenticator app, the
-`seed` its recovery codes are made from, and each of `migrated_codes`, a list
-in place of the seed where codes came from another system. The rest of the JSON
-(which codes are spent, when they were shown) is plain, and so is a passkey's
-row, which holds a public key.
+allauth keeps the second factor in `mfa_authenticator.data`: staff rows in `public`, each store's
+customers in its own schema.
 
-- `core.adapter.MFAAdapter` (`MFA_ADAPTER`) encrypts and decrypts. allauth
-  calls it for every row it makes and every one it reads, so code that writes
-  an authenticator goes through allauth's classes (`TOTP.activate`,
-  `RecoveryCodes.activate`), tests included, and never fills `data` by hand.
-- **Decrypted only when needed.** Loading a row does not decrypt it. Checking
-  a code does, and so does showing or counting recovery codes, for that row
-  alone.
-- `src/core/authenticator_secrets.py` is the one place that knows which values
-  are secrets. `rotate_tenant_secrets` moves them to another key through its
-  `rotate`: one row at a time, read under its lock, the secrets changed and
-  nothing else.
-- A tenant export (`dumpdata`) carries these rows encrypted, so they work
-  nowhere else: a store that moves away has its customers set up their second
-  factor again. The staging refresh deletes them
-  ([`staging-anonymise.md`](staging-anonymise.md)), and a customer's own data
+| Value in the JSON | What it is |
+|---|---|
+| `secret` | The secret of an authenticator app |
+| `seed` | What its recovery codes are made from |
+| `migrated_codes` | A list, in place of `seed`, for codes from another system |
+
+These are Fernet tokens. The rest of the JSON (which codes are spent, when they were shown) is plain, and
+so is a passkey row, which holds a public key.
+
+- `core.adapter.MFAAdapter` (`MFA_ADAPTER`) encrypts and decrypts, and allauth calls it for every row it
+  makes or reads. Write an authenticator only through allauth's classes (`TOTP.activate`,
+  `RecoveryCodes.activate`), in tests too. Never fill `data` by hand.
+- Loading a row does not decrypt it. Checking a code does, and so does showing or counting recovery codes.
+- `src/core/authenticator_secrets.py` is the one place that knows which values are secrets.
+- A tenant export (`dumpdata`) carries these rows encrypted, so they work nowhere else. A store that moves
+  away has its customers set up their second factor again.
+- The staging refresh deletes them ([staging anonymise](staging-anonymise.md)). A customer's own data
   export does not include them.
-- allauth's "trust this browser" (`MFA_TRUST_ENABLED`, off) recognises a
-  browser by the stored seed. Were it switched on, every rotation would make
-  those browsers ask for a code again.
-- **A rollback goes to v3.389.1 at the furthest.** What an older release stores
-  for an authenticator, this one does not read. After a rollback past it,
-  deploy v3.389.1 and, once its rollout has finished, run its
-  `rotate_tenant_secrets` before any newer release.
+- allauth's "trust this browser" (`MFA_TRUST_ENABLED`, off) recognises a browser by the stored seed. If
+  you switch it on, every rotation makes those browsers ask for a code again.
+
+### Rolling a release back
+
+**Do not roll back past v3.389.1.** An older release does not read the encrypted values, and what it stores
+for an authenticator, this release does not read. After a rollback past it, deploy v3.389.1 and, once it
+has rolled out, run its `rotate_tenant_secrets` before any newer release.
 
 ### When no key opens one
 
-Its key is gone, or what is stored is no token of ours. No code can be checked
-against that row, so none is accepted for it: the sign-in is never let through
-on the password alone. One ERROR line of `core.adapter` names the schema and
-the row's id at each try.
+The key is gone, or the stored value is no token of ours. No code can be checked against that row, so none
+is accepted for it, and a sign-in is never let through on the password alone. Each try writes one ERROR
+line from `core.adapter` with the schema and the row's id.
 
-- **Staff**: the app and the recovery codes are two rows, and a right code for
-  the one that can be read signs in. Any other code is answered "Sign-in is
-  temporarily unavailable, try again shortly." at the admin login and `503
-  staff_login_unavailable` at the token endpoint, and counts towards the
-  lockout like a wrong one, so guessing at the readable row stays bounded.
-  Their own "Two-step verification" page answers 503 when it is the recovery
-  codes that cannot be read, which it counts.
-- **Customers**, at `/_allauth/`: 503 `temporarily_unavailable`, the answer of
-  every security check that cannot run
-  ([`error-contract.md`](error-contract.md)). allauth stops at the first row it
-  cannot read, so a right code for the other one can be refused too. A customer
-  who also has a passkey signs in with that.
+| Who | What happens |
+|---|---|
+| Staff | The app and the recovery codes are two rows. A right code for the readable one signs in. Any other code gets "Sign-in is temporarily unavailable, try again shortly." at the admin login, or `503 staff_login_unavailable` at the token endpoint, and counts towards the lockout |
+| Staff, own "Two-step verification" page | 503 when the recovery codes cannot be read, which it counts |
+| Customers (`/_allauth/`) | `503 temporarily_unavailable` ([error contract](error-contract.md)). allauth stops at the first row it cannot read, so a right code for the other can be refused. A customer with a passkey signs in with that |
 
-Put the key back if it exists anywhere, and the same app and recovery codes
-work again. Whoever tried several times meanwhile may still be refused until
-the limit on tries ends: up to 15 minutes for staff
-(`staff_mfa.LOCKOUT_SECONDS`), 5 for a customer (allauth's `login_failed`).
-For a staff member who cannot wait, `manage.py reset_staff_mfa <email>` ends
-the limit at once, and removes the app with it: the next login sets up a new
-one. If the key is lost:
+**Put the key back if it exists anywhere.** The same app and codes work again. Someone who tried several
+times meanwhile may still be refused until the limit ends: up to 15 minutes for staff
+(`staff_mfa.LOCKOUT_SECONDS`), 5 for a customer (allauth's `login_failed`). For staff who cannot wait,
+`manage.py reset_staff_mfa <email>` ends the limit at once and removes the app, so the next login sets up
+a new one.
 
-- **a staff member**: `manage.py reset_staff_mfa <email>`
-  ([`api-staff-identity.md`](api-staff-identity.md)); the next login sets up
-  a new app. One whose recovery codes can still be read signs in with one of
-  them and connects another app on their own page.
-- **a customer**: there is no command. A platform superuser opens the store's
-  admin, System, "MFA Authenticators", and deletes the customer's rows, the
-  app and the recovery codes both (recovery codes left behind would be kept,
-  unreadable, by the next app). The customer then signs in with the password
-  alone and sets up a new app. Be sure first that it is the customer who asks.
+If the key is lost:
+
+- **Staff**: `manage.py reset_staff_mfa <email>` ([staff identity](api-staff-identity.md)). The next login
+  sets up a new app. Someone whose recovery codes can still be read signs in with one and connects another
+  app on their own page.
+- **Customers**: there is no command. A platform superuser opens the store's admin, System, "MFA
+  Authenticators", and deletes the customer's app row **and** recovery codes row. Codes left behind would
+  be kept, unreadable, by the next app. The customer then signs in with the password alone and sets up a
+  new app. First be sure it is the customer who asks.
 
 ## Not covered
 
-Secrets stored elsewhere are outside this field: dj-stripe's `APIKey` and
-`WebhookEndpoint` rows, allauth's `SocialApp`/`SocialToken`, and whatever a
-tenant export (`dumpdata`) writes to disk.
+Secrets stored elsewhere are not encrypted this way: dj-stripe's `APIKey` and `WebhookEndpoint` rows,
+allauth's `SocialApp` and `SocialToken`, and whatever a tenant export writes to disk.

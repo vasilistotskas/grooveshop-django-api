@@ -70,22 +70,51 @@ chargeback took and what live refund attempts hold), and
 PARTIALLY_REFUNDED** (refunded plus charged back ≥ captured; chargebacks count,
 so a chargeback before the last refund never leaves the order
 PARTIALLY_REFUNDED with nothing refundable and the gift card unreleased; and
-COMPLETED again when every refund was reversed). An order whose money was never
-collected (`amount_due` above 0, nothing received on the ledger, the payment not
-settled as paid) keeps the status it has: giving its gift card or points back
-settles nothing of the cash it owes, so the courier's payout is still recorded,
-and a parcel that comes back still closes the order unpaid. When the rest is paid
+COMPLETED again when every refund was reversed). An order that nobody has paid
+(`PaymentLedger.was_paid`, next) keeps the status it has: giving its gift card
+or points back, or a card payment of another amount, settles nothing of what it
+asks, so the courier's payout or a right payment still pays it, and a parcel
+that comes back still closes the order unpaid. When the rest is paid
 after all, by a courier, a bank transfer or online, `LedgerEntries.mark_paid`,
 the one step the three paths share, makes it PARTIALLY_REFUNDED; what follows a
 payment (the confirmation, its email, `order_paid`, the step of a delivered order
 to COMPLETED) asks
 `order.lifecycle.confirmation.payment_went_through`, not for COMPLETED alone, nor
-for PARTIALLY_REFUNDED alone: a mismatched charge under review that was refunded
-in part never paid the order. `record_refund` writes the
+for PARTIALLY_REFUNDED alone: a payment refunded in part before its event was
+booked, or one whose surplus went back, waits for the store's review. `record_refund` writes the
 derived status onto the order in the same step as the row, so no path decides
 it for itself and it cannot go backwards. `payment_status` stays a column
 (every filter, serializer and guard reads it); the ledger is what it is derived
 from after a refund.
+
+**Whether an order was ever paid** (`PaymentLedger.was_paid`, now or at a cut)
+is what tells a refund of a sale from a refund of money that bought nothing
+(#1561). `Order.paid_at` is the moment its payment first went through, written by
+the one save every path shares; an order paid before the column has none, and
+its payment status says that it was. The ledger says it as well: a payment of
+the order's price, cash a courier collected for it, or the moment it held exactly
+its price (in two payments, or in one whose surplus went back). "Received less
+than the price" is not "never paid": the store can accept a payment of another
+amount (the payment is COMPLETED), and a refund of that one is of a sale. So it does
+when it keeps the order and sends the goods for that money, moving it forward by hand:
+the goods left (`Order.shipped_at`) while it was held, and no cash is collected for
+them on delivery. Once paid, always paid.
+
+Not by its status is an order paid that closed unpaid: that says what became of the
+money it received since, which is owed back, and `paid_at` stays empty.
+
+Known limit: two refused payments that add up to the price (10 and 10 for an order of
+20) count as its payment, so a refund of one of them returns goods. If cash then pays
+the whole price, the order shows that part as too much, and no step clears it.
+
+So a payment of another amount that is given back returns no goods
+(`goods_claimed` 0), owes no credit and leaves the turnover as it is, whatever it
+was, 12 or 25 for an order of 20, and whoever gave it back. Whatever pays the
+order then pays the whole of it, and giving that back returns the goods it paid for, also
+when a dispute and not a refund took the first payment. A refund by lines is the exception: a person
+named the units. Each refund is judged at its own row, so one that waited for a
+claim is not changed by what paid the order meanwhile. Every sequence is a test
+in `tests/integration/order/test_money_that_never_paid.py`.
 
 **An order paid twice is flagged, never silently booked**
 (`Overcharge.sync_overcharge`, called by `_record` for every new row, under
@@ -107,7 +136,11 @@ never flags. An order that closed unpaid is for nothing from then on
 included (there is no capture to round against), sets the flag:
 that is `ops.payment_after_cancel`'s case and the "Closed orders to refund"
 list's, never this alert's or this list's, until its sale is put back
-([kept goods](kept-goods.md)) and it is for its goods again. Staff see it as the "Orders paid twice" dashboard
+([kept goods](kept-goods.md)) and it is for its goods again. Cash that a courier
+collected once everything paid before had gone back
+(`Overcharge.cash_after_all_went_back`) is flagged, and the alert says to ask
+first: if the customer kept the goods, the same step puts the sale back, and the
+flag goes with it. Staff see it as the "Orders paid twice" dashboard
 row, the order list filter `?overcharged=yes` and the read-only
 `Overcharged at` field. `payment_intent.succeeded` finds the order by
 `payment_id`; an intent the order does not name (a second payment, made

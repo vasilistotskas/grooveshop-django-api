@@ -368,8 +368,9 @@ class StoreAttention(DashboardWidget):
                 "danger",
                 _("Orders paid twice"),
                 _(
-                    "The customer paid more than the order is for: check "
-                    "whether to refund it"
+                    "The customer paid more than the order is for: refund "
+                    "it, or press “The customer kept the goods” where the "
+                    "order's page offers it"
                 ),
                 "order.Order",
                 urlencode({"overcharged": "yes"}),

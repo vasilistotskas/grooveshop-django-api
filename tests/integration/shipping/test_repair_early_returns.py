@@ -628,7 +628,8 @@ def test_one_paid_by_card_whose_parcel_was_for_cash(returned_early, given_back):
     said = _run("--apply")[-2]
 
     assert (
-        "ask for the goods or the payment" in said
+        "the courier's cash is what they paid for them: once it is booked, press "
+        "“The customer kept the goods” on the order's page" in said
         if given_back
         else "do not refund it for it" in said
     )

@@ -1378,6 +1378,9 @@ msgstr "Μια προσφορά με κουπόνι χρειάζεται ενε�
 msgid "A courier collected cash (%(provider)s) for an order that had been paid before, and all of that (%(given_back)s) had already gone back to the customer. Nothing was refunded automatically."
 msgstr "Εταιρεία courier εισέπραξε αντικαταβολή (%(provider)s) για παραγγελία που είχε ήδη πληρωθεί, και όλο το ποσό εκείνης της πληρωμής (%(given_back)s) είχε ήδη επιστραφεί στον πελάτη. Δεν έγινε καμία αυτόματη επιστροφή χρημάτων."
 
+msgid "A courier collected cash after the order had closed unpaid, or after all that had been paid for it had gone back. If the goods came back to you, close this window and refund the cash instead."
+msgstr "Μια μεταφορική εισέπραξε μετρητά αφού η παραγγελία είχε κλείσει απλήρωτη, ή αφού είχε επιστραφεί όλο το ποσό που είχε πληρωθεί για αυτήν. Αν τα προϊόντα γύρισαν σε εσάς, κλείστε αυτό το παράθυρο και επιστρέψτε τα μετρητά."
+
 msgid "A courier collected this money, so the customer may have kept the goods. If the goods came back to you, refund the money from the order's page. If the customer kept them, do not refund it: they paid for what they have. The order's history says what to do then."
 msgstr "Αυτά τα χρήματα τα εισέπραξε courier, οπότε ο πελάτης μπορεί να κράτησε τα προϊόντα. Αν τα προϊόντα γύρισαν σε εσάς, επιστρέψτε τα χρήματα από τη σελίδα της παραγγελίας. Αν τα κράτησε ο πελάτης, μην τα επιστρέψετε: πλήρωσε για όσα έχει. Το ιστορικό της παραγγελίας λέει τι κάνετε τότε."
 
@@ -1409,6 +1412,10 @@ msgstr "Υπάρχει ανοιχτή αμφισβήτηση για την πλ�
 
 msgid "A dispute is open on this payment and the payment provider does not accept a refund until it is decided. Refund once it has closed."
 msgstr "Υπάρχει ανοιχτή αμφισβήτηση για αυτή την πληρωμή και ο πάροχος πληρωμών δεν δέχεται επιστροφή μέχρι να κριθεί. Κάντε την επιστροφή αφού κλείσει."
+
+#, python-format
+msgid "A dispute of this order was lost, and nobody has said yet whether its goods came back. Press “%(action)s” first."
+msgstr "Μια αμφισβήτηση χρέωσης αυτής της παραγγελίας χάθηκε και κανείς δεν έχει πει ακόμη αν γύρισαν τα προϊόντα της. Πατήστε πρώτα «%(action)s»."
 
 msgid "A document of this order is being sent to myDATA or canceled there at this moment. Try again in a few minutes."
 msgstr "Αυτή τη στιγμή ένα παραστατικό της παραγγελίας στέλνεται στο myDATA ή ακυρώνεται εκεί. Δοκιμάστε ξανά σε λίγα λεπτά."
@@ -3111,8 +3118,8 @@ msgstr "Όσο και το μήνυμα"
 msgid "Ask for a new link"
 msgstr "Ζητήστε νέο σύνδεσμο"
 
-msgid "Ask the customer before you refund it. If they kept the goods, this cash is what they paid for them: keep it, and issue a receipt for it yourself. If not, refund it from the order page. If you keep it, the order stays on the list “Orders paid twice”."
-msgstr "Ρωτήστε τον πελάτη πριν επιστρέψετε το ποσό. Αν κράτησε τα προϊόντα, με αυτή την αντικαταβολή τα πλήρωσε: κρατήστε την και εκδώστε εσείς απόδειξη για αυτήν. Αν όχι, επιστρέψτε του το ποσό από τη σελίδα της παραγγελίας. Αν την κρατήσετε, η παραγγελία μένει στη λίστα «Παραγγελίες που πληρώθηκαν δύο φορές»."
+msgid "Ask the customer before you refund it. If they kept the goods, this cash is what they paid for them: press “The customer kept the goods” on the order's page, and the sale counts again. The window there says what follows with its receipt. If the goods came back to you, refund the cash from the same page."
+msgstr "Ρωτήστε τον πελάτη πριν επιστρέψετε το ποσό. Αν κράτησε τα προϊόντα, με αυτή την αντικαταβολή τα πλήρωσε: πατήστε «Ο πελάτης κράτησε τα προϊόντα» στη σελίδα της παραγγελίας, και η πώληση μετράει ξανά. Το παράθυρο εκεί λέει τι γίνεται με την απόδειξή της. Αν τα προϊόντα γύρισαν σε εσάς, επιστρέψτε του τα μετρητά από την ίδια σελίδα."
 
 msgid "Ask the store"
 msgstr "Ρωτήστε το κατάστημα"
@@ -10375,6 +10382,14 @@ msgstr "Αδρανή έως 7 ημέρες"
 msgid "Ids of images in the store's media library (find_media), added to the product's photos; the first is the main one if it has none. An image cannot be added from a web link."
 msgstr "Αναγνωριστικά εικόνων της βιβλιοθήκης πολυμέσων του καταστήματος (find_media), που προστίθενται στις φωτογραφίες του προϊόντος· η πρώτη γίνεται η κύρια αν δεν έχει. Δεν προστίθεται εικόνα από σύνδεσμο στο διαδίκτυο."
 
+#, python-format
+msgid "If each has one, a lost dispute took back a payment whose goods the customer kept. The receipt stands for those goods, and only what was credited needs a receipt: issue one yourself for %(credited)s, not for the whole cash. The order then stays in “Orders paid twice”."
+msgstr "Αν έχουν όλες, μια αμφισβήτηση χρέωσης που χάθηκε πήρε πίσω μια πληρωμή της οποίας ο πελάτης κράτησε τα προϊόντα. Η απόδειξη ισχύει για αυτά τα προϊόντα, και μόνο ό,τι πιστώθηκε χρειάζεται απόδειξη: εκδώστε μία εσείς για %(credited)s, όχι για όλα τα μετρητά. Η παραγγελία μένει τότε στις «Παραγγελίες που πληρώθηκαν δύο φορές»."
+
+#, python-format
+msgid "If each has one, a part that did not go back still stands, one paid by gift card for example. Issue a receipt yourself for what was credited, %(credited)s. The order then stays in “Orders paid twice”."
+msgstr "Αν έχουν όλες, ισχύει ακόμη ένα μέρος που δεν επιστράφηκε, για παράδειγμα ένα που πληρώθηκε με δωροκάρτα. Εκδώστε εσείς απόδειξη για ό,τι πιστώθηκε, %(credited)s. Η παραγγελία μένει τότε στις «Παραγγελίες που πληρώθηκαν δύο φορές»."
+
 msgid "If it is not, the law also asks for the responsible person in the European Union: fill in their details below."
 msgstr "Αν δεν είναι, ο νόμος ζητά και το υπεύθυνο πρόσωπο στην Ευρωπαϊκή Ένωση: συμπληρώστε τα στοιχεία του παρακάτω."
 
@@ -14799,6 +14814,9 @@ msgstr "Το «Πληρωμένο έως» είναι ημερομηνία, συ
 msgid "Paid amount of every order whose payment completed."
 msgstr "Καταβληθέν ποσό κάθε παραγγελίας της οποίας η πληρωμή ολοκληρώθηκε."
 
+msgid "Paid at"
+msgstr "Πληρώθηκε στις"
+
 msgid "Paid by staff"
 msgstr "Πληρώθηκαν από το προσωπικό"
 
@@ -16684,6 +16702,10 @@ msgid "Receipt %(number)s:"
 msgstr "Απόδειξη %(number)s:"
 
 #, python-format
+msgid "Receipt %(receipt)s still stands for %(left)s, so a new receipt beside it would document that part twice. If a refund of this order has no credit document registered in myDATA yet, press “%(action)s”, correct what myDATA refuses, and try again."
+msgstr "Η απόδειξη %(receipt)s ισχύει ακόμη για %(left)s, οπότε μια νέα απόδειξη δίπλα της θα έγραφε αυτό το μέρος δύο φορές. Αν κάποια επιστροφή χρημάτων αυτής της παραγγελίας δεν έχει ακόμη πιστωτικό καταχωρημένο στο myDATA, πατήστε «%(action)s», διορθώστε ό,τι απορρίπτει το myDATA και δοκιμάστε ξανά."
+
+#, python-format
 msgid "Receipt %(receipt)s was canceled in myDATA, and staff asked for another in its place."
 msgstr "Η απόδειξη %(receipt)s ακυρώθηκε στο myDATA και το προσωπικό ζήτησε άλλη στη θέση της."
 
@@ -16694,6 +16716,10 @@ msgstr "Η απόδειξη %(receipt)s ακυρώθηκε στο myDATA, οπό
 #, python-format
 msgid "Receipt %(receipt)s was credited when the order closed (%(credit)s, %(date)s), so the sale needs a new receipt. If the credit is in another VAT period than the new receipt, the VAT is still due once: amend the return of the credit's period so that it does not take the credit off. Leave the VAT of the new receipt out of the return of its own period."
 msgstr "Η απόδειξη %(receipt)s πιστώθηκε όταν έκλεισε η παραγγελία (%(credit)s, %(date)s), οπότε η πώληση χρειάζεται νέα απόδειξη. Αν το πιστωτικό είναι σε άλλη περίοδο ΦΠΑ από τη νέα απόδειξη, ο ΦΠΑ οφείλεται και πάλι μία φορά: υποβάλετε τροποποιητική δήλωση για την περίοδο του πιστωτικού, ώστε να μην αφαιρεί το πιστωτικό. Αφήστε τον ΦΠΑ της νέας απόδειξης έξω από τη δήλωση της δικής της περιόδου."
+
+#, python-format
+msgid "Receipt %(receipt)s was credited when what had been paid went back (%(credits)s), so the sale needs a new receipt."
+msgstr "Η απόδειξη %(receipt)s πιστώθηκε όταν επιστράφηκαν όσα είχαν πληρωθεί (%(credits)s), οπότε η πώληση χρειάζεται νέα απόδειξη."
 
 #, python-format
 msgid "Receipt %(receipt)s, %(total)s."
@@ -18039,6 +18065,10 @@ msgstr "Δεν επιτρέπονται αρχεία SVG που περιέχου
 msgid "SVG files with javascript: or data: URLs are not allowed for security reasons."
 msgstr "Δεν επιτρέπονται αρχεία SVG με URL javascript: ή data:, για λόγους ασφαλείας."
 
+#, python-format
+msgid "Said by %(who)s."
+msgstr "Το δήλωσε: %(who)s."
+
 msgid "Said once, after another cart was added to this one (at sign-in, or by a claim) and not all of its products fit, by the first answer that shows the shopper the cart; a read with a cart token does not count. The message to show the shopper, in the request's language. Null in every other answer, the next one included."
 msgstr "Λέγεται μία φορά, αφού ένα άλλο καλάθι προστέθηκε σε αυτό (στη σύνδεση ή από σύνδεσμο) και δεν χώρεσαν όλα του τα προϊόντα, από την πρώτη απάντηση που δείχνει στον πελάτη το καλάθι· ανάγνωση με token καλαθιού δεν μετράει. Το μήνυμα που θα δει ο πελάτης, στη γλώσσα του αιτήματος. Null σε κάθε άλλη απάντηση, και στην επόμενη."
 
@@ -19328,6 +19358,9 @@ msgstr "Λογισμικό και συνδρομές"
 msgid "Sold"
 msgstr "Τεμάχια"
 
+msgid "Sold again at"
+msgstr "Πουλήθηκε ξανά στις"
+
 msgid "Some of the store's pages show YouTube videos, through YouTube API Services. Only when you play a video, or open it on YouTube, does Google receive your IP address, your browser's identification, the site you came from and which video you watch, and it may store data on your device."
 msgstr "Ορισμένες σελίδες του καταστήματος δείχνουν βίντεο του YouTube, μέσω των υπηρεσιών YouTube API Services. Μόνο όταν παίξετε ένα βίντεο ή το ανοίξετε στο YouTube, η Google λαμβάνει τη διεύθυνση IP σας, την ταυτότητα του προγράμματος περιήγησής σας, τον ιστότοπο από τον οποίο ήρθατε και ποιο βίντεο βλέπετε, και μπορεί να αποθηκεύσει στοιχεία στη συσκευή σας."
 
@@ -20335,8 +20368,8 @@ msgstr "Ενημερώνει το προσωπικό του καταστήματ
 msgid "Tells the store's staff that an application awaits review."
 msgstr "Ενημερώνει το προσωπικό του καταστήματος ότι μια αίτηση περιμένει έλεγχο."
 
-msgid "Tells the store's staff that an order was paid more than once, so the extra payment must be refunded."
-msgstr "Ενημερώνει το προσωπικό του καταστήματος ότι μια παραγγελία πληρώθηκε περισσότερες από μία φορές, οπότε η επιπλέον πληρωμή πρέπει να επιστραφεί."
+msgid "Tells the store's staff that an order was paid more than once: the extra payment goes back to the customer, unless a courier collected it after the rest had gone back and the customer kept the goods."
+msgstr "Ενημερώνει το προσωπικό του καταστήματος ότι μια παραγγελία πληρώθηκε περισσότερες από μία φορές: η επιπλέον πληρωμή επιστρέφεται στον πελάτη, εκτός αν την εισέπραξε μεταφορική αφού είχαν επιστραφεί οι άλλες και ο πελάτης κράτησε τα προϊόντα."
 
 msgid "Tells the store's staff that an order was placed."
 msgstr "Ενημερώνει το προσωπικό του καταστήματος ότι έγινε μια παραγγελία."
@@ -21157,8 +21190,8 @@ msgstr "Ο πελάτης κράτησε το προϊόν"
 msgid "The customer of order %(order_id)s has not been told yet: the email leaves when the order has a courier and a tracking number that is not of a canceled voucher. Fill them in on its page, under “Shipping & Tracking”."
 msgstr "Ο πελάτης της παραγγελίας %(order_id)s δεν έχει ενημερωθεί ακόμη: το email στέλνεται όταν η παραγγελία έχει εταιρεία courier και αριθμό παρακολούθησης που δεν είναι ακυρωμένου voucher. Συμπληρώστε τα στη σελίδα της, στην καρτέλα «Αποστολή & Παρακολούθηση»."
 
-msgid "The customer paid more than the order is for: check whether to refund it"
-msgstr "Ο πελάτης πλήρωσε περισσότερα από την αξία της παραγγελίας: ελέγξτε αν πρέπει να του επιστραφούν"
+msgid "The customer paid more than the order is for: refund it, or press “The customer kept the goods” where the order's page offers it"
+msgstr "Ο πελάτης πλήρωσε περισσότερα από την αξία της παραγγελίας: επιστρέψτε τα, ή πατήστε «Ο πελάτης κράτησε τα προϊόντα» όπου το δίνει η σελίδα της παραγγελίας"
 
 msgid "The customer pays"
 msgstr "Ο πελάτης πληρώνει"
@@ -22011,9 +22044,6 @@ msgstr "Η παραγγελία δεν έχει στοιχεία πελάτη GA
 msgid "The order carries no Google Ads context"
 msgstr "Η παραγγελία δεν έχει στοιχεία Google Ads"
 
-msgid "The order closed unpaid, and the money came after it. If the goods came back to you, close this window and refund the money instead."
-msgstr "Η παραγγελία έκλεισε απλήρωτη και τα χρήματα ήρθαν μετά. Αν τα προϊόντα γύρισαν σε εσάς, κλείστε αυτό το παράθυρο και επιστρέψτε τα χρήματα."
-
 #, python-brace-format
 msgid "The order costs {due}; confirm exactly that amount."
 msgstr "Η παραγγελία κοστίζει {due}· επιβεβαιώστε ακριβώς αυτό το ποσό."
@@ -22050,8 +22080,8 @@ msgstr "Η παραγγελία δεν έχει ακόμη voucher από τη �
 msgid "The order has this number meanwhile: %(carrier)s, %(number)s."
 msgstr "Η παραγγελία έχει στο μεταξύ αυτόν τον αριθμό: %(carrier)s, %(number)s."
 
-msgid "The order holds no cash that a courier collected after it closed unpaid, so nothing says that its goods were sold."
-msgstr "Η παραγγελία έκλεισε απλήρωτη και δεν κρατά χρήματα που εισέπραξε μεταφορική, οπότε τίποτα δεν δείχνει ότι τα προϊόντα της πουλήθηκαν."
+msgid "The order holds no cash that a courier collected after it closed unpaid, or after all that had been paid for it went back, so there is no sale to put back. If the customer paid too much, refund what is above the order."
+msgstr "Η παραγγελία δεν κρατά μετρητά που εισέπραξε μεταφορική αφού έκλεισε απλήρωτη, ή αφού επιστράφηκε όλο το ποσό που είχε πληρωθεί για αυτήν, οπότε δεν υπάρχει πώληση να επανέλθει. Αν ο πελάτης πλήρωσε περισσότερα, επιστρέψτε όσα ξεπερνούν την αξία της παραγγελίας."
 
 msgid "The order is marked as shipped and has no tracking number to follow, so its voucher is not requested automatically. If the parcel is still here, ask for the voucher on the order's courier shipment."
 msgstr "Η παραγγελία είναι σημασμένη ως απεσταλμένη χωρίς αριθμό που να δείχνει πού βρίσκεται το δέμα, οπότε το voucher της δεν ζητείται αυτόματα. Αν το δέμα είναι ακόμη εδώ, ζητήστε το voucher από την αποστολή courier της παραγγελίας."
@@ -25946,8 +25976,8 @@ msgstr "Πότε το προσωπικό επιβεβαίωσε την υποτ�
 msgid "When staff recorded that this payout was accounted for. A payout matching no shipment stays counted as needing attention until then."
 msgstr "Πότε κατέγραψε το προσωπικό ότι η απόδοση λογιστικοποιήθηκε. Μια απόδοση χωρίς αντίστοιχη αποστολή μετράει ως εκκρεμότητα μέχρι τότε."
 
-msgid "When staff said that the customer of an order that had closed unpaid kept the goods and paid. The turnover report takes the sale back in at this moment."
-msgstr "Πότε είπε το προσωπικό ότι ο πελάτης μιας παραγγελίας που είχε κλείσει απλήρωτη κράτησε τα προϊόντα και πλήρωσε. Η αναφορά τζίρου μετράει ξανά την πώληση από αυτή τη στιγμή."
+msgid "When staff said that the customer kept the goods of an order whose sale had been undone (it closed unpaid, or all that was paid for it went back) and paid for them in cash. The turnover report takes the sale back in at this moment."
+msgstr "Πότε είπε το προσωπικό ότι ο πελάτης κράτησε τα προϊόντα μιας παραγγελίας που η πώλησή της είχε αναιρεθεί (έκλεισε απλήρωτη, ή επιστράφηκαν όλα όσα είχαν πληρωθεί για αυτήν) και τα πλήρωσε με μετρητά. Η αναφορά τζίρου μετράει ξανά την πώληση από αυτή τη στιγμή."
 
 msgid "When the automatic lookup last asked the payment provider about this refund and could not decide it."
 msgstr "Πότε η αυτόματη αναζήτηση ρώτησε τελευταία φορά τον πάροχο πληρωμών γι' αυτή την επιστροφή χωρίς να μπορέσει να αποφασίσει."
@@ -25985,6 +26015,9 @@ msgstr "Πότε λήγει η πρώτη από τις προσφορές στ�
 msgid "When the first question to myDATA about a cancel of this document failed: myDATA refused the store's credentials, or did not list the document. Cleared when myDATA answers one, or the document is left to staff."
 msgstr "Πότε απέτυχε η πρώτη ερώτηση στο myDATA για ακύρωση αυτού του παραστατικού: το myDATA αρνήθηκε τα διαπιστευτήρια του καταστήματος ή δεν έδειξε το παραστατικό. Αδειάζει όταν το myDATA απαντήσει σε κάποια, ή όταν το παραστατικό αφεθεί στο προσωπικό."
 
+msgid "When the goods this source returned were sold to the customer again (the sale was put back): it holds nothing of the order's sale from then on."
+msgstr "Πότε πουλήθηκαν ξανά στον πελάτη τα προϊόντα που είχε επιστρέψει αυτή η πηγή (η πώληση επανήλθε): από τότε δεν κρατά τίποτα από την πώληση της παραγγελίας."
+
 msgid "When the guest ticked the box."
 msgstr "Πότε σημείωσε ο επισκέπτης το πλαίσιο."
 
@@ -26017,6 +26050,9 @@ msgstr "Πότε το δέμα έφυγε ενώ η απόδειξη, που φ�
 
 msgid "When the payment link or session last opened for this order stops being payable. The stock stays reserved until then (plus a short grace window), after which the order is canceled if still unpaid. Empty until a payment is opened."
 msgstr "Πότε παύει να ισχύει ο τελευταίος σύνδεσμος ή η τελευταία συνεδρία πληρωμής που άνοιξε για αυτή την παραγγελία. Το απόθεμα παραμένει δεσμευμένο μέχρι τότε (συν ένα σύντομο περιθώριο), και μετά η παραγγελία ακυρώνεται αν παραμένει απλήρωτη. Κενό μέχρι να ανοίξει πληρωμή."
+
+msgid "When the payment of the order first went through. Empty while it never did, and for an order paid before this was recorded."
+msgstr "Πότε ολοκληρώθηκε για πρώτη φορά η πληρωμή της παραγγελίας. Κενό όσο δεν έχει ολοκληρωθεί ποτέ, και για παραγγελία που πληρώθηκε πριν αρχίσει να καταγράφεται."
 
 msgid "When the platform stopped asking myDATA about a cancel of this document: myDATA does not show it to the store, so its state there is unknown. The order's history tells staff what to do."
 msgstr "Πότε η πλατφόρμα σταμάτησε να ρωτάει το myDATA για ακύρωση αυτού του παραστατικού: το myDATA δεν το δείχνει στο κατάστημα, οπότε η κατάστασή του εκεί δεν είναι γνωστή. Το ιστορικό της παραγγελίας λέει στο προσωπικό τι να κάνει."
@@ -29874,6 +29910,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "Tag Analytics"
 #~ msgstr "Αναλυτικά ετικετών"
+
+#~ msgid "Tells the store's staff that an order was paid more than once, so the extra payment must be refunded."
+#~ msgstr "Ενημερώνει το προσωπικό του καταστήματος ότι μια παραγγελία πληρώθηκε περισσότερες από μία φορές, οπότε η επιπλέον πληρωμή πρέπει να επιστραφεί."
 
 #~ msgid "Template Preview"
 #~ msgstr "Προεπισκόπηση προτύπου"

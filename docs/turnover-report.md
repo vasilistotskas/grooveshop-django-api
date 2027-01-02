@@ -128,14 +128,21 @@ Money that went back, in the month it went back:
 | `GiftCardTransaction` kind `REFUND_CREDIT` | `created_at` | + |
 | `PaymentTransaction` kind `CHARGEBACK` with a `ChargebackDecision` `goods_returned`, its goods part only | `decided_at` | + |
 | A shipped order that closed unpaid (`closed_unpaid_at`), whole | `closed_unpaid_at` | + |
-| Of that, the `REFUND_CREDIT` rows and the lost disputes decided as goods returned, from before it closed | `closed_unpaid_at` | - |
+| Of that, the `REFUND_CREDIT` rows, the goods part of refunds (by lines, of a payment that never paid the order) and of the lost disputes decided as goods returned, from before it closed | `closed_unpaid_at` | - |
 | The sale of such an order put back, because its customer had kept the goods (`docs/order/kept-goods.md`), whole | `sale_restored_at` | - |
-| Of that, everything that had gone back until then | `sale_restored_at` | + |
+| The sale put back of an order that never closed: the goods parts of what had given its payment back (`CreditAllocation.sold_again_at`), if it had left by then | `sale_restored_at` | - |
+| Of either, what has gone back of the sale until then and had not been taken off in its own month | `sale_restored_at` | + |
 
 The first four count for an order that closed unpaid only up to that moment, and
-again from the moment its sale was put back. An order canceled before it left
-had no sale to reverse: once put back it counts as shipped from then
-(`Order.shipped_at`), so its sale comes in there and the close takes nothing off.
+again from the moment its sale was put back. Of one whose payment had all gone
+back (`docs/order/kept-goods.md`), what gave that payment back keeps its own
+month, and what went back of the cash before the step counts with the step: it
+had been money above the sale, and counted nothing. An order canceled before it
+left had no sale to reverse: once put back it counts as shipped from then
+(`Order.shipped_at`), so its sale comes in there, the close takes nothing off,
+and no return from before the step counts in its own month
+(`order.reporting.turnover._counts_by_itself`). What a provider reports later of
+a payment before the cash changes nothing.
 
 These are the facts the myDATA credit documents are created from
 (`order.accounting.credit_documents.create_pending_credits`). A chargeback is a return only
@@ -375,7 +382,7 @@ release changed during the rollout; `--dry-run` lists them and writes nothing.
 Three queries for a range however many orders there are, one per breakdown: the
 sales over `OrderVatLine` joined to `Order` (filtered on `Order.shipped_at`,
 indexed `order_shipped_at_ix`, then the lines through their `order` foreign key),
-the orders and what is awaiting over `Order`, and one `UNION ALL` of the six
+the orders and what is awaiting over `Order`, and one `UNION ALL` of the
 return sources (`tests/unit/order/test_turnover.py::TestQueries`; the goods of each refund
 are correlated subqueries inside it). The receipts section adds four (one alone
 in a store with no receipts of its own). The figures are not cached on the page: it is opened rarely.

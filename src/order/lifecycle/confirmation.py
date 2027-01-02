@@ -27,9 +27,9 @@ def payment_went_through_q() -> Q:
 
     The second is an order part of whose gift card or points went back before
     the rest was paid (``LedgerEntries.mark_paid``). The status alone does not
-    say it: a charge that did not match the order is booked for review and
-    leaves it unpaid, and a refund of part of that charge makes the payment
-    PARTIALLY_REFUNDED too."""
+    say it: a payment refunded in part before its event was booked, or one whose
+    surplus went back, holds the order's money and was never taken as its
+    payment: it waits for the store's review."""
     return Q(payment_status=PaymentStatus.COMPLETED) | (
         Q(payment_status=PaymentStatus.PARTIALLY_REFUNDED)
         & ~Q(payment_method="")

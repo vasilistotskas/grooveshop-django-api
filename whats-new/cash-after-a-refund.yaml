@@ -1,0 +1,11 @@
+kind: improved
+area: sales
+audience: staff
+feature: null
+guide: /admin/sales/orders
+el:
+  title: "Αντικαταβολή μετά από επιστροφή χρημάτων: η πώληση μετράει ξανά"
+  body: "Επιστρέψατε όλο το ποσό και μετά η μεταφορική εισέπραξε αντικαταβολή; Αν ο πελάτης κράτησε τα προϊόντα, πατήστε «Ο πελάτης κράτησε τα προϊόντα» στη σελίδα της παραγγελίας. Η πώληση μετράει ξανά και η παραγγελία φεύγει από τις «Παραγγελίες που πληρώθηκαν δύο φορές»."
+en:
+  title: "Cash on delivery after a refund: the sale counts again"
+  body: "Did you refund the whole payment, and then a courier collected cash? If the customer kept the goods, press “The customer kept the goods” on the order's page. The sale counts again, and the order leaves “Orders paid twice”."

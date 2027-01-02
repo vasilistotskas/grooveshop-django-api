@@ -93,7 +93,9 @@ are what that step makes them. The dry run says each of these for each order;
     would have earned are given by hand. When staff restocked units or gave money back
     since, the line names both: staff find out from the customer whether they have the
     goods, and finish what is left. One who has them and was refunded in full has the
-    payment too: staff ask for the goods or the payment.
+    payment too: staff ask for the goods or the payment, unless the courier collected
+    cash for them since. That is what they paid, and staff put the sale back once it is
+    booked ([§7.4](kept-goods.md)).
   - The step refuses it ([R1 to R9](kept-goods.md): cash that was paid back, a return
     receipt in force), it follows another parcel by now, or the ledger has the cash for
     another order.
@@ -195,14 +197,15 @@ PENDING for cash on delivery and COMPLETED for an order paid online.
   payment refunded or not (#1555). The cash is booked, the payment status stays, and
   what the order then holds above what it is still for is the alert's amount; giving
   that back owes no credit of its own. What was refunded is credited on the receipt
-  and out of the turnover, and the cash does not bring it back. After a full refund
-  the order is for nothing: the alert then says to ask before refunding, since a
-  customer who kept the goods paid for them with that cash, and the store issues its
-  receipt itself. After a part refund the rest of the sale stands as it is. A
-  payment that a lost dispute took back leaves room for the cash, so the order holds
-  nothing too much and there is no alert. Known limit (#1561): a card payment of
-  another amount than the order's, refunded, counts as goods given back, so cash that
-  then pays the order in full is called too much by that amount.
+  and out of the turnover, and the cash does not bring it back by itself. After a full
+  refund the order is for nothing: the alert then says to ask before refunding, since a
+  customer who kept the goods paid for them with that cash, and names the step that
+  puts the sale back, "The customer kept the goods" ([§7.4](kept-goods.md)). After a
+  part refund the rest of the sale stands as it is. A payment that a lost dispute took
+  back leaves room for the cash, so the order holds nothing too much and there is no
+  alert. An order that only a payment of another amount had come for was never paid,
+  given back or not: it is row 11, and the cash pays the whole of it
+  ([§7.3](payment-ledger.md)).
 - **Row 14** is told by the number: a collection is recorded under its parcel's.
   The orders whose cash came before the ledger have theirs under it too, since
   `order` migration `0145` ([§7.3](payment-ledger.md)), so ACS's payout of those

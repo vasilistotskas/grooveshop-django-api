@@ -42,7 +42,7 @@ is `payment-ledger.md`. Read the file for what you are changing, then
 | 7.4, parcels back | [`fiscal-return-receipts.md`](fiscal-return-receipts.md) | a receipt's parcel that comes back undelivered: the return receipt (10.2), which returns owe one, closing the movement in myDATA |
 | 7.4, a canceled receipt | [`fiscal-receipt-canceled.md`](fiscal-receipt-canceled.md) | canceling a receipt that has a credit or a return receipt, what is canceled first, and the receipt staff issue in its place: both tables of cases and the law's words |
 | 7.4, VAT split | [`fiscal-credit-vat-split.md`](fiscal-credit-vat-split.md) | how a credit document is split over VAT rates (`CreditAllocation`), decided and undecided claims |
-| 7.4, kept goods | [`kept-goods.md`](kept-goods.md) | an order that closed unpaid while its customer kept the goods and paid: the new receipt, the turnover, the order's way back, the table of cases and the law's words |
+| 7.4, kept goods | [`kept-goods.md`](kept-goods.md) | an order that closed unpaid, or whose payment had all gone back, while its customer kept the goods and paid in cash: the new receipt, the turnover, the order's way back, the table of cases and the law's words |
 | 7.5 | [`withdrawal.md`](withdrawal.md) | the EU withdrawal function: who may withdraw, until when, which units, the statement's API, emails and admin |
 | 8 | [`invariants.md`](invariants.md) | anything: the rules that must not be undone, each with where it is explained |
 | 9 | [`playbook.md`](playbook.md) | step lists: a new order email, a new status, a new API field, after a manual fix in production, a wrong email subject |
@@ -52,7 +52,10 @@ prose, and put a paragraph under its table, never in a cell. A file that
 outgrows the limit is split on a subject, and this table gains a row.
 
 Last refresh: 2027-01-02 (one step changes how a placed order is paid,
-[§4.5](pay-way-change.md)). Before that, 2026-12-28 (staff record the cash another courier company
+[§4.5](pay-way-change.md); a refund of a payment that never paid its order
+returns no goods, [§7.3](payment-ledger.md); cash collected after everything
+paid had gone back puts the sale back too, [§7.4](kept-goods.md)). Before that,
+2026-12-28 (staff record the cash another courier company
 collected, [its file](other-couriers-cash.md); a receipt is not canceled in myDATA while a credit of it is in
 force, and staff issue another after it, [§7.4](fiscal-receipt-canceled.md)). Before that,
 2026-12-27 (an order goes by the parcel it follows, and only a

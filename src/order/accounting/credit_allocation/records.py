@@ -78,9 +78,12 @@ def store(
 
 
 def allocation_of(**source) -> dict[Decimal, Decimal]:
-    """The gross per rate stored for one source."""
+    """The gross per rate one source holds of its order's sale: nothing once
+    its goods were sold again, when no credit follows for it any more."""
     out: dict[Decimal, Decimal] = {}
-    for row in CreditAllocation.objects.filter(amount__gt=0, **source):
+    for row in CreditAllocation.objects.filter(
+        amount__gt=0, sold_again_at__isnull=True, **source
+    ):
         out[row.rate] = out.get(row.rate, ZERO) + Decimal(row.amount.amount)
     return out
 

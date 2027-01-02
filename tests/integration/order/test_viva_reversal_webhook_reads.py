@@ -250,8 +250,9 @@ class TestVivaReversalWebhookReads:
 
         order.refresh_from_db()
         assert refund_rows(order).exists()
+        # Nobody paid it: it still waits for what it costs.
         assert order.status == OrderStatus.PENDING
-        assert order.payment_status == PaymentStatus.REFUNDED
+        assert order.payment_status == PaymentStatus.PENDING
         assert payment_hold.awaits_payment_review(order)
 
     def test_a_part_refund_of_a_charge_held_for_review_keeps_its_flag(

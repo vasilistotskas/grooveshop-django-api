@@ -1,5 +1,5 @@
-"""The order page's button for a customer who kept the goods of an order that
-had closed unpaid (``order.lifecycle.kept_goods``)."""
+"""The order page's button for a customer who kept the goods of an order whose
+sale had been undone (``order.lifecycle.kept_goods``)."""
 
 from __future__ import annotations
 
@@ -168,9 +168,10 @@ class OrderKeptGoodsMixin(OrderAdminHelpers):
         dialog=ActionDialog(
             title=gettext_lazy("Did the customer keep the goods?"),
             description=gettext_lazy(
-                "The order closed unpaid, and the money came after it. If the "
+                "A courier collected cash after the order had closed unpaid, "
+                "or after all that had been paid for it had gone back. If the "
                 "goods came back to you, close this window and refund the "
-                "money instead."
+                "cash instead."
             ),
             form_class=KeptGoodsForm,
             form_submit_text=gettext_lazy("Yes, put the sale back"),

@@ -6,12 +6,15 @@ The shared floor of ``payment_ledger``, ``stored_value``, ``overcharge`` and
 
 from __future__ import annotations
 
+from datetime import datetime
 from decimal import Decimal
+from typing import NamedTuple, Self
 
 from django.db.models import (
     Case,
     DecimalField,
     F,
+    Q,
     QuerySet,
     Sum,
     When,
@@ -31,6 +34,27 @@ RECEIPT_KINDS = (
     PaymentTransactionKind.COD_COLLECTION,
     PaymentTransactionKind.OFFLINE_COLLECTION,
 )
+
+
+class Cut(NamedTuple):
+    """The moment a source of credit is judged at: the ledger as it stood just
+    before it. Rows are ordered by creation, ties by id (*pk*, the row the cut
+    is at). A staff decision is at no row, so none of its own moment is before
+    it."""
+
+    moment: datetime
+    pk: int = 0
+
+    @classmethod
+    def at(cls, row: PaymentTransaction) -> Self:
+        return cls(row.created_at, row.pk)
+
+    def earlier(self, prefix: str = "") -> Q:
+        """The ledger rows before the cut; *prefix* reaches the row from a
+        related model (``"chargeback__"``)."""
+        return Q(**{f"{prefix}created_at__lt": self.moment}) | Q(
+            **{f"{prefix}created_at": self.moment, f"{prefix}pk__lt": self.pk}
+        )
 
 
 def rows_total(

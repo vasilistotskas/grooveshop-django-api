@@ -7,7 +7,7 @@
 {% trans "Payment reference" %}: {{ payment_id }}
 {% trans "Paid too much" %}: {{ excess }}
 
-{% if given_back %}{% trans "Ask the customer before you refund it. If they kept the goods, this cash is what they paid for them: keep it, and issue a receipt for it yourself. If not, refund it from the order page. If you keep it, the order stays on the list “Orders paid twice”." %}{% else %}{% blocktrans %}Refund the excess from the order page. The alert clears once the refunds bring the total back to what the order is for.{% endblocktrans %}{% endif %}
+{% if given_back %}{% trans "Ask the customer before you refund it. If they kept the goods, this cash is what they paid for them: press “The customer kept the goods” on the order's page, and the sale counts again. The window there says what follows with its receipt. If the goods came back to you, refund the cash from the same page." %}{% else %}{% blocktrans %}Refund the excess from the order page. The alert clears once the refunds bring the total back to what the order is for.{% endblocktrans %}{% endif %}
 
 {{ SITE_NAME }}
 {{ INFO_EMAIL }}

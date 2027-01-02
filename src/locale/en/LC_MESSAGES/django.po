@@ -1372,6 +1372,9 @@ msgstr "A coupon promotion needs an active code before it is switched on."
 msgid "A courier collected cash (%(provider)s) for an order that had been paid before, and all of that (%(given_back)s) had already gone back to the customer. Nothing was refunded automatically."
 msgstr "A courier collected cash (%(provider)s) for an order that had been paid before, and all of that (%(given_back)s) had already gone back to the customer. Nothing was refunded automatically."
 
+msgid "A courier collected cash after the order had closed unpaid, or after all that had been paid for it had gone back. If the goods came back to you, close this window and refund the cash instead."
+msgstr "A courier collected cash after the order had closed unpaid, or after all that had been paid for it had gone back. If the goods came back to you, close this window and refund the cash instead."
+
 msgid "A courier collected this money, so the customer may have kept the goods. If the goods came back to you, refund the money from the order's page. If the customer kept them, do not refund it: they paid for what they have. The order's history says what to do then."
 msgstr "A courier collected this money, so the customer may have kept the goods. If the goods came back to you, refund the money from the order's page. If the customer kept them, do not refund it: they paid for what they have. The order's history says what to do then."
 
@@ -1403,6 +1406,10 @@ msgstr "A dispute is open on its payment: the customer's bank may take the money
 
 msgid "A dispute is open on this payment and the payment provider does not accept a refund until it is decided. Refund once it has closed."
 msgstr "A dispute is open on this payment and the payment provider does not accept a refund until it is decided. Refund once it has closed."
+
+#, python-format
+msgid "A dispute of this order was lost, and nobody has said yet whether its goods came back. Press “%(action)s” first."
+msgstr "A dispute of this order was lost, and nobody has said yet whether its goods came back. Press “%(action)s” first."
 
 msgid "A document of this order is being sent to myDATA or canceled there at this moment. Try again in a few minutes."
 msgstr "A document of this order is being sent to myDATA or canceled there at this moment. Try again in a few minutes."
@@ -3105,8 +3112,8 @@ msgstr "As long as the message"
 msgid "Ask for a new link"
 msgstr "Ask for a new link"
 
-msgid "Ask the customer before you refund it. If they kept the goods, this cash is what they paid for them: keep it, and issue a receipt for it yourself. If not, refund it from the order page. If you keep it, the order stays on the list “Orders paid twice”."
-msgstr "Ask the customer before you refund it. If they kept the goods, this cash is what they paid for them: keep it, and issue a receipt for it yourself. If not, refund it from the order page. If you keep it, the order stays on the list “Orders paid twice”."
+msgid "Ask the customer before you refund it. If they kept the goods, this cash is what they paid for them: press “The customer kept the goods” on the order's page, and the sale counts again. The window there says what follows with its receipt. If the goods came back to you, refund the cash from the same page."
+msgstr "Ask the customer before you refund it. If they kept the goods, this cash is what they paid for them: press “The customer kept the goods” on the order's page, and the sale counts again. The window there says what follows with its receipt. If the goods came back to you, refund the cash from the same page."
 
 msgid "Ask the store"
 msgstr "Ask the store"
@@ -10365,6 +10372,14 @@ msgstr "Idle for up to 7 days"
 msgid "Ids of images in the store's media library (find_media), added to the product's photos; the first is the main one if it has none. An image cannot be added from a web link."
 msgstr "Ids of images in the store's media library (find_media), added to the product's photos; the first is the main one if it has none. An image cannot be added from a web link."
 
+#, python-format
+msgid "If each has one, a lost dispute took back a payment whose goods the customer kept. The receipt stands for those goods, and only what was credited needs a receipt: issue one yourself for %(credited)s, not for the whole cash. The order then stays in “Orders paid twice”."
+msgstr "If each has one, a lost dispute took back a payment whose goods the customer kept. The receipt stands for those goods, and only what was credited needs a receipt: issue one yourself for %(credited)s, not for the whole cash. The order then stays in “Orders paid twice”."
+
+#, python-format
+msgid "If each has one, a part that did not go back still stands, one paid by gift card for example. Issue a receipt yourself for what was credited, %(credited)s. The order then stays in “Orders paid twice”."
+msgstr "If each has one, a part that did not go back still stands, one paid by gift card for example. Issue a receipt yourself for what was credited, %(credited)s. The order then stays in “Orders paid twice”."
+
 msgid "If it is not, the law also asks for the responsible person in the European Union: fill in their details below."
 msgstr "If it is not, the law also asks for the responsible person in the European Union: fill in their details below."
 
@@ -14788,6 +14803,9 @@ msgstr "Paid Until is a date, read as inclusive: the term covers that day and la
 msgid "Paid amount of every order whose payment completed."
 msgstr "Paid amount of every order whose payment completed."
 
+msgid "Paid at"
+msgstr "Paid at"
+
 msgid "Paid by staff"
 msgstr "Paid by staff"
 
@@ -16673,6 +16691,10 @@ msgid "Receipt %(number)s:"
 msgstr "Receipt %(number)s:"
 
 #, python-format
+msgid "Receipt %(receipt)s still stands for %(left)s, so a new receipt beside it would document that part twice. If a refund of this order has no credit document registered in myDATA yet, press “%(action)s”, correct what myDATA refuses, and try again."
+msgstr "Receipt %(receipt)s still stands for %(left)s, so a new receipt beside it would document that part twice. If a refund of this order has no credit document registered in myDATA yet, press “%(action)s”, correct what myDATA refuses, and try again."
+
+#, python-format
 msgid "Receipt %(receipt)s was canceled in myDATA, and staff asked for another in its place."
 msgstr "Receipt %(receipt)s was canceled in myDATA, and staff asked for another in its place."
 
@@ -16683,6 +16705,10 @@ msgstr "Receipt %(receipt)s was canceled in myDATA, so the sale needs a new rece
 #, python-format
 msgid "Receipt %(receipt)s was credited when the order closed (%(credit)s, %(date)s), so the sale needs a new receipt. If the credit is in another VAT period than the new receipt, the VAT is still due once: amend the return of the credit's period so that it does not take the credit off. Leave the VAT of the new receipt out of the return of its own period."
 msgstr "Receipt %(receipt)s was credited when the order closed (%(credit)s, %(date)s), so the sale needs a new receipt. If the credit is in another VAT period than the new receipt, the VAT is still due once: amend the return of the credit's period so that it does not take the credit off. Leave the VAT of the new receipt out of the return of its own period."
+
+#, python-format
+msgid "Receipt %(receipt)s was credited when what had been paid went back (%(credits)s), so the sale needs a new receipt."
+msgstr "Receipt %(receipt)s was credited when what had been paid went back (%(credits)s), so the sale needs a new receipt."
 
 #, python-format
 msgid "Receipt %(receipt)s, %(total)s."
@@ -18029,6 +18055,10 @@ msgstr "SVG files containing script elements are not allowed for security reason
 msgid "SVG files with javascript: or data: URLs are not allowed for security reasons."
 msgstr "SVG files with javascript: or data: URLs are not allowed for security reasons."
 
+#, python-format
+msgid "Said by %(who)s."
+msgstr "Said by %(who)s."
+
 msgid "Said once, after another cart was added to this one (at sign-in, or by a claim) and not all of its products fit, by the first answer that shows the shopper the cart; a read with a cart token does not count. The message to show the shopper, in the request's language. Null in every other answer, the next one included."
 msgstr "Said once, after another cart was added to this one (at sign-in, or by a claim) and not all of its products fit, by the first answer that shows the shopper the cart; a read with a cart token does not count. The message to show the shopper, in the request's language. Null in every other answer, the next one included."
 
@@ -19318,6 +19348,9 @@ msgstr "Software and subscriptions"
 msgid "Sold"
 msgstr "Sold"
 
+msgid "Sold again at"
+msgstr "Sold again at"
+
 msgid "Some of the store's pages show YouTube videos, through YouTube API Services. Only when you play a video, or open it on YouTube, does Google receive your IP address, your browser's identification, the site you came from and which video you watch, and it may store data on your device."
 msgstr "Some of the store's pages show YouTube videos, through YouTube API Services. Only when you play a video, or open it on YouTube, does Google receive your IP address, your browser's identification, the site you came from and which video you watch, and it may store data on your device."
 
@@ -20330,8 +20363,8 @@ msgstr "Tells the store's staff that a voucher request for an order may have rea
 msgid "Tells the store's staff that an application awaits review."
 msgstr "Tells the store's staff that an application awaits review."
 
-msgid "Tells the store's staff that an order was paid more than once, so the extra payment must be refunded."
-msgstr "Tells the store's staff that an order was paid more than once, so the extra payment must be refunded."
+msgid "Tells the store's staff that an order was paid more than once: the extra payment goes back to the customer, unless a courier collected it after the rest had gone back and the customer kept the goods."
+msgstr "Tells the store's staff that an order was paid more than once: the extra payment goes back to the customer, unless a courier collected it after the rest had gone back and the customer kept the goods."
 
 msgid "Tells the store's staff that an order was placed."
 msgstr "Tells the store's staff that an order was placed."
@@ -21152,8 +21185,8 @@ msgstr "The customer kept the product"
 msgid "The customer of order %(order_id)s has not been told yet: the email leaves when the order has a courier and a tracking number that is not of a canceled voucher. Fill them in on its page, under “Shipping & Tracking”."
 msgstr "The customer of order %(order_id)s has not been told yet: the email leaves when the order has a courier and a tracking number that is not of a canceled voucher. Fill them in on its page, under “Shipping & Tracking”."
 
-msgid "The customer paid more than the order is for: check whether to refund it"
-msgstr "The customer paid more than the order is for: check whether to refund it"
+msgid "The customer paid more than the order is for: refund it, or press “The customer kept the goods” where the order's page offers it"
+msgstr "The customer paid more than the order is for: refund it, or press “The customer kept the goods” where the order's page offers it"
 
 msgid "The customer pays"
 msgstr "The customer pays"
@@ -22006,9 +22039,6 @@ msgstr "The order carries no GA4 client context"
 msgid "The order carries no Google Ads context"
 msgstr "The order carries no Google Ads context"
 
-msgid "The order closed unpaid, and the money came after it. If the goods came back to you, close this window and refund the money instead."
-msgstr "The order closed unpaid, and the money came after it. If the goods came back to you, close this window and refund the money instead."
-
 #, python-brace-format
 msgid "The order costs {due}; confirm exactly that amount."
 msgstr "The order costs {due}; confirm exactly that amount."
@@ -22045,8 +22075,8 @@ msgstr "The order has no voucher from its courier yet, and none is requested onc
 msgid "The order has this number meanwhile: %(carrier)s, %(number)s."
 msgstr "The order has this number meanwhile: %(carrier)s, %(number)s."
 
-msgid "The order holds no cash that a courier collected after it closed unpaid, so nothing says that its goods were sold."
-msgstr "The order holds no cash that a courier collected after it closed unpaid, so nothing says that its goods were sold."
+msgid "The order holds no cash that a courier collected after it closed unpaid, or after all that had been paid for it went back, so there is no sale to put back. If the customer paid too much, refund what is above the order."
+msgstr "The order holds no cash that a courier collected after it closed unpaid, or after all that had been paid for it went back, so there is no sale to put back. If the customer paid too much, refund what is above the order."
 
 msgid "The order is marked as shipped and has no tracking number to follow, so its voucher is not requested automatically. If the parcel is still here, ask for the voucher on the order's courier shipment."
 msgstr "The order is marked as shipped and has no tracking number to follow, so its voucher is not requested automatically. If the parcel is still here, ask for the voucher on the order's courier shipment."
@@ -25941,8 +25971,8 @@ msgstr "When staff acknowledged the understated receipt; it is then left out of 
 msgid "When staff recorded that this payout was accounted for. A payout matching no shipment stays counted as needing attention until then."
 msgstr "When staff recorded that this payout was accounted for. A payout matching no shipment stays counted as needing attention until then."
 
-msgid "When staff said that the customer of an order that had closed unpaid kept the goods and paid. The turnover report takes the sale back in at this moment."
-msgstr "When staff said that the customer of an order that had closed unpaid kept the goods and paid. The turnover report takes the sale back in at this moment."
+msgid "When staff said that the customer kept the goods of an order whose sale had been undone (it closed unpaid, or all that was paid for it went back) and paid for them in cash. The turnover report takes the sale back in at this moment."
+msgstr "When staff said that the customer kept the goods of an order whose sale had been undone (it closed unpaid, or all that was paid for it went back) and paid for them in cash. The turnover report takes the sale back in at this moment."
 
 msgid "When the automatic lookup last asked the payment provider about this refund and could not decide it."
 msgstr "When the automatic lookup last asked the payment provider about this refund and could not decide it."
@@ -25980,6 +26010,9 @@ msgstr "When the first of the promotions this row rests on ends, so a copy of th
 msgid "When the first question to myDATA about a cancel of this document failed: myDATA refused the store's credentials, or did not list the document. Cleared when myDATA answers one, or the document is left to staff."
 msgstr "When the first question to myDATA about a cancel of this document failed: myDATA refused the store's credentials, or did not list the document. Cleared when myDATA answers one, or the document is left to staff."
 
+msgid "When the goods this source returned were sold to the customer again (the sale was put back): it holds nothing of the order's sale from then on."
+msgstr "When the goods this source returned were sold to the customer again (the sale was put back): it holds nothing of the order's sale from then on."
+
 msgid "When the guest ticked the box."
 msgstr "When the guest ticked the box."
 
@@ -26012,6 +26045,9 @@ msgstr "When the parcel left while the receipt, which carries a movement indicat
 
 msgid "When the payment link or session last opened for this order stops being payable. The stock stays reserved until then (plus a short grace window), after which the order is canceled if still unpaid. Empty until a payment is opened."
 msgstr "When the payment link or session last opened for this order stops being payable. The stock stays reserved until then (plus a short grace window), after which the order is canceled if still unpaid. Empty until a payment is opened."
+
+msgid "When the payment of the order first went through. Empty while it never did, and for an order paid before this was recorded."
+msgstr "When the payment of the order first went through. Empty while it never did, and for an order paid before this was recorded."
 
 msgid "When the platform stopped asking myDATA about a cancel of this document: myDATA does not show it to the store, so its state there is unknown. The order's history tells staff what to do."
 msgstr "When the platform stopped asking myDATA about a cancel of this document: myDATA does not show it to the store, so its state there is unknown. The order's history tells staff what to do."
@@ -29214,6 +29250,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "TRY AGAIN"
 #~ msgstr "TRY AGAIN"
+
+#~ msgid "Tells the store's staff that an order was paid more than once, so the extra payment must be refunded."
+#~ msgstr "Tells the store's staff that an order was paid more than once, so the extra payment must be refunded."
 
 # Email Template Translations
 #~ msgid "Testimonials"

@@ -59,7 +59,8 @@ def free_reversed(refund: PaymentTransaction) -> None:
     A refund the receipt netted (its money moved before the receipt) has no
     credit to cancel: the receipt itself is then short of the goods the
     customer kept, and the order and the store dashboard say so
-    (:func:`blockers.understated_orders`)."""
+    (:func:`blockers.understated_orders`). Not of a refund whose goods were
+    sold again: no receipt of the sale the order is for now netted it."""
     attempt = RefundAttempt.objects.filter(refund=refund).first()
     source = (
         {"refund_attempt": attempt}
@@ -73,13 +74,16 @@ def free_reversed(refund: PaymentTransaction) -> None:
     )
     before = _goods_of(**source)
     first = CreditAllocation.objects.filter(**source).order_by("pk").first()
-    # Always scaled, a credit or not: the goods that came back are what the
+    # Scaled, a credit or not: the goods that came back are what the
     # provider really paid (``goods_returned``). A credit already issued
-    # holds its room by its own document, not by this allocation.
-    records.scale(
-        max(Decimal(refund.amount.amount) - reversed_of(refund), ZERO),
-        **source,
-    )
+    # holds its room by its own document, not by this allocation. Not one of
+    # a payment before the sale was put back: it holds no room any more, and
+    # says what the months it was counted in took off.
+    if first is None or first.sold_again_at is None:
+        records.scale(
+            max(Decimal(refund.amount.amount) - reversed_of(refund), ZERO),
+            **source,
+        )
     if credit is not None:
         OrderHistory.log_note(
             order=refund.order,
@@ -98,6 +102,7 @@ def free_reversed(refund: PaymentTransaction) -> None:
     if (
         invoice is None
         or first is None
+        or first.sold_again_at is not None
         or first.moved_at is None
         or first.moved_at >= invoice.created_at
     ):

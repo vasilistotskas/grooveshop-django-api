@@ -191,6 +191,13 @@ never reduces what the order is still for and never eats the duplicate; a
 goods-returned one takes as much from what is held as from what the order is
 for, so it nets to zero, and is a credit source at its decision.
 
+Not so a dispute over money that paid for nothing of the sale
+(`Overcharge._lost_of_other_money`): it came and was lost while nobody had paid the
+order (`PaymentLedger.was_paid`), or after the order closed unpaid, or it was the
+payment before the cash that the sale was put back for
+([kept-goods.md](kept-goods.md)). The sale lost none of it, so it is taken off what is
+held, and a refund of what did pay for the sale returns goods from its first cent.
+
 **What a dispute took of the money above the sale is no goods**
 (`Overcharge.excess_of_dispute`): the excess there was at the decision
 (`excess_held`'s own terms), less what of it could still be paid back once the
@@ -223,8 +230,11 @@ order's payments still hold together: received, less refunds and every lost disp
 also one whose goods the customer kept, for which the order is still for its goods
 (`Overcharge.money_left`). It waits instead while a claim without
 an answer decides that. What the
-order is still for is its price, or nothing once it closed unpaid, less the goods
-returned (since the close, for one that closed), and it goes below zero by a loss.
+order is still for is its price, or nothing while nobody has paid it
+(`PaymentLedger.was_paid`, [§7.3](payment-ledger.md)) and once it closed unpaid, less
+the goods returned (since the close, for one that closed; not those of a payment before
+the cash that the sale was put back for, `CreditAllocation.sold_again_at`), and it goes
+below zero by a loss.
 So the sources after a loss know of it, whichever came first, and money that arrives
 later makes it good: given back, it is excess, not a second loss, and staff are not
 told to refund it. The entry stays until staff acknowledge it.

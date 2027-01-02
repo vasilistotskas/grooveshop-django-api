@@ -81,6 +81,7 @@ from tests.utils.receipt_movement import (
     issue_receipt_of,
     paid_order,
 )
+from tests.utils.store_settings import set_store_setting_int
 from user.factories.account import UserAccountFactory
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("no_weasyprint")]
@@ -409,6 +410,42 @@ class TestWhatTheNewReceiptIsFor:
             True,
             CONFIRMED,
         )
+
+    @pytest.mark.parametrize("returned", [GIFT, Decimal(20)])
+    def test_mydata_cash_after_return(self, aade, returned):
+        set_store_setting_int("MYDATA_GIFT_CARD_PAYMENT_TYPE", 5)
+        order = _order(gift=GIFT)
+        _shipped(order, receipt=False)
+        if returned < GIFT:
+            _gives_the_card_back(order, returned)
+        _closes(order)
+        if returned == GIFT:
+            _gives_the_card_back(order)
+        _collected(order)
+        customer_kept_the_goods(order)
+
+        [receipt] = aade.receipts
+        assert receipt.payments == (
+            ([] if returned == GIFT else [(5, GIFT - returned)])
+            + [(3, TOTAL - GIFT)]
+        )
+
+    @pytest.mark.parametrize("event", ["receipt", "close", "refund_then_close"])
+    def test_mydata_goodwill_before_shipping(self, aade, event):
+        set_store_setting_int("MYDATA_GIFT_CARD_PAYMENT_TYPE", 5)
+        order = _order(gift=GIFT)
+        _gives_the_card_back(order, Decimal(10))
+        _shipped(order)
+        rows = [(5, Decimal(30)), (3, TOTAL - GIFT)]
+        if event == "receipt":
+            [receipt] = aade.receipts
+            assert receipt.payments == rows
+            return
+        if event == "refund_then_close":
+            _gives_the_card_back(order, Decimal(30))
+            rows = [(3, TOTAL - GIFT)]
+        _closes(order)
+        assert aade.credits[-1].payments == rows
 
     def test_v4_from_a_cancel_which_gives_the_card_back_by_itself(self, aade):
         order = _order(gift=GIFT)

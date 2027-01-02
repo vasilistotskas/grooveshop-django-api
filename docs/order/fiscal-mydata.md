@@ -187,7 +187,16 @@ for all four too. There is no separate IRIS settlement in `PaySettlement`.
 | Credit for bank transfer | 7 | 6 |
 | Credit after a provider charge was fully refunded, now courier cash | 3 | 7 |
 | Credit for value returned to a gift card on a split bank transfer order | 7 | G |
+| Gift 40 and courier cash 84, returned, all 40 restored, cash arrives, customer kept goods | G40 + 3×44 | 3×84 |
+| Same sale, 20 restored before return, cash arrives, customer kept goods | G40 + 3×64 | G20 + 3×84 |
+| Same sale, goodwill of 10 restored before shipping | G40 + 3×74 | G30 + 3×84 |
+| Then returned, closing credit | G40 + 3×74 | G30 + 3×84 |
+| Instead restore the last 30 after issue, then return, closing credit | G10 + 3×74 | 3×84 |
 | Unknown settlement on an offline order without a charge | 7 | Refuse |
+
+The gift row starts with checkout value less what went back strictly
+before `Invoice.created_at`, the same cutoff as the receipt total on a
+rebuild. The closing credit also deducts gift credits since issue.
 
 **A courier or locker sale's receipt carries the movement and is issued when
 its voucher or parcel is recorded, before the pickup (#747).** That part of

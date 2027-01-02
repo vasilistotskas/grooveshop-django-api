@@ -95,6 +95,7 @@ from order.accounting.taxation import ChargeKind, order_vat_lines
 from order.models.invoice import MyDataStatus
 from order.models.retail_credit import CreditReason
 from order.payments.payment_ledger import PaymentLedger
+from order.payments.stored_value import StoredValues
 from pay_way.enum.settlement import PaySettlement
 from shipping.interfaces import PostalAddress
 from vat.constants import MYDATA_SUPPORTED_VAT_RATES
@@ -288,9 +289,16 @@ def _gift_card_payment_type() -> int:
     return value
 
 
+def _gift_at_issue(invoice: Any) -> Decimal:
+    """The same cut as the receipt total, even on a later send."""
+    order = invoice.order
+    stored = StoredValues.stored_value(order, before=invoice.created_at)
+    return order.gift_card_amount.amount - stored.gift_card_returned
+
+
 def _payment_rows(invoice: Any) -> list[tuple[int, Decimal]]:
     """A gift card pays for goods without reducing their taxable value."""
-    return _split_payment_rows(invoice, invoice.order.gift_card_amount.amount)
+    return _split_payment_rows(invoice, _gift_at_issue(invoice))
 
 
 def _split_payment_rows(
@@ -438,7 +446,7 @@ def _credit_payment_rows(credit: Any) -> list[tuple[int, Decimal]]:
     if credit.reason != CreditReason.SETTLEMENT:
         return [(_pick_payment_type(credit), total)]
 
-    gift = credit.order.gift_card_amount.amount
+    gift = _gift_at_issue(credit.invoice)
     if gift and total < credit.invoice.total.amount:
         # A provider refund leaves the gift share intact. Only credits
         # for stored-value attempts have already accounted for any of it.

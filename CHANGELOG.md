@@ -3,6 +3,60 @@
 
 
 
+## v3.392.7 (2027-01-02)
+
+### Bug fixes
+
+* fix(order): staff change how an unpaid order will be paid, and its old payment ends first (#1564)
+
+Closes #1562
+Closes #1565
+Closes #1566
+
+## Why
+A customer's card is declined, or they ask to pay another way, and staff change the pay way of the placed order. Three things went wrong:
+
+- #1562: the sweep of unpaid orders canceled it 30 minutes after its last change, because it took a failed payment of any pay way.
+- #1565: the payment page the customer had opened stayed payable, and the courier still collected: they could pay twice.
+- #1566: the order was never confirmed, so neither the customer nor the store's team got an email, and no voucher was asked for.
+
+## What
+- `order.lifecycle.pay_way_change.change_pay_way` is the one step that changes the pay way of a placed order. With nothing locked it ends the open payment at the provider of the old pay way and reads it back (`supersede.end_payments`). Then, under the locks of the cart, the order and its shipments, it writes the change only if the order still records what was read, and confirms the order in the same transaction. A payment that landed is settled and the change refused; one that may still land, or a provider that does not answer, refuses it.
+- Staff use the new order-page button "Change payment method". The form field is read-only: a form saves inside a transaction, where no provider may be called.
+- `OpenPayment` holds the pay way too, so the sweep and a payment link being opened see a change made meanwhile.
+- `failed_payment_orders` takes only orders of an online pay way, or of a deleted one.
+- What the courier collects follows the pay way until the voucher is made. For both couriers, an order that owes nothing is asked for no cash, whatever its pay way.
+- A late event of the old payment changes nothing of the new one: a card that Viva reports as refused, or a Stripe session that completes late.
+- An order whose payment went back in full is sent to nobody, whatever its pay way. A cash order can have been paid online before its parcel left, and a refunded transfer was sent for nothing.
+- No online pay way is offered once a voucher was made: the order could not be paid with it.
+
+The table of cases is `docs/order/pay-way-change.md`. What the order costs does not change: no pay way's fee is added or taken off.
+
+## Checks
+ruff, ty, lint-imports, makemigrations --check: pass. 21,329 tests passed locally; three admin theme tests need `npm ci`, which that checkout had not run, and CI runs them. Each new test was seen to fail without its line. The providers and couriers are fakes in the tests.
+
+What's new: whats-new/change-how-an-order-is-paid.yaml
+
+
+<!-- pr-lens:description -->
+<br>
+<p align="center"><a href="https://prlens.dev/s/vasilistotskas/grooveshop-django-api/1564?utm_source=github&amp;utm_medium=pr_description#architecture&amp;s=1"><picture><source media="(prefers-color-scheme: dark)" srcset="https://prlens.dev/comment/cta/read-pr-faster-outline-dark.svg"><img alt="Read this PR faster" src="https://prlens.dev/comment/cta/read-pr-faster-outline-light.svg"></picture></a>&nbsp;&nbsp;&nbsp;&nbsp;<a href="https://prlens.dev/s/vasilistotskas/grooveshop-django-api/1564?utm_source=github&amp;utm_medium=pr_description#data-flow"><picture><source media="(prefers-color-scheme: dark)" srcset="https://prlens.dev/comment/cta/data-flow-outline-dark.svg"><img alt="Follow each request" src="https://prlens.dev/comment/cta/data-flow-outline-light.svg"></picture></a></p>
+<!-- /pr-lens:description -->
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai -->
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+* **New Features**
+  * Staff can change an order’s payment method after it has been placed, with available choices and restrictions shown during the process.
+  * Changes update related payment and shipping arrangements and send applicable order notifications.
+* **Bug Fixes**
+  * Fully refunded orders are consistently treated as having nothing to ship, regardless of payment method.
+  * Automatic cancellation of failed-payment orders excludes orders explicitly set to offline payment methods.
+  * Courier collection amounts and shipping modes better reflect an order’s current payment status and method.
+<!-- end of auto-generated comment: release notes by coderabbit.ai --> ([`59f2f91`](https://github.com/vasilistotskas/grooveshop-django-api/commit/59f2f91cb009b194ef709ce5324bbb58fc8094bf))
+
 ## v3.392.6 (2027-01-01)
 
 ### Bug fixes

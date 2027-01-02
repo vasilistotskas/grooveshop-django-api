@@ -55,8 +55,9 @@ database and stops.
 
 One transaction covers the public schema and every tenant schema (from the `Tenant` table; a schema with no
 tenant row fails the run). It reads every schema first, remembering each original it will replace and each
-value it will keep, then rewrites with `QuerySet.update`, `bulk_update` and `delete`, never `save()`. So no
-signal fires, nothing is indexed, mailed or queued, and `updated_at` keeps its value.
+value it will keep, then rewrites with `QuerySet.update` and `bulk_update`, never `save()`: the rewrite
+sends no signal, so nothing is indexed or mailed and `updated_at` keeps its value. Deleted rows go through
+`QuerySet.delete`, which does send signals: a deleted reading record or form answer still clears its cache.
 
 Fakes are a pure function of a key: one account, its orders and its addresses become one fake person, a
 second run changes nothing, and a tester's bookmark keeps meaning the same order. Names come from

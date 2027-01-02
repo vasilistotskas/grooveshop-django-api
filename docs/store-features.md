@@ -20,7 +20,8 @@ never disagree with the API.
 
 - **A client reads `features` and nothing else.** It never combines a plan flag with a setting, copies a
   default, or keeps a fallback for a setting it could not fetch.
-- **Off is a bare 404**, the same as a route that does not exist.
+- **Off is a bare 404**, the same as a route that does not exist. The exception is `b2b_invoicing`: an
+  invoice order is refused with a 400.
 - **The platform host is not a store.** Every feature reads `false` there, and the gates never refuse.
 - **Dependencies are in the table row.** `account_reviews` lists the customer accounts and product
   reviews gates beside its own switch.

@@ -33,7 +33,7 @@ did something. The admin's second factor, sign-in limits and password reset are 
 
 | Scope | Minted by | Rules |
 |---|---|---|
-| `api` | the platform login | renewed by use; any staff route the role allows. It is a sign-in of its own, so it lasts until expiry, its logout, or a password or authenticator change |
+| `api` | the platform login | renewed by use, up to the absolute age cap; any staff route the role allows. It is a sign-in of its own: admin sessions ending leaves it. It ends at expiry, its logout, a password or authenticator change, or revocation |
 | `builder` | the page builder's ticket exchange ([signing in to the editor](builder/sign-in-and-defaults.md)) | never renewed; works only on the `builder` routes and the `whats-new-summary` route, and only while the admin session it was opened from exists |
 
 ## Who may do what
@@ -155,7 +155,7 @@ whole platform. The team page (`UserTenantMembershipAdmin`) offers a store role 
 - The platform console keeps the account and store pickers.
 - A role is always chosen: no default, `STAFF`, `ADMIN` or `OWNER` (`TenantMembershipRole`).
 
-**A store always keeps one active owner.** `UserTenantMembership` enforces it in `save()` (demote,
+**A store must keep one active owner.** `UserTenantMembership` enforces it in `save()` (demote,
 deactivate, move), `delete()`, `clean()` and the bulk `QuerySet.delete()`/`update()`, locking the tenant row so
 two owners cannot demote each other at once. A store with no active owner is not blocked from other edits.
 Deleting a whole store or a platform identity is not blocked, and deactivating the owner's account

@@ -34,8 +34,8 @@ no copy of the list or the message syntax. It asks the storefront at `NUXT_INTER
 
 - The catalogue holds only what that store's design renders. Django keeps a copy per process and
   revalidates it with `If-None-Match` every `TEXTS_CATALOGUE_REVALIDATE_SECONDS`.
-- **No fallback.** When the storefront cannot answer, nothing is saved (`storefront_unavailable`) and the
-  editor says so.
+- **No fallback.** When the storefront cannot answer, no new value is saved (`storefront_unavailable`) and
+  the editor says so. A reset only deletes rows, so it still happens.
 
 ## Saving
 
@@ -43,8 +43,9 @@ no copy of the list or the message syntax. It asks the storefront at `NUXT_INTER
 
 1. The user needs `texts.change_textoverride`: a store's ADMIN and OWNER. STAFF see the editor read-only
    (`src/tenant/role_scopes.py`: `STORE_SETTINGS_APP_LABELS`, `STAFF_READ_ONLY_APP_LABELS`). Reset deletes a row but needs the same permission.
-2. The value is normalised (CRLF to LF, trimmed). A blank is refused (`value_blank`), and so is more than
-   `TEXTS_MAX_VALUE_LENGTH` characters (`value_too_long`).
+2. The value is normalised (CRLF to LF, trimmed). A blank is refused (`value_blank`), except in a
+   language the text has no default in and no override, which is skipped. More than `TEXTS_MAX_VALUE_LENGTH`
+   characters is refused (`value_too_long`).
 3. The storefront decides `unknown_key`, `locked_key`, `syntax_error` and `placeholder_mismatch`. A
    language the storefront does not have is `unsupported_language`.
 

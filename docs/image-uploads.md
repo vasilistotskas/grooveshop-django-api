@@ -53,7 +53,7 @@ A raster over its byte cap or the pixel budget is re-encoded in the **same forma
 The colour profile is kept, nothing is enlarged, and an upload within its caps is returned untouched. It is
 refused with `file_too_large` only when no step fits.
 
-**GPS is removed from every raster upload**, shrunk or not. An EXIF GPS block or an XMP packet naming GPS
+**No raster upload keeps its GPS position**, shrunk or not. An EXIF GPS block or an XMP packet naming GPS
 fields makes the file be re-encoded at its own size, keeping the rest of the EXIF.
 
 An animated GIF or WebP cannot be resized or stripped without flattening it, so one that needs either is

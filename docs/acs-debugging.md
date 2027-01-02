@@ -160,8 +160,8 @@ by whether the request may have reached ACS (`AcsClient._exchange`).
 | `ReadTimeout`, another `ConnectionError` (a dropped connection), any 5xx, a non-JSON 200, or `ACS:Error Creating Client Connection` | `AcsOutcomeUnknownError` | **unknown** |
 | an unclassified exception, a 200 with neither `Voucher_No` nor `Error_Message`, or a claim older than `_MINT_CLAIM_TTL_SECONDS` (a worker died between request and save) | | **unknown** |
 
-For reads, an unknown result is not a problem: the task repeats a station or tracking read, and a checkout
-price falls back to the store's own rate and is kept as failed for a short time (`live_quote.py`).
+A read of the stations or of a tracking with an unknown result is repeated by its task. A price asked for at
+the checkout falls back to the store's own rate and is kept as failed for a short time (`live_quote.py`).
 
 ### What the unknown state does
 

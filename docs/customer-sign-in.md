@@ -153,7 +153,7 @@ Sign-in, verification and reauthentication codes live five minutes from when sen
 (`ACCOUNT_LOGIN_BY_CODE_TIMEOUT`, `ACCOUNT_EMAIL_VERIFICATION_BY_CODE_TIMEOUT`), and a replacement gets its
 own five. allauth counts from the first, so the views that replace a code are ours
 (`src/user/code_resend.py`, mounted ahead). They also restart the time of the sign-in waiting for that code.
-Resends, corrected addresses and wrong attempts stay counted by allauth.
+Resends, corrected addresses and wrong attempts stay counted by allauth: a new code does not reset them.
 
 ## Daily limits on codes
 

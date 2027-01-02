@@ -159,8 +159,8 @@ queues one attempt each.
 `purge-expired-agent-order-events` runs daily for every store, suspended ones too. It deletes
 `delivered` and `failed` events that finished more than `AGENT_ORDER_EVENT_RETENTION_DAYS` ago.
 
-- A `pending` event is never deleted.
-- An event is deleted with its order.
+- The purge never deletes a `pending` event.
+- An event of any status is deleted with its order.
 - A staging refresh deletes every row (`devtools.anonymise.rules`): the events are production's to send.
 - The purge reads and deletes each batch in one transaction (`core.retention.delete_in_batches`), so a
   row you send again meanwhile is not lost.

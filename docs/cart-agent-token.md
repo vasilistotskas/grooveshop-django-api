@@ -40,6 +40,7 @@ The gateway sends it back as `X-Cart-Token`.
 | `GET`/`POST`/`PUT /cart/item`, `GET`/`PUT`/`PATCH`/`DELETE /cart/item/<id>` | yes |
 | `POST /cart/quote` | yes, at the cart owner's prices. With `loyaltyPointsToRedeem` it is a 400 `loyalty_requires_authentication` |
 | `GET /shipping/options`, `POST /shipping/boxnow/lockers/nearest` | yes. They read the cart to tell whether it fits a carrier's parcels |
+| `POST /giftcard/check` | yes. The balance includes what the cart's own unpaid orders hold, since its next checkout replaces them |
 | `POST /order/lookup` | yes: the owner's own order by number, without the email ([order lookup](order/overview.md#opening-an-order-by-its-number)) |
 | Everything else that reads the cart, including `PUT`/`PATCH`/`DELETE /cart`, `POST /cart/claim`, stock reservation and order creation | **403** `cart_token_not_permitted` |
 

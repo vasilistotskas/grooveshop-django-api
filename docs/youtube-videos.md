@@ -2,8 +2,8 @@
 
 A store's texts may embed YouTube videos. The platform looks each one up in the YouTube Data API for two
 readers: the storefront, which must know whether a video is Made For Kids before playing it in the page,
-and search engines, which are told about a blog post's videos (schema.org `VideoObject`). Nothing needs
-filling in and there is no setting. Read this before you touch `src/videos/`, a rich text field, or
+and search engines, which are told about a blog post's videos (schema.org `VideoObject`). A store has
+nothing to fill in and no setting to switch. Read this before you touch `src/videos/`, a rich text field, or
 anything YouTube's policies cover.
 
 | File | What it does |

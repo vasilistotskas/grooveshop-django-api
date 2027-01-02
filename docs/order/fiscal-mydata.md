@@ -134,10 +134,8 @@ COMPLETED or RETURNED) and `issues_automatically()`. Exactly once:
 existing MARK, and a receipt that already has one is not dispatched again.
 That is the path of an order no carrier takes (the merchant's own
 `flat_rate` delivery); a courier or locker order's receipt was issued
-before the pickup (below), so SHIPPED issues nothing for it. The
-payment rows are the ones `src/order/accounting/mydata/builder.py` always emitted
-(card/online, cash for COD, the gift-card share under its own configurable
-code). A refused or unanswered receipt is **never emailed**: the customer's
+before the pickup (below), so SHIPPED issues nothing for it.
+A refused or unanswered receipt is **never emailed**: the customer's
 email (`send_invoice_email`, "Receipt ...") goes out only after AADE registered
 it and the PDF carries the MARK; staff resubmit with "Send receipt to myDATA".
 A 228 duplicate-uid answer is recovered through `RequestTransmittedDocs`.
@@ -152,6 +150,39 @@ the old file in place, and only while the row still holds what it was
 rendered from (`invoicing._rendered_from`: the MARK, the seller and buyer
 snapshots, the movement block): a render that a registration or a newer
 regeneration overtook is discarded.
+
+**How the receipt and credit say the order was paid (#1567).** The
+builder takes a provider's `CHARGE` on this order's ledger as evidence of
+card payment, even after a refund. Staff confirmations write
+`COD_COLLECTION` or `OFFLINE_COLLECTION`. Without a provider charge the
+current pay way decides, or `Order.placed_settlement` if it was deleted.
+Checkout gives even an unpaid offline order an `offline_<uuid>` reference.
+A reference alone proves nothing about payment.
+
+The table gives `paymentMethodDetails.type` for checkout orders. G stands
+for the store's `MYDATA_GIFT_CARD_PAYMENT_TYPE`. A plus separates rows.
+The charge cases start online with the checkout id still unset and a
+charge recorded on the ledger. With a provider id the old builder sent 7
+for all four too. There is no separate IRIS settlement in `PaySettlement`.
+
+| Order or credit | Before #1567 | Required |
+| --- | --- | --- |
+| Online, no charge | 6 | 7 (POS / e-POS) |
+| Courier cash, before and after staff confirmation | 7 | 3 (cash) |
+| Carrier collects before locker pickup, no charge | 7 | 7 |
+| Bank transfer, before and after staff confirmation | 7 | 6 (Web Banking) |
+| Provider charge, online | 6 | 7 |
+| Provider charge, switched to courier cash | 3 | 7 |
+| Provider charge, switched to carrier collection | 3 | 7 |
+| Provider charge, switched to bank transfer | 3 | 7 |
+| Courier cash switched to bank transfer, no charge | 7 | 6 |
+| Bank transfer pay way deleted, no charge | 7 | 6 |
+| Gift card and bank transfer | G + 7 | G + 6 |
+| Gift card alone | G | G |
+| Credit for bank transfer | 7 | 6 |
+| Credit after a provider charge was fully refunded, now courier cash | 3 | 7 |
+| Credit for value returned to a gift card on a split bank transfer order | 7 | G |
+| Unknown settlement on an offline order without a charge | 7 | Refuse |
 
 **A courier or locker sale's receipt carries the movement and is issued when
 its voucher or parcel is recorded, before the pickup (#747).** That part of

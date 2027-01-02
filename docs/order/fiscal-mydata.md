@@ -152,47 +152,80 @@ snapshots, the movement block): a render that a registration or a newer
 regeneration overtook is discarded.
 
 **How the receipt and credit say the order was paid (#1567).** The
-builder takes a provider's `CHARGE` on this order's ledger as evidence of
-card payment, even after a refund. Staff confirmations write
-`COD_COLLECTION` or `OFFLINE_COLLECTION`. Without a provider charge the
-current pay way decides, or `Order.placed_settlement` if it was deleted.
-Checkout gives even an unpaid offline order an `offline_<uuid>` reference.
-A reference alone proves nothing about payment.
+payments on the order's ledger and the pay way say it, never the shape of
+`Order.payment_id`: checkout gives an unpaid offline order an
+`offline_<uuid>` reference too. In
+`src/order/accounting/mydata/builder.py`:
+
+- **A receipt, and a credit that closes one** (`_sale_payment_type`), name
+  what paid for the goods. An online pay way is a card. Any other pay way
+  decides by its settlement, unless the order is paid and its ledger holds
+  only a provider's `CHARGE`: that charge paid it. A charge of another
+  amount, or one refunded in full, paid for no goods. A sale that was put
+  back (`Order.sale_restored_at`, [kept goods](kept-goods.md)) was paid by
+  the courier's cash, whatever its pay way is.
+- **A credit for money that went back** (`_received_payment_type`) follows
+  the payment it went back from: a `CHARGE` is a card, an
+  `OFFLINE_COLLECTION` a transfer, and a `COD_COLLECTION` cash, or a card
+  where the settlement is the locker's machine.
+- **When the pay way was deleted** a collection on the ledger says it, then
+  a charge, then `Order.placed_settlement` unless that is `online`.
+  Migrations 0124 and 0125 left `online` on every older order whose pay way
+  was already gone, so it proves nothing there.
+- **When nothing says it** the document is not sent. It is `REJECTED` with
+  the code `BUILD`, and its message asks staff to choose the order's payment
+  method and to send the document again.
 
 The table gives `paymentMethodDetails.type` for checkout orders. G stands
 for the store's `MYDATA_GIFT_CARD_PAYMENT_TYPE`. A plus separates rows.
 The charge cases start online with the checkout id still unset and a
 charge recorded on the ledger. With a provider id the old builder sent 7
-for all four too. There is no separate IRIS settlement in `PaySettlement`.
+for each of them. There is no separate IRIS settlement in `PaySettlement`.
 
-| Order or credit | Before #1567 | Required |
+| Receipt | Before #1567 | Required |
 | --- | --- | --- |
 | Online, no charge | 6 | 7 (POS / e-POS) |
 | Courier cash, before and after staff confirmation | 7 | 3 (cash) |
 | Carrier collects before locker pickup, no charge | 7 | 7 |
 | Bank transfer, before and after staff confirmation | 7 | 6 (Web Banking) |
-| Provider charge, online | 6 | 7 |
-| Provider charge, switched to courier cash | 3 | 7 |
-| Provider charge, switched to carrier collection | 3 | 7 |
-| Provider charge, switched to bank transfer | 3 | 7 |
+| Paid by a charge, online | 6 | 7 |
+| Paid by a charge, now courier cash, carrier collection or bank transfer | 3 | 7 |
+| The same, a part of the charge refunded | 3 | 7 |
+| The same, the whole charge refunded before the order was sent | 3 | 3 for courier cash, 6 for a transfer |
+| A charge of another amount, the order still unpaid | 3 | 3 for courier cash, 6 for a transfer |
+| Courier cash collected, and a charge beside it | 7 | 3 |
 | Carrier collection switched to bank transfer, no charge | 7 | 6 |
-| Bank transfer pay way deleted, no charge | 7 | 6 |
-| Gift card and provider charge with a provider id | G + 7 | G + 7 |
+| Sale put back for the courier's cash, pay way online or bank transfer | 6 or 7 | 3 |
+| Pay way deleted, a collection on the ledger, with or without a charge | 3 or 7 | 3 or 6 by its kind, 7 if placed for the locker's machine |
+| Pay way deleted, only a charge on the ledger | 3 | 7 |
+| Pay way deleted, nothing on the ledger, not placed online | 7 | 3, 7 or 6, as it was placed |
+| Pay way deleted, nothing on the ledger, placed `online` | 3 | Refuse |
+| Unknown settlement on an offline order without a charge | 7 | Refuse |
+
+| Gift card | Before #1567 | Required |
+| --- | --- | --- |
 | Gift card and bank transfer | G + 7 | G + 6 |
 | Gift card alone | G | G |
-| Settlement credit for the whole gift-card order placed with bank transfer | 3 | G |
-| Settlement credit for the whole split order | 7 | G + 6 |
-| Settlement credit for the gift-card share left after a provider refund | 7 | G |
-| Settlement credit after part of a gift card was credited on a split transfer | 7 | Remaining G + 6 |
-| Credit for bank transfer | 7 | 6 |
-| Credit after a provider charge was fully refunded, now courier cash | 3 | 7 |
-| Credit for value returned to a gift card on a split bank transfer order | 7 | G |
-| Gift 40 and courier cash 84, returned, all 40 restored, cash arrives, customer kept goods | G40 + 3×44 | 3×84 |
-| Same sale, 20 restored before return, cash arrives, customer kept goods | G40 + 3×64 | G20 + 3×84 |
-| Same sale, goodwill of 10 restored before shipping | G40 + 3×74 | G30 + 3×84 |
-| Then returned, closing credit | G40 + 3×74 | G30 + 3×84 |
-| Instead restore the last 30 after issue, then return, closing credit | G10 + 3×74 | 3×84 |
-| Unknown settlement on an offline order without a charge | 7 | Refuse |
+| Gift 40 and courier cash 84, returned, all 40 restored, cash arrives, customer kept goods | G40 + 7×44 | 3×84 |
+| Same sale, 20 restored before return, cash arrives, customer kept goods | G40 + 7×64 | G20 + 3×84 |
+| Same sale, goodwill of 10 restored before shipping | G40 + 7×74 | G30 + 3×84 |
+| Then returned, closing credit | 7×114 | G30 + 3×84 |
+| Instead restore 12 more after issue, then return, closing credit | 7×102 | G18 + 3×84 |
+| Instead restore the last 30 after issue, then return, closing credit | 7×84 | 3×84 |
+
+| Credit | Before #1567 | Required |
+| --- | --- | --- |
+| Refund of a bank transfer | 7 | 6 |
+| Refund of cash the courier collected, a charge beside it or not | 7 | 3 |
+| Refund of a collection at the locker's machine | 7 | 7 |
+| Refund of a charge, whatever the pay way is now | 3 | 7 |
+| Lost dispute whose goods came back | 7 | 7 |
+| Value returned to a gift card on a split bank transfer order | 7 | G |
+| Closing credit, gift-card order placed with bank transfer | 3 | G |
+| Closing credit, whole split order | 7 | G + 6 |
+| Closing credit for the gift-card share left after the whole charge was refunded | 7 | G |
+| Closing credit after part of a gift card was credited on a split transfer | 7 | Remaining G + 6 |
+| Closing credit, pay way deleted, placed `online`, nothing on the ledger | 3 | Refuse |
 
 The gift row starts with checkout value less what went back strictly
 before `Invoice.created_at`, the same cutoff as the receipt total on a

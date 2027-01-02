@@ -55,8 +55,10 @@ from typing import Any
 from xml.etree.ElementTree import Element, SubElement, tostring
 
 from django.utils.translation import gettext as _
+from django.utils.translation import override
 
 from core import store_settings
+from core.utils.i18n import store_language
 from order.accounting.movement import (
     MovementParty,
     ReceiptMovement,
@@ -92,9 +94,13 @@ from order.accounting.mydata.types import (
 )
 from order.accounting.mydata.uid import build_uid
 from order.accounting.taxation import ChargeKind, order_vat_lines
+from order.enum.payment_transaction import PaymentTransactionKind
 from order.models.invoice import MyDataStatus
 from order.models.retail_credit import CreditReason
-from order.payments.payment_ledger import PaymentLedger
+from order.payments.payment_ledger import (
+    HELD_PAYMENT_STATUSES,
+    PaymentLedger,
+)
 from order.payments.stored_value import StoredValues
 from pay_way.enum.settlement import PaySettlement
 from shipping.interfaces import PostalAddress
@@ -243,29 +249,81 @@ class BuiltInvoice:
     movement: ReceiptMovement | None = None
 
 
-_PAYMENT_TYPES = {
-    PaySettlement.ONLINE: PAYMENT_METHOD_POS_CARD,
+#: The AADE payment type of every settlement but ``online``, which a charge
+#: proves and ``placed_settlement`` does not: a migration gave it to each old
+#: order whose pay way was deleted.
+_OFFLINE_TYPES: dict[str, int] = {
     PaySettlement.COURIER_CASH: PAYMENT_METHOD_CASH,
     PaySettlement.CARRIER_TERMINAL: PAYMENT_METHOD_POS_CARD,
     PaySettlement.OFFLINE_TRANSFER: PAYMENT_METHOD_WEB_BANKING,
 }
 
 
-def _pick_payment_type(invoice: Any) -> int:
-    """AADE payment type for the amount outside any gift-card share.
+def _received_payment_type(order: Any, kind: str) -> int:
+    """The type of one payment of *order*, which the ledger holds as *kind*.
 
-    A provider charge survives changes of pay way and a full refund.
-    Otherwise use the current settlement, or the one recorded at checkout
-    if the pay way was deleted. An unknown settlement must stop the send.
+    What was collected with the parcel is cash, or a card at the locker's
+    machine: only the settlement tells the two apart.
     """
-    order = invoice.order
-    if PaymentLedger.has_provider_charge(order):
+    if kind == PaymentTransactionKind.CHARGE:
         return PAYMENT_METHOD_POS_CARD
+    if kind == PaymentTransactionKind.OFFLINE_COLLECTION:
+        return PAYMENT_METHOD_WEB_BANKING
     pay_way = order.pay_way
     settlement = (
-        pay_way.settlement if pay_way is not None else order.placed_settlement
+        order.placed_settlement
+        if pay_way is None or pay_way.settlement == PaySettlement.ONLINE
+        else pay_way.settlement
     )
-    return _PAYMENT_TYPES[PaySettlement(settlement)]
+    return (
+        PAYMENT_METHOD_POS_CARD
+        if settlement == PaySettlement.CARRIER_TERMINAL
+        else PAYMENT_METHOD_CASH
+    )
+
+
+def _sale_payment_type(order: Any) -> int:
+    """The type of what paid for the goods of *order*, gift cards aside.
+
+    Its pay way says it, unless the order is paid and the ledger holds only a
+    provider's charge. A charge of another amount, or one refunded in full,
+    paid for no goods. Without a pay way the ledger says it, then the
+    settlement the order was placed with. When nothing does, ``ValueError``
+    refuses the document: a wrong type is never sent.
+    """
+    if order.sale_restored_at is not None:
+        # The courier's cash put the sale back, whatever was to pay before.
+        return _received_payment_type(
+            order, PaymentTransactionKind.COD_COLLECTION
+        )
+    received = PaymentLedger.received_kinds(order)
+    pay_way = order.pay_way
+    if pay_way is None:
+        for kind in (
+            PaymentTransactionKind.COD_COLLECTION,
+            PaymentTransactionKind.OFFLINE_COLLECTION,
+            PaymentTransactionKind.CHARGE,
+        ):
+            if kind in received:
+                return _received_payment_type(order, kind)
+        payment_type = _OFFLINE_TYPES.get(order.placed_settlement)
+    elif pay_way.settlement == PaySettlement.ONLINE or (
+        received == {PaymentTransactionKind.CHARGE}
+        and order.payment_status in HELD_PAYMENT_STATUSES
+    ):
+        return PAYMENT_METHOD_POS_CARD
+    else:
+        payment_type = _OFFLINE_TYPES.get(pay_way.settlement)
+    if payment_type is None:
+        with override(store_language()):
+            raise ValueError(
+                _(
+                    "Nothing on this order says how it was paid. Choose its "
+                    "payment method on the order's page, then send the "
+                    "document to myDATA again."
+                )
+            )
+    return payment_type
 
 
 def _gift_card_payment_type() -> int:
@@ -312,7 +370,7 @@ def _split_payment_rows(
         rows.append((_gift_card_payment_type(), gift_amount))
     remainder = total - gift_amount
     if remainder > 0 or not rows:
-        rows.append((_pick_payment_type(document), remainder))
+        rows.append((_sale_payment_type(document.order), remainder))
     return rows
 
 
@@ -435,8 +493,9 @@ def _credit_lines(credit: Any) -> list[_Line]:
 
 
 def _credit_payment_rows(credit: Any) -> list[tuple[int, Decimal]]:
-    """A refund credits its own source. A closing settlement credits
-    what is left of the receipt after the individual credits.
+    """A credit for money that went back follows the payment it went back
+    from. A closing settlement credits what is left of the receipt after the
+    individual credits.
     """
     total = Decimal(credit.total.amount)
     if credit.refund_attempt_id is not None:
@@ -444,7 +503,9 @@ def _credit_payment_rows(credit: Any) -> list[tuple[int, Decimal]]:
         # a discount and never appeared in the receipt's payments.
         return [(_gift_card_payment_type(), total)]
     if credit.reason != CreditReason.SETTLEMENT:
-        return [(_pick_payment_type(credit), total)]
+        # Exactly one of the two is set (``credit_source_matches_reason``).
+        payment = (credit.refund or credit.chargeback).charge
+        return [(_received_payment_type(credit.order, payment.kind), total)]
 
     gift = _gift_at_issue(credit.invoice)
     if gift and total < credit.invoice.total.amount:

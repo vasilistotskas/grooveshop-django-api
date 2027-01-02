@@ -13491,6 +13491,9 @@ msgstr "Nothing is written in this language yet."
 msgid "Nothing new since your last visit."
 msgstr "Nothing new since your last visit."
 
+msgid "Nothing on this order says how it was paid. Choose its payment method on the order's page, then send the document to myDATA again."
+msgstr "Nothing on this order says how it was paid. Choose its payment method on the order's page, then send the document to myDATA again."
+
 msgid "Nothing retained"
 msgstr "Nothing retained"
 

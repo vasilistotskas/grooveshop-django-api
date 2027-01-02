@@ -13500,6 +13500,9 @@ msgstr "Δεν έχει γραφτεί τίποτα σε αυτή τη γλώσ�
 msgid "Nothing new since your last visit."
 msgstr "Τίποτα νέο από την τελευταία σας επίσκεψη."
 
+msgid "Nothing on this order says how it was paid. Choose its payment method on the order's page, then send the document to myDATA again."
+msgstr "Τίποτα στην παραγγελία δεν δείχνει πώς πληρώθηκε. Επιλέξτε τον τρόπο πληρωμής της στη σελίδα της παραγγελίας και στείλτε ξανά το παραστατικό στο myDATA."
+
 msgid "Nothing retained"
 msgstr "Δεν διατηρήθηκε τίποτα"
 

@@ -18,13 +18,11 @@ import pytest
 from djmoney.money import Money
 
 from order.accounting.mydata.builder import build_credit_xml
-from order.factories.payment_transaction import (
-    PaymentTransactionFactory,
-    RefundTransactionFactory,
-)
+from order.factories.payment_transaction import RefundTransactionFactory
 from order.models.retail_credit import CreditReason
+from order.payments.ledger_entries import LedgerEntries
 from pay_way.enum.settlement import PaySettlement
-from tests.utils.orders import checkout_order, switch_pay_way
+from tests.utils.orders import checkout_order, pay_by_card, switch_pay_way
 
 pytestmark = pytest.mark.django_db
 
@@ -53,6 +51,8 @@ def _credit(receipt, rows, *, total="50.00", **overrides):
     values = {
         "order": receipt.order,
         "invoice": receipt,
+        "refund": RefundTransactionFactory(order=receipt.order),
+        "chargeback": None,
         "refund_attempt_id": None,
         "reason": CreditReason.REFUND,
         "issue_date": date(2026, 10, 13),
@@ -178,11 +178,13 @@ def test_a_retry_resends_the_same_identity():
 def test_credit_keeps_the_provider_charge_after_a_full_refund():
     receipt = _receipt()
     order = receipt.order
-    charge = PaymentTransactionFactory(order=order, amount=order.amount_due)
-    RefundTransactionFactory(order=order, charge=charge, amount=charge.amount)
+    charge = pay_by_card(order)
+    refund, _ = LedgerEntries.record_refund(
+        order, charge=charge, amount=charge.amount, reference="refund"
+    )
     switch_pay_way(order, PaySettlement.COURIER_CASH)
 
-    _, root = _build(_credit(receipt, ROWS))
+    _, root = _build(_credit(receipt, ROWS, refund=refund))
 
     assert (
         _text(root, "invoice/paymentMethods/paymentMethodDetails/type") == "7"

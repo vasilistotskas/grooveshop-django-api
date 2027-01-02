@@ -38,12 +38,16 @@ from order.models.refund_attempt import (
     RefundAttemptStatus,
 )
 from order.models.retail_credit import CreditReason
+from order.payments.ledger_entries import LedgerEntries
+from order.payments.offline_settlement import OfflineSettlementService
 from order.refunds.service import RefundService
+from order.tasks.credit_receipts import issue_credits_for_staff
 from order.tasks.mydata import (
     send_invoice_to_mydata,
 )
 from order.webhooks.stripe.refunds import handle_stripe_refund_made
 from order.webhooks.viva.reversals import _handle_reversal_created
+from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 from tests.utils.mydata import FakeAade, mydata_enabled
 from tests.utils.mydata_lifecycle import (
@@ -408,6 +412,95 @@ class TestOrderClosedWithoutASale:
         assert sum(c.gross for c in aade.credits) == invoice.total.amount
         assert all(c.correlated is None for c in aade.credits)
         assert {c.invoice for c in credits_of(order)} == {invoice}
+
+
+class TestHowTheDocumentsSayItWasPaid:
+    REFUSED = (
+        "Failed to build myDATA payload: Nothing on this order says how it "
+        "was paid. Choose its payment method on the order's page, then send "
+        "the document to myDATA again."
+    )
+
+    @pytest.fixture(autouse=True)
+    def _a_store_in_english(self, settings):
+        settings.LANGUAGE_CODE = "en"
+
+    @staticmethod
+    def _old_order_without_its_pay_way(order):
+        """Migration 0124 gave every order ``online``, and 0125 corrected only
+        those that still had their pay way."""
+        Order.objects.filter(pk=order.pk).update(
+            pay_way=None, placed_settlement=PaySettlement.ONLINE
+        )
+
+    def _assert_refused(self, document):
+        assert document.mydata_status == MyDataStatus.REJECTED
+        assert document.mydata_error_code == "BUILD"
+        assert document.mydata_error_message == self.REFUSED
+
+    def test_a_refund_of_the_couriers_cash_beside_a_late_charge(self):
+        with mydata_enabled(), FakeAade() as aade:
+            order = paid_receipt_order(
+                lines=(("24", "124.00"),), paid_online=False
+            )
+            registered_receipt_of(order)
+            OfflineSettlementService.settle_cod_payment(
+                order,
+                amount=eur("124.00"),
+                provider="acs_cod",
+                reference="9900000001",
+            )
+            LedgerEntries.record_charge(
+                order, amount=eur("10.00"), provider="stripe", reference=PI
+            )
+            RefundService.refund_order(
+                Order.objects.get(pk=order.pk),
+                amount=eur("50.00"),
+                repayment_reference="TRX-1",
+            )
+
+        assert [r.payments for r in aade.receipts] == [[(3, Decimal(124))]]
+        # The first 10 gave back what was paid twice, which owes no credit.
+        assert [c.payments for c in aade.credits] == [[(3, Decimal(40))]]
+
+    def test_a_receipt_nothing_says_how_it_was_paid(self):
+        order = paid_receipt_order(paid_online=False)
+        pay_way = order.pay_way
+        self._old_order_without_its_pay_way(order)
+        order.refresh_from_db()
+        mark_shipped(order)
+        with mydata_enabled(), FakeAade() as aade:
+            generate_invoice(order)
+            assert send_invoice_to_mydata(order.pk) is False
+            self._assert_refused(Invoice.objects.get(order=order))
+            assert aade.sent == []
+
+            Order.objects.filter(pk=order.pk).update(pay_way=pay_way)
+            assert send_invoice_to_mydata(order.pk) is True
+
+        assert [r.payments for r in aade.receipts] == [[(3, Decimal(100))]]
+
+    def test_a_credit_nothing_says_how_it_was_paid(self):
+        with mydata_enabled(), FakeAade() as aade:
+            order = paid_receipt_order(paid_online=False)
+            pay_way = order.pay_way
+            registered_receipt_of(order)
+            self._old_order_without_its_pay_way(order)
+            order.refresh_from_db()
+            OrderLifecycleService.update_order_status(
+                order, OrderStatus.RETURNED
+            )
+            [credit] = credits_of(order)
+            self._assert_refused(credit)
+            assert aade.credits == []
+
+            Order.objects.filter(pk=order.pk).update(pay_way=pay_way)
+            assert (
+                issue_credits_for_staff(order, receipt_id=credit.invoice_id)
+                is None
+            )
+
+        assert [c.payments for c in aade.credits] == [[(3, Decimal(100))]]
 
 
 class TestCreditForValueReturnedOntoGiftCardsAndPoints:

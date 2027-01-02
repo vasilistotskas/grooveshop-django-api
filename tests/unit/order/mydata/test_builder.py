@@ -27,11 +27,10 @@ from order.accounting.invoicing import (
 from order.accounting.mydata.builder import _vat_category, build_receipt_xml
 from order.factories.item import OrderItemFactory
 from order.factories.order import OrderFactory
-from order.factories.payment_transaction import PaymentTransactionFactory
 from pay_way.enum.settlement import PaySettlement
 from product.factories.product import ProductFactory
 from tests.utils.mydata import issuable, mydata_enabled
-from tests.utils.orders import checkout_order, switch_pay_way
+from tests.utils.orders import checkout_order, pay_by_card, switch_pay_way
 from tests.utils.xml_elements import element_text, find_element
 from vat.factories import VatFactory
 
@@ -231,7 +230,7 @@ class BuildInvoiceXmlTestCase(TestCase):
 
     def test_payment_type_card_online_is_pos_code(self):
         order = checkout_order(PaySettlement.ONLINE)
-        PaymentTransactionFactory(order=order, amount=order.amount_due)
+        pay_by_card(order)
         switch_pay_way(order, PaySettlement.COURIER_CASH)
         self.assertEqual(self._payment_type(order), "7")
 
